@@ -1,0 +1,98 @@
+{
+  "id": "iso-27005",
+  "name": "ISO/IEC 27005:2022",
+  "version": "1.0.0",
+  "kind": "builtin",
+  "reference": "ISO/IEC 27005:2022 Information security, cybersecurity and privacy protection — Guidance on managing information security risks",
+  "summary": "Information security risk management supporting an ISO/IEC 27001 ISMS. Asset-based or event-based identification, consequences rated on confidentiality, integrity and availability.",
+  "tags": ["cyber", "ISMS", "ISO 27001", "qualitative", "asset-based", "event-based"],
+  "strengths": ["Direct evidence for ISO/IEC 27001 certification (clauses 6.1.2 and 8.2)", "Supports both asset-based and event-based approaches", "Links treatment to Annex A controls and the Statement of Applicability"],
+  "limitations": ["Qualitative by default", "Asset inventories can make assessments long"],
+  "fit": {
+    "domain": { "enterprise": 1, "cyber": 3, "engineering": 0, "safety": 0, "project": 0, "general": 1 },
+    "quant": { "yes": 1, "unsure": 2, "no": 3 },
+    "alignment": { "iso31000": 2, "iso27001": 3, "nist": 1, "coso": 0, "iec60812": 0, "anssi": 1, "clusif": 1, "none": 1 },
+    "data": { "low": 2, "medium": 3, "high": 3 },
+    "size": { "small": 1, "medium": 3, "large": 3 },
+    "effort": { "light": 1, "thorough": 3 }
+  },
+  "components": {
+    "process": {
+      "phases": [
+        { "id": "context", "name": "Context establishment", "description": "Scope, interested parties, and risk acceptance and assessment criteria." },
+        { "id": "identify", "name": "Risk identification", "description": "Asset-based (assets, threats, vulnerabilities) or event-based (risk sources and events)." },
+        { "id": "analyse", "name": "Risk analysis", "description": "Assess consequences and likelihood, and determine the level of risk." },
+        { "id": "evaluate", "name": "Risk evaluation", "description": "Compare with acceptance criteria and prioritize." },
+        { "id": "treat", "name": "Risk treatment", "description": "Select options, determine controls, compare with Annex A, produce the SoA and treatment plan." },
+        { "id": "accept", "name": "Risk acceptance", "description": "Risk owners formally accept residual risk." },
+        { "id": "communicate", "name": "Communication & consultation", "description": "Exchange risk information with stakeholders." },
+        { "id": "monitor", "name": "Monitoring & review", "description": "Keep risks and the process up to date." }
+      ]
+    },
+    "fields": [
+      { "id": "description", "label": "Risk description", "type": "textarea", "required": true },
+      { "id": "approach", "label": "Identification approach", "type": "select", "options": ["Asset-based", "Event-based"] },
+      { "id": "asset", "label": "Asset", "type": "text", "help": "Primary (information, processes) or supporting (hardware, software, people, sites) asset." },
+      { "id": "threat", "label": "Threat / risk source", "type": "text" },
+      { "id": "vulnerability", "label": "Vulnerability", "type": "textarea" },
+      { "id": "existing_controls", "label": "Existing controls", "type": "textarea" },
+      { "id": "control_reference", "label": "ISO/IEC 27001 Annex A controls", "type": "text", "help": "e.g. 5.15, 8.7, 8.13" }
+    ],
+    "factors": [
+      {
+        "id": "likelihood", "label": "Likelihood", "role": "likelihood",
+        "scale": { "type": "ordinal", "levels": [
+          { "value": 1, "label": "Very unlikely", "description": "Not expected in the next 5 years." },
+          { "value": 2, "label": "Unlikely", "description": "Could happen once in 2–5 years." },
+          { "value": 3, "label": "Possible", "description": "Could happen once a year." },
+          { "value": 4, "label": "Likely", "description": "Could happen several times a year." },
+          { "value": 5, "label": "Very likely", "description": "Expected monthly or more often." }
+        ] }
+      },
+      {
+        "id": "impact", "label": "Consequence", "role": "impact", "aggregation": "max",
+        "help": "Rate the consequence of a loss of each security property; the worst counts.",
+        "dimensions": [
+          { "id": "confidentiality", "label": "Confidentiality" },
+          { "id": "integrity", "label": "Integrity" },
+          { "id": "availability", "label": "Availability" },
+          { "id": "privacy", "label": "Privacy (PII)" }
+        ],
+        "scale": { "type": "ordinal", "levels": [
+          { "value": 1, "label": "Negligible", "description": "No noticeable effect." },
+          { "value": 2, "label": "Limited", "description": "Minor disruption or exposure." },
+          { "value": 3, "label": "Significant", "description": "Material disruption, exposure or regulatory notice." },
+          { "value": 4, "label": "Severe", "description": "Major breach, outage or sanctions." },
+          { "value": 5, "label": "Critical", "description": "Threatens the viability of the organization." }
+        ] }
+      }
+    ],
+    "scoring": { "model": "product" },
+    "levels": {
+      "basis": "normalized",
+      "appetite": "medium",
+      "bands": [
+        { "id": "low", "label": "Low", "min": 0, "color": "#2e7d32", "action": "Acceptable; risk owner may retain.", "reviewDays": 365 },
+        { "id": "medium", "label": "Medium", "min": 0.2, "color": "#9a6700", "action": "Treat or formally accept.", "reviewDays": 180 },
+        { "id": "high", "label": "High", "min": 0.4, "color": "#c2410c", "action": "Treatment plan required.", "reviewDays": 90 },
+        { "id": "very_high", "label": "Very high", "min": 0.64, "color": "#991b1b", "action": "Unacceptable; immediate treatment.", "reviewDays": 30 }
+      ]
+    },
+    "treatment": {
+      "options": [
+        { "id": "modify", "label": "Modify (reduce)", "description": "Introduce, remove or change controls." },
+        { "id": "retain", "label": "Retain", "description": "Accept the risk by informed decision." },
+        { "id": "avoid", "label": "Avoid", "description": "Withdraw from the activity or condition." },
+        { "id": "share", "label": "Share", "description": "Share with a party that can manage it, e.g. insurer or supplier." }
+      ]
+    },
+    "monitoring": {
+      "practices": [
+        "Review risks at planned intervals and when significant changes occur",
+        "Keep the Statement of Applicability in step with the treatment plan",
+        "Record risk owner acceptance of residual risk",
+        "Feed incidents and audit findings back into risk identification"
+      ]
+    }
+  }
+}

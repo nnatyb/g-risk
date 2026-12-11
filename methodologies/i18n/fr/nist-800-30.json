@@ -1,0 +1,203 @@
+{
+  "id": "nist-800-30",
+  "name": "NIST SP 800-30 Rev. 1",
+  "summary": "L'approche fédérale américaine d'appréciation des risques des systèmes d'information. Orientée menaces : sources de menace, événements de menace et vulnérabilités, avec une table de correspondance vraisemblance × impact à cinq niveaux.",
+  "reference": "NIST Special Publication 800-30 Revision 1, Guide for Conducting Risk Assessments (2012)",
+  "tags": [
+    "cyber",
+    "sécurité de l'information",
+    "qualitatif",
+    "administration fédérale américaine",
+    "basé sur les menaces"
+  ],
+  "strengths": [
+    "Identification rigoureuse fondée sur les menaces",
+    "S'articule directement avec le NIST RMF et le CSF",
+    "Table de détermination du risque explicite"
+  ],
+  "limitations": [
+    "Lourde en documentation",
+    "Les échelles qualitatives nécessitent tout de même un calibrage"
+  ],
+  "phases": {
+    "prepare": {
+      "name": "Préparer l'appréciation",
+      "description": "Objectif, périmètre, hypothèses, sources d'information et modèle de risque."
+    },
+    "threat_sources": {
+      "name": "Identifier les sources de menace",
+      "description": "Sources adversariales, accidentelles, structurelles et environnementales."
+    },
+    "threat_events": {
+      "name": "Identifier les événements de menace",
+      "description": "Événements que les sources pourraient déclencher."
+    },
+    "vulnerabilities": {
+      "name": "Identifier les vulnérabilités et les conditions prédisposantes",
+      "description": "Faiblesses que les événements de menace pourraient exploiter."
+    },
+    "likelihood": {
+      "name": "Déterminer la vraisemblance",
+      "description": "Vraisemblance du déclenchement ou de la survenue, et de l'impact négatif."
+    },
+    "impact": {
+      "name": "Déterminer l'impact",
+      "description": "Impact négatif sur les opérations, les actifs, les personnes, les autres organisations et la Nation."
+    },
+    "risk": {
+      "name": "Déterminer le risque",
+      "description": "Combiner vraisemblance et impact."
+    },
+    "communicate": {
+      "name": "Communiquer les résultats",
+      "description": "Partager les résultats avec les décideurs."
+    },
+    "maintain": {
+      "name": "Maintenir l'appréciation",
+      "description": "Surveiller les facteurs de risque et mettre à jour l'appréciation."
+    }
+  },
+  "fields": {
+    "description": {
+      "label": "Description du risque",
+      "help": ""
+    },
+    "threat_source": {
+      "label": "Source de menace",
+      "help": ""
+    },
+    "source_type": {
+      "label": "Type de source de menace",
+      "help": "",
+      "options": [
+        "Adversariale",
+        "Accidentelle",
+        "Structurelle",
+        "Environnementale"
+      ]
+    },
+    "threat_event": {
+      "label": "Événement de menace",
+      "help": ""
+    },
+    "vulnerability": {
+      "label": "Vulnérabilités et conditions prédisposantes",
+      "help": ""
+    },
+    "affected_assets": {
+      "label": "Missions, fonctions ou actifs affectés",
+      "help": ""
+    },
+    "existing_controls": {
+      "label": "Mesures de sécurité existantes",
+      "help": ""
+    }
+  },
+  "factors": {
+    "likelihood": {
+      "label": "Vraisemblance globale",
+      "help": "Combine la vraisemblance qu'un événement de menace soit déclenché ou se produise et la vraisemblance qu'il entraîne un impact négatif.",
+      "levels": {
+        "1": {
+          "label": "Très faible",
+          "description": "Extrêmement improbable (semi-quantitatif 0–4)."
+        },
+        "2": {
+          "label": "Faible",
+          "description": "Improbable (5–20)."
+        },
+        "3": {
+          "label": "Modérée",
+          "description": "Assez vraisemblable (21–79)."
+        },
+        "4": {
+          "label": "Élevée",
+          "description": "Très vraisemblable (80–95)."
+        },
+        "5": {
+          "label": "Très élevée",
+          "description": "Quasi certaine (96–100)."
+        }
+      }
+    },
+    "impact": {
+      "label": "Niveau d'impact",
+      "help": "",
+      "levels": {
+        "1": {
+          "label": "Très faible",
+          "description": "Effet négatif négligeable."
+        },
+        "2": {
+          "label": "Faible",
+          "description": "Effet négatif limité."
+        },
+        "3": {
+          "label": "Modéré",
+          "description": "Effet négatif grave."
+        },
+        "4": {
+          "label": "Élevé",
+          "description": "Effet négatif sévère ou catastrophique."
+        },
+        "5": {
+          "label": "Très élevé",
+          "description": "Effets négatifs multiples, sévères ou catastrophiques."
+        }
+      }
+    }
+  },
+  "levels": {
+    "note": "",
+    "bands": {
+      "very_low": {
+        "label": "Très faible",
+        "action": "Négligeable ; aucune action nécessaire."
+      },
+      "low": {
+        "label": "Faible",
+        "action": "Limité ; accepter ou traiter si l'occasion se présente."
+      },
+      "moderate": {
+        "label": "Modéré",
+        "action": "Grave ; planifier une réponse."
+      },
+      "high": {
+        "label": "Élevé",
+        "action": "Sévère ; répondre en priorité."
+      },
+      "very_high": {
+        "label": "Très élevé",
+        "action": "Effets multiples et sévères ; répondre immédiatement."
+      }
+    }
+  },
+  "treatment": {
+    "accept": {
+      "label": "Accepter",
+      "description": "Le risque se situe dans les limites de tolérance."
+    },
+    "avoid": {
+      "label": "Éviter",
+      "description": "Supprimer l'activité ou la technologie à l'origine du risque."
+    },
+    "mitigate": {
+      "label": "Réduire",
+      "description": "Appliquer ou renforcer des mesures de sécurité."
+    },
+    "share": {
+      "label": "Partager",
+      "description": "Partager avec des partenaires ou des prestataires de services."
+    },
+    "transfer": {
+      "label": "Transférer",
+      "description": "Transférer la responsabilité, p. ex. par une assurance."
+    }
+  },
+  "monitoring": [
+    "Surveiller en continu les facteurs de risque identifiés lors de l'appréciation",
+    "Mettre à jour l'appréciation lorsque les menaces, les vulnérabilités ou l'environnement évoluent",
+    "Alimenter les étapes d'autorisation et de surveillance continue du NIST RMF avec les résultats"
+  ],
+  "scoringNote": "Lignes : vraisemblance croissante (Très faible → Très élevée). Colonnes : impact croissant."
+}

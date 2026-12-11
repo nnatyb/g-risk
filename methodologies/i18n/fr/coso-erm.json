@@ -1,0 +1,208 @@
+{
+  "id": "coso-erm",
+  "name": "COSO ERM 2017",
+  "summary": "Management des risques de l'entreprise lié à la stratégie et aux objectifs. Les risques sont rattachés aux objectifs qu'ils menacent, évalués selon leur sévérité, priorisés (y compris selon la vélocité) et examinés sous forme de portefeuille.",
+  "reference": "COSO, Enterprise Risk Management — Integrating with Strategy and Performance (2017)",
+  "tags": [
+    "entreprise",
+    "stratégique",
+    "reporting au conseil",
+    "qualitatif"
+  ],
+  "strengths": [
+    "Relie le risque à la stratégie et à la performance",
+    "Reconnue par les conseils d'administration, les comités d'audit et les régulateurs",
+    "Vision de portefeuille à l'échelle de l'organisation"
+  ],
+  "limitations": [
+    "Fondée sur des principes : doit être adaptée pour devenir opérationnelle",
+    "Charge de gouvernance plus lourde"
+  ],
+  "phases": {
+    "governance": {
+      "name": "Gouvernance et culture",
+      "description": "Supervision par le conseil, structures opérationnelles, culture et valeurs fondamentales."
+    },
+    "strategy": {
+      "name": "Stratégie et définition des objectifs",
+      "description": "Contexte de l'activité, appétence pour le risque et objectifs métier."
+    },
+    "identify": {
+      "name": "Identifier les risques",
+      "description": "Risques nouveaux, émergents et évolutifs pesant sur les objectifs."
+    },
+    "assess": {
+      "name": "Évaluer la sévérité",
+      "description": "Vraisemblance et impact, en tenant compte de la vélocité et de la persistance."
+    },
+    "prioritize": {
+      "name": "Prioriser les risques",
+      "description": "Classer selon la sévérité, l'appétence et des critères tels que la vélocité."
+    },
+    "respond": {
+      "name": "Mettre en œuvre les réponses aux risques",
+      "description": "Choisir et déployer les réponses."
+    },
+    "portfolio": {
+      "name": "Élaborer la vision de portefeuille",
+      "description": "Examiner le risque à l'échelle de l'entité dans son ensemble."
+    },
+    "review": {
+      "name": "Revue et révision",
+      "description": "Évaluer les changements importants et poursuivre l'amélioration."
+    },
+    "report": {
+      "name": "Information, communication et reporting",
+      "description": "Rendre compte du risque, de la culture et de la performance."
+    }
+  },
+  "fields": {
+    "objective": {
+      "label": "Objectif métier affecté",
+      "help": ""
+    },
+    "category": {
+      "label": "Catégorie",
+      "help": "",
+      "options": [
+        "Stratégique",
+        "Opérations",
+        "Reporting",
+        "Conformité"
+      ]
+    },
+    "description": {
+      "label": "Description du risque",
+      "help": ""
+    },
+    "drivers": {
+      "label": "Inducteurs de risque",
+      "help": "Facteurs internes et externes à l'origine du risque."
+    },
+    "kri": {
+      "label": "Indicateur clé de risque",
+      "help": "Une mesure qui signale que le risque évolue."
+    }
+  },
+  "factors": {
+    "likelihood": {
+      "label": "Vraisemblance",
+      "help": "",
+      "levels": {
+        "1": {
+          "label": "Très improbable",
+          "description": "Moins de 5 % sur l'horizon de planification."
+        },
+        "2": {
+          "label": "Improbable",
+          "description": "5–25 %."
+        },
+        "3": {
+          "label": "Possible",
+          "description": "25–50 %."
+        },
+        "4": {
+          "label": "Probable",
+          "description": "50–90 %."
+        },
+        "5": {
+          "label": "Quasi certaine",
+          "description": "Plus de 90 %."
+        }
+      }
+    },
+    "impact": {
+      "label": "Impact sur les objectifs",
+      "help": "",
+      "levels": {
+        "1": {
+          "label": "Minimal",
+          "description": "Objectif atteint sans effet perceptible."
+        },
+        "2": {
+          "label": "Mineur",
+          "description": "Léger écart par rapport à l'objectif."
+        },
+        "3": {
+          "label": "Modéré",
+          "description": "Objectif partiellement atteint."
+        },
+        "4": {
+          "label": "Majeur",
+          "description": "Objectif largement manqué."
+        },
+        "5": {
+          "label": "Critique",
+          "description": "L'objectif ou la stratégie échoue."
+        }
+      }
+    },
+    "velocity": {
+      "label": "Vélocité",
+      "help": "Rapidité avec laquelle l'impact se ferait sentir. Utilisée pour la priorisation, pas dans le score de sévérité.",
+      "levels": {
+        "1": {
+          "label": "Lente",
+          "description": "Des mois ou des années."
+        },
+        "2": {
+          "label": "Modérée",
+          "description": "Des semaines."
+        },
+        "3": {
+          "label": "Rapide",
+          "description": "Des jours ou moins."
+        }
+      }
+    }
+  },
+  "levels": {
+    "note": "",
+    "bands": {
+      "low": {
+        "label": "Faible",
+        "action": "Dans l'appétence ; à gérer au sein de l'activité."
+      },
+      "moderate": {
+        "label": "Modéré",
+        "action": "Surveiller par rapport à la tolérance ; répondre si la tendance est à la hausse."
+      },
+      "significant": {
+        "label": "Significatif",
+        "action": "Dépasse la tolérance ; plan de réponse et responsable au niveau de la direction."
+      },
+      "critical": {
+        "label": "Critique",
+        "action": "Hors de l'appétence ; à porter à l'attention du conseil."
+      }
+    }
+  },
+  "treatment": {
+    "accept": {
+      "label": "Accepter",
+      "description": "Aucune action ; le risque est dans l'appétence."
+    },
+    "avoid": {
+      "label": "Éviter",
+      "description": "Abandonner l'activité à l'origine du risque."
+    },
+    "pursue": {
+      "label": "Rechercher",
+      "description": "Accepter davantage de risque pour une meilleure performance."
+    },
+    "reduce": {
+      "label": "Réduire",
+      "description": "Diminuer la sévérité par des actions ou des contrôles."
+    },
+    "share": {
+      "label": "Partager",
+      "description": "Externaliser, assurer ou couvrir."
+    }
+  },
+  "monitoring": [
+    "Suivre les indicateurs clés de risque par rapport à la tolérance",
+    "Revoir le portefeuille de risques lorsque la stratégie ou le contexte change substantiellement",
+    "Rendre compte au conseil du risque, de la culture et de la performance"
+  ],
+  "scoringNote": ""
+}

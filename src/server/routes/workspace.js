@@ -1,0 +1,209 @@
+// Registers, their members, risks and comments: the collaborative workspace.
+import crypto from 'node:crypto';
+import { HttpError } from '../http.js';
+import { L, makeT } from '../../core/i18n.js';
+import { REGISTER_ROLES } from '../iam/iam.js';
+import { registerStats } from '../../core/stats.js';
+import { cleanRisk, scoreRisk, mentionedUserIds } from '../services.js';
+
+export function workspaceRoutes(router, ctx) {
+  const { store, iam, events, notifier } = ctx;
+
+  const publishRegister = (registerId, type, data) => events.publish(type, { registerId, ...data }, store.registerUserIds(registerId));
+
+  // ----- registers -----
+  router.get('/api/registers', ({ req, auth }) => {
+    const ids = iam.accessibleRegisterIds(auth.user);
+    const lang = ctx.lang(req, auth);
+    return store
+      .listRegisters()
+      .filter((r) => !ids || ids.has(r.id))
+      .map((r) => ({ ...r, methodology_name: ctx.catalog[lang]?.[r.methodology_id]?.name || r.methodology_name, myRole: iam.registerRole(auth.user, r.id) }));
+  });
+
+  router.post('/api/registers', async ({ auth, body }) => {
+    if (!iam.isGlobal(auth.user, 'admin', 'manager')) throw new HttpError(403, 'Only risk managers and administrators can create registers');
+    const b = await body();
+    if (!String(b.name ?? '').trim()) throw new HttpError(400, 'A register name is required');
+    const m = ctx.findMethodology(b.methodologyId);
+    if (!m) throw new HttpError(400, 'Choose a methodology');
+    return store.createRegister({
+      id: crypto.randomUUID(),
+      name: String(b.name).trim().slice(0, 200),
+      description: String(b.description ?? '').slice(0, 5000),
+      scope: String(b.scope ?? '').slice(0, 5000),
+      owner: String(b.owner ?? auth.user.display_name).slice(0, 200),
+      methodology: m,
+      userId: auth.user.id,
+    });
+  });
+
+  router.get('/api/registers/:id', ({ req, params, auth }) => {
+    const { reg, role } = ctx.registerAccess(auth, params.id, 'viewer');
+    const lang = ctx.lang(req, auth);
+    const local = ctx.localizeRegister(reg, lang);
+    const risks = store.listRisks(reg.id).map((r) => ctx.localizeRisk(r, local.methodology));
+    return { ...local, risks, stats: registerStats(local.methodology, risks, makeT(lang)), myRole: role, members: store.listMembers(reg.id) };
+  });
+
+  router.put('/api/registers/:id', async ({ params, auth, body }) => {
+    const { reg } = ctx.registerAccess(auth, params.id, 'editor');
+    const b = await body();
+    const fields = {};
+    for (const k of ['name', 'description', 'scope', 'owner', 'summary']) if (typeof b[k] === 'string') fields[k] = b[k].slice(0, 20000);
+    const out = store.updateRegister(reg.id, fields, auth.user.id);
+    publishRegister(reg.id, 'register', { by: auth.user.display_name });
+    return out;
+  });
+
+  router.del('/api/registers/:id', ({ params, auth }) => {
+    const { reg } = ctx.registerAccess(auth, params.id, 'owner');
+    store.deleteRegister(reg.id, auth.user.id);
+    return { ok: true };
+  });
+
+  router.get('/api/registers/:id/activity', ({ params, auth }) => {
+    const { reg } = ctx.registerAccess(auth, params.id, 'viewer');
+    return store.listAudit({ registerId: reg.id, limit: 200 });
+  });
+
+  // ----- sharing -----
+  router.get('/api/registers/:id/members', ({ params, auth }) => {
+    const { reg } = ctx.registerAccess(auth, params.id, 'viewer');
+    return store.listMembers(reg.id);
+  });
+
+  router.put('/api/registers/:id/members', async ({ params, auth, body }) => {
+    const { reg } = ctx.registerAccess(auth, params.id, 'owner');
+    const b = await body();
+    if (!['user', 'group'].includes(b.type) || !REGISTER_ROLES[b.role]) throw new HttpError(400, 'Choose a person or group and a role');
+    const target = b.type === 'user' ? store.getUser(b.id) : store.getGroup(b.id);
+    if (!target) throw new HttpError(404, 'Person or group not found');
+    store.setMember(reg.id, b.type, b.id, b.role);
+    const name = target.display_name ?? target.name;
+    store.audit({ userId: auth.user.id, registerId: reg.id, entity: 'member', entityId: b.id, action: 'share', summary: `${name} as ${b.role}` });
+    const recipients = b.type === 'user' ? [b.id] : store.groupMembers(b.id).map((u) => u.id);
+    notifier.send(recipients, { type: 'share', title: L('{name} gave you {role} access to "{register}"', { name: auth.user.display_name, role: L(REGISTER_ROLES[b.role].label.toLowerCase()), register: reg.name }), link: `#/registers/${reg.id}`, actorId: auth.user.id });
+    return store.listMembers(reg.id);
+  });
+
+  router.del('/api/registers/:id/members/:type/:principal', ({ params, auth }) => {
+    const { reg } = ctx.registerAccess(auth, params.id, 'owner');
+    const owners = store.listMembers(reg.id).filter((m) => m.role === 'owner');
+    if (owners.length === 1 && owners[0].principal_id === params.principal) throw new HttpError(400, 'A register needs at least one owner');
+    store.removeMember(reg.id, params.type, params.principal);
+    store.audit({ userId: auth.user.id, registerId: reg.id, entity: 'member', entityId: params.principal, action: 'unshare' });
+    return store.listMembers(reg.id);
+  });
+
+  // ----- risks -----
+  function assignmentNotices(reg, before, after, actor) {
+    const link = `#/registers/${reg.id}/risks/${after.id}`;
+    if (after.owner_id && after.owner_id !== before?.owner_id) {
+      notifier.send([after.owner_id], { type: 'assigned', title: L('{name} made you owner of {ref} "{title}"', { name: actor.display_name, ref: after.ref, title: after.title }), link, actorId: actor.id });
+    }
+    const actionOwner = after.treatment?.owner_id;
+    if (actionOwner && actionOwner !== before?.treatment?.owner_id) {
+      notifier.send([actionOwner], { type: 'assigned', title: L('{name} assigned you the treatment of {ref} "{title}"', { name: actor.display_name, ref: after.ref, title: after.title }), link, actorId: actor.id });
+    }
+  }
+
+  // Risks are returned with level names in the reader's language.
+  const localRisk = (req, auth, reg, risk) => ctx.localizeRisk(risk, ctx.localizeMethod(reg.methodology, ctx.lang(req, auth)));
+
+  router.post('/api/registers/:id/risks', async ({ req, params, auth, body }) => {
+    const { reg } = ctx.registerAccess(auth, params.id, 'contributor');
+    const risk = cleanRisk(store, await body(), null, reg);
+    const saved = store.saveRisk(scoreRisk(reg.methodology, risk), auth.user.id);
+    assignmentNotices(reg, null, saved, auth.user);
+    publishRegister(reg.id, 'risk', { riskId: saved.id, action: 'created', version: saved.version, by: auth.user.display_name, byId: auth.user.id });
+    return localRisk(req, auth, reg, saved);
+  });
+
+  router.get('/api/risks/:id', ({ req, params, auth }) => {
+    const risk = store.getRisk(params.id);
+    if (!risk) throw new HttpError(404, 'Risk not found');
+    const { reg, role } = ctx.registerAccess(auth, risk.register_id, 'viewer');
+    return { ...localRisk(req, auth, reg, risk), canEdit: iam.canEditRisk(auth.user, role, risk) };
+  });
+
+  router.put('/api/risks/:id', async ({ req, params, auth, body }) => {
+    const existing = store.getRisk(params.id);
+    if (!existing) throw new HttpError(404, 'Risk not found');
+    const { reg, role } = ctx.registerAccess(auth, existing.register_id, 'contributor');
+    if (!iam.canEditRisk(auth.user, role, existing)) throw new HttpError(403, 'Contributors can only edit risks they own or are assigned');
+    const b = await body();
+    // Optimistic concurrency: refuse to overwrite someone else's newer changes.
+    if (b.version !== undefined && Number(b.version) !== existing.version && !b.force) {
+      const by = existing.updated_by ? store.getUser(existing.updated_by)?.display_name : null;
+      throw new HttpError(409, by ? L('{name} saved this risk while you were editing it.', { name: by }) : L('Someone saved this risk while you were editing it.'), { current: localRisk(req, auth, reg, existing), updatedBy: by });
+    }
+    const risk = cleanRisk(store, b, existing, reg);
+    const saved = store.saveRisk(scoreRisk(reg.methodology, risk), auth.user.id);
+    assignmentNotices(reg, existing, saved, auth.user);
+    publishRegister(reg.id, 'risk', { riskId: saved.id, action: 'updated', version: saved.version, by: auth.user.display_name, byId: auth.user.id });
+    return localRisk(req, auth, reg, saved);
+  });
+
+  router.del('/api/risks/:id', ({ params, auth }) => {
+    const existing = store.getRisk(params.id);
+    if (!existing) throw new HttpError(404, 'Risk not found');
+    const { reg } = ctx.registerAccess(auth, existing.register_id, 'editor');
+    store.deleteRisk(existing.id, auth.user.id);
+    publishRegister(reg.id, 'risk', { riskId: existing.id, action: 'deleted', by: auth.user.display_name, byId: auth.user.id });
+    return { ok: true };
+  });
+
+  // ----- comments (on a risk, or on the register when riskId is omitted) -----
+  router.get('/api/registers/:id/comments', ({ params, auth, url }) => {
+    const { reg } = ctx.registerAccess(auth, params.id, 'viewer');
+    return store.listComments(reg.id, url.searchParams.get('riskId'));
+  });
+
+  router.post('/api/registers/:id/comments', async ({ params, auth, body }) => {
+    const { reg } = ctx.registerAccess(auth, params.id, 'viewer');
+    const b = await body();
+    const text = String(b.body ?? '').trim();
+    if (!text) throw new HttpError(400, 'Write a comment first');
+    if (text.length > 10000) throw new HttpError(400, 'Comments are limited to 10,000 characters');
+    let risk = null;
+    if (b.riskId) {
+      risk = store.getRisk(b.riskId);
+      if (!risk || risk.register_id !== reg.id) throw new HttpError(404, 'Risk not found');
+    }
+    const c = store.addComment({ id: crypto.randomUUID(), registerId: reg.id, riskId: risk?.id, userId: auth.user.id, body: text });
+    store.audit({ userId: auth.user.id, registerId: reg.id, entity: 'comment', entityId: risk?.id ?? reg.id, action: 'comment', summary: risk ? `${risk.ref} ${risk.title}` : reg.name });
+    const link = risk ? `#/registers/${reg.id}/risks/${risk.id}?tab=discussion` : `#/registers/${reg.id}?view=discussion`;
+    const allowed = new Set(store.registerUserIds(reg.id));
+    const mentioned = mentionedUserIds(text).filter((id) => allowed.has(id));
+    notifier.send(mentioned, { type: 'mention', title: risk ? L('{name} mentioned you on {ref} "{title}"', { name: auth.user.display_name, ref: risk.ref, title: risk.title }) : L('{name} mentioned you on "{register}"', { name: auth.user.display_name, register: reg.name }), link, actorId: auth.user.id });
+    if (risk) {
+      const followers = [risk.owner_id, risk.treatment?.owner_id, risk.created_by, ...store.listComments(reg.id, risk.id).map((x) => x.user_id)].filter((id) => id && allowed.has(id) && !mentioned.includes(id));
+      notifier.send(followers, { type: 'comment', title: L('{name} commented on {ref} "{title}"', { name: auth.user.display_name, ref: risk.ref, title: risk.title }), link, actorId: auth.user.id });
+    }
+    publishRegister(reg.id, 'comment', { riskId: risk?.id ?? null, by: auth.user.display_name, byId: auth.user.id });
+    return c;
+  });
+
+  router.put('/api/comments/:id', async ({ params, auth, body }) => {
+    const c = store.getComment(params.id);
+    if (!c) throw new HttpError(404, 'Comment not found');
+    ctx.registerAccess(auth, c.register_id, 'viewer');
+    if (c.user_id !== auth.user.id) throw new HttpError(403, 'You can only edit your own comments');
+    const text = String((await body()).body ?? '').trim();
+    if (!text) throw new HttpError(400, 'A comment cannot be empty');
+    store.editComment(c.id, text.slice(0, 10000));
+    publishRegister(c.register_id, 'comment', { riskId: c.risk_id, by: auth.user.display_name, byId: auth.user.id });
+    return { ok: true };
+  });
+
+  router.del('/api/comments/:id', ({ params, auth }) => {
+    const c = store.getComment(params.id);
+    if (!c) throw new HttpError(404, 'Comment not found');
+    const { role } = ctx.registerAccess(auth, c.register_id, 'viewer');
+    if (c.user_id !== auth.user.id && !iam.atLeast(role, 'owner')) throw new HttpError(403, 'You can only delete your own comments');
+    store.deleteComment(c.id);
+    publishRegister(c.register_id, 'comment', { riskId: c.risk_id, by: auth.user.display_name, byId: auth.user.id });
+    return { ok: true };
+  });
+}

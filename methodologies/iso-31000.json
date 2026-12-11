@@ -1,0 +1,101 @@
+{
+  "id": "iso-31000",
+  "name": "ISO 31000:2018 Risk Management",
+  "version": "1.0.0",
+  "kind": "builtin",
+  "reference": "ISO 31000:2018 Risk management — Guidelines",
+  "summary": "The general-purpose international standard. A qualitative Likelihood × Consequence approach that works for any organization and any type of risk.",
+  "tags": ["enterprise", "generic", "qualitative", "international standard"],
+  "strengths": ["Applicable to any risk type and organization size", "Widely recognized by auditors and regulators", "Clear, iterative process with communication built in"],
+  "limitations": ["Ratings are subjective and hard to compare across teams", "Does not express risk in money"],
+  "fit": {
+    "domain": { "enterprise": 3, "cyber": 1, "engineering": 1, "safety": 2, "project": 3, "general": 3 },
+    "quant": { "yes": 0, "unsure": 2, "no": 3 },
+    "alignment": { "iso31000": 3, "iso27001": 1, "nist": 0, "coso": 1, "iec60812": 0, "anssi": 1, "clusif": 1, "none": 2 },
+    "data": { "low": 3, "medium": 3, "high": 2 },
+    "size": { "small": 2, "medium": 3, "large": 3 },
+    "effort": { "light": 2, "thorough": 2 }
+  },
+  "components": {
+    "process": {
+      "phases": [
+        { "id": "context", "name": "Scope, context & criteria", "description": "Define the scope, the internal and external context, and the criteria used to judge risk." },
+        { "id": "identify", "name": "Risk identification", "description": "Find, recognize and describe risks that could help or prevent achieving objectives." },
+        { "id": "analyse", "name": "Risk analysis", "description": "Understand the nature of each risk, its sources, likelihood, consequences and existing controls." },
+        { "id": "evaluate", "name": "Risk evaluation", "description": "Compare analysis results with the risk criteria to decide where action is needed." },
+        { "id": "treat", "name": "Risk treatment", "description": "Select and implement options for addressing risk." },
+        { "id": "monitor", "name": "Monitoring & review", "description": "Check that the process, controls and risk ratings remain current and effective." },
+        { "id": "record", "name": "Recording & reporting", "description": "Document and report outcomes to support decisions and accountability." }
+      ]
+    },
+    "fields": [
+      { "id": "description", "label": "Risk description", "type": "textarea", "required": true, "help": "What could happen, and why it matters to objectives." },
+      { "id": "objectives_affected", "label": "Objectives affected", "type": "text" },
+      { "id": "source", "label": "Risk source", "type": "text", "help": "Element that alone or in combination could give rise to risk." },
+      { "id": "event", "label": "Event", "type": "text", "help": "Occurrence or change of a particular set of circumstances." },
+      { "id": "cause", "label": "Causes", "type": "textarea" },
+      { "id": "consequence", "label": "Consequences", "type": "textarea" },
+      { "id": "existing_controls", "label": "Existing controls", "type": "textarea" }
+    ],
+    "factors": [
+      {
+        "id": "likelihood", "label": "Likelihood", "role": "likelihood",
+        "scale": { "type": "ordinal", "levels": [
+          { "value": 1, "label": "Rare", "description": "Only in exceptional circumstances; less than once in 20 years." },
+          { "value": 2, "label": "Unlikely", "description": "Could occur at some time; once in 5–20 years." },
+          { "value": 3, "label": "Possible", "description": "Might occur; once in 1–5 years." },
+          { "value": 4, "label": "Likely", "description": "Will probably occur; about once a year." },
+          { "value": 5, "label": "Almost certain", "description": "Expected to occur several times a year." }
+        ] }
+      },
+      {
+        "id": "impact", "label": "Consequence", "role": "impact", "aggregation": "max",
+        "help": "Rate each area; the worst one counts.",
+        "dimensions": [
+          { "id": "financial", "label": "Financial" },
+          { "id": "reputation", "label": "Reputation" },
+          { "id": "operations", "label": "Operations" },
+          { "id": "people", "label": "People & safety" },
+          { "id": "compliance", "label": "Legal & compliance" }
+        ],
+        "scale": { "type": "ordinal", "levels": [
+          { "value": 1, "label": "Insignificant", "description": "Negligible effect, absorbed in normal operations." },
+          { "value": 2, "label": "Minor", "description": "Small, short-lived effect handled locally." },
+          { "value": 3, "label": "Moderate", "description": "Noticeable effect needing management attention." },
+          { "value": 4, "label": "Major", "description": "Serious effect on objectives; senior management involved." },
+          { "value": 5, "label": "Severe", "description": "Critical, possibly irreversible effect on the organization." }
+        ] }
+      }
+    ],
+    "scoring": { "model": "product" },
+    "levels": {
+      "basis": "normalized",
+      "appetite": "medium",
+      "bands": [
+        { "id": "low", "label": "Low", "min": 0, "color": "#2e7d32", "action": "Accept and manage through routine procedures.", "reviewDays": 365 },
+        { "id": "medium", "label": "Medium", "min": 0.2, "color": "#9a6700", "action": "Treat where cost-effective; assign an owner.", "reviewDays": 180 },
+        { "id": "high", "label": "High", "min": 0.4, "color": "#c2410c", "action": "Senior management attention; treatment plan required.", "reviewDays": 90 },
+        { "id": "extreme", "label": "Extreme", "min": 0.8, "color": "#991b1b", "action": "Immediate action; escalate to the board.", "reviewDays": 30 }
+      ]
+    },
+    "treatment": {
+      "options": [
+        { "id": "avoid", "label": "Avoid", "description": "Decide not to start or continue the activity giving rise to the risk." },
+        { "id": "pursue", "label": "Take or increase", "description": "Take or increase the risk to pursue an opportunity." },
+        { "id": "remove_source", "label": "Remove the source", "description": "Eliminate the risk source." },
+        { "id": "change_likelihood", "label": "Change the likelihood", "description": "Act to make the event less likely." },
+        { "id": "change_consequence", "label": "Change the consequences", "description": "Act to limit the effect if it occurs." },
+        { "id": "share", "label": "Share", "description": "Share the risk, e.g. through contracts or insurance." },
+        { "id": "retain", "label": "Retain", "description": "Retain the risk by informed decision." }
+      ]
+    },
+    "monitoring": {
+      "practices": [
+        "Review each risk at the cadence set by its level",
+        "Re-assess after significant changes in context",
+        "Report the risk profile to governance bodies regularly",
+        "Review the effectiveness of the framework itself"
+      ]
+    }
+  }
+}

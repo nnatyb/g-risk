@@ -1,0 +1,99 @@
+{
+  "id": "ebios-rm",
+  "name": "EBIOS Risk Manager",
+  "version": "1.0.0",
+  "kind": "builtin",
+  "reference": "ANSSI, EBIOS Risk Manager — The method (2018, updated 2024)",
+  "summary": "The French national cybersecurity agency's method. Five workshops go from business values and the security baseline to attacker-centric strategic and operational scenarios, including attacks through the ecosystem (suppliers, partners).",
+  "tags": ["cyber", "ANSSI", "scenario-based", "ecosystem", "qualitative", "Europe"],
+  "strengths": ["Attacker-centric: risk origins and their target objectives", "Explicit supply-chain and ecosystem threat paths", "Recognized in France and the EU (NIS 2, LPM, SecNumCloud)"],
+  "limitations": ["Workshop-intensive", "Needs cybersecurity expertise for operational scenarios"],
+  "fit": {
+    "domain": { "enterprise": 1, "cyber": 3, "engineering": 1, "safety": 0, "project": 1, "general": 1 },
+    "quant": { "yes": 0, "unsure": 2, "no": 3 },
+    "alignment": { "iso31000": 2, "iso27001": 2, "nist": 0, "coso": 0, "iec60812": 0, "anssi": 3, "clusif": 1, "none": 1 },
+    "data": { "low": 2, "medium": 3, "high": 2 },
+    "size": { "small": 1, "medium": 3, "large": 3 },
+    "effort": { "light": 0, "thorough": 3 }
+  },
+  "components": {
+    "process": {
+      "phases": [
+        { "id": "w1", "name": "Workshop 1 — Scope & security baseline", "description": "Mission, business values, supporting assets, feared events and their gravity, and the security baseline (compliance gaps)." },
+        { "id": "w2", "name": "Workshop 2 — Risk origins", "description": "Risk origins (RO) and their target objectives (TO); select the most relevant RO/TO pairs." },
+        { "id": "w3", "name": "Workshop 3 — Strategic scenarios", "description": "Map the ecosystem and its critical stakeholders; build high-level attack paths; set ecosystem security measures." },
+        { "id": "w4", "name": "Workshop 4 — Operational scenarios", "description": "Detail the attack modes on supporting assets and rate their likelihood." },
+        { "id": "w5", "name": "Workshop 5 — Risk treatment", "description": "Treatment strategy, security measures, residual risk and the continuous improvement plan (PACS)." }
+      ]
+    },
+    "fields": [
+      { "id": "description", "label": "Risk description", "type": "textarea", "required": true },
+      { "id": "business_value", "label": "Business value", "type": "text", "help": "Process or information essential to the mission." },
+      { "id": "supporting_assets", "label": "Supporting assets", "type": "text" },
+      { "id": "feared_event", "label": "Feared event", "type": "textarea", "help": "e.g. leak of customer data, unavailability of the payment service." },
+      { "id": "risk_origin", "label": "Risk origin (RO)", "type": "select", "options": ["State-sponsored", "Organized crime", "Terrorist", "Activist", "Specialized outfit (mercenary)", "Amateur", "Avenger", "Pathological attacker", "Competitor", "Malicious insider", "Other"] },
+      { "id": "target_objective", "label": "Target objective (TO)", "type": "text", "help": "What the risk origin wants to achieve, e.g. espionage, lucrative gain, sabotage." },
+      { "id": "ecosystem_path", "label": "Ecosystem attack path", "type": "textarea", "help": "Stakeholders (suppliers, partners, clients) used as a route to the target." },
+      { "id": "strategic_scenario", "label": "Strategic scenario", "type": "textarea" },
+      { "id": "operational_scenario", "label": "Operational scenario (attack mode)", "type": "textarea", "help": "Know, enter, find, exploit sequence on supporting assets." },
+      { "id": "baseline_gaps", "label": "Security baseline gaps", "type": "textarea" }
+    ],
+    "factors": [
+      {
+        "id": "likelihood", "label": "Likelihood (V)", "role": "likelihood",
+        "scale": { "type": "ordinal", "levels": [
+          { "value": 1, "label": "V1 — Unlikely", "description": "The scenario has little chance of happening." },
+          { "value": 2, "label": "V2 — Likely", "description": "The scenario could happen." },
+          { "value": 3, "label": "V3 — Very likely", "description": "The scenario has a high chance of happening." },
+          { "value": 4, "label": "V4 — Almost certain", "description": "The scenario will almost certainly happen at least once." }
+        ] }
+      },
+      {
+        "id": "gravity", "label": "Gravity (G)", "role": "impact",
+        "scale": { "type": "ordinal", "levels": [
+          { "value": 1, "label": "G1 — Minor", "description": "No impact on operations or performance; overcome without difficulty." },
+          { "value": 2, "label": "G2 — Significant", "description": "Degraded performance; overcome despite some difficulties." },
+          { "value": 3, "label": "G3 — Serious", "description": "High degradation; overcome with serious difficulty." },
+          { "value": 4, "label": "G4 — Critical", "description": "Incapable of carrying out the mission; may not be overcome." }
+        ] }
+      }
+    ],
+    "scoring": {
+      "model": "matrix",
+      "params": {
+        "note": "Acceptance zones. Rows: likelihood V1 → V4. Columns: gravity G1 → G4.",
+        "matrix": [
+          ["low", "low", "low", "moderate"],
+          ["low", "low", "moderate", "high"],
+          ["low", "moderate", "high", "high"],
+          ["moderate", "high", "high", "high"]
+        ]
+      }
+    },
+    "levels": {
+      "basis": "normalized",
+      "appetite": "low",
+      "bands": [
+        { "id": "low", "label": "Acceptable", "min": 0, "color": "#2e7d32", "action": "Acceptable as is.", "reviewDays": 365 },
+        { "id": "moderate", "label": "Tolerable under control", "min": 0.3, "color": "#c2410c", "action": "Tolerable if monitored; reduce in the medium term.", "reviewDays": 180 },
+        { "id": "high", "label": "Unacceptable", "min": 0.55, "color": "#991b1b", "action": "Must be reduced; treat in priority.", "reviewDays": 60 }
+      ]
+    },
+    "treatment": {
+      "options": [
+        { "id": "reduce", "label": "Reduce", "description": "Security measures on the ecosystem or supporting assets." },
+        { "id": "transfer", "label": "Transfer", "description": "Share with a third party (insurance, contract)." },
+        { "id": "avoid", "label": "Avoid", "description": "Give up the activity or the business value at risk." },
+        { "id": "accept", "label": "Accept", "description": "Take the risk, with management sign-off." }
+      ]
+    },
+    "monitoring": {
+      "practices": [
+        "Strategic cycle: revisit workshops 1–3 about every 3 years or on major change",
+        "Operational cycle: revisit workshops 4–5 every year",
+        "Track the continuous improvement plan (PACS) measures to completion",
+        "Monitor the ecosystem: stakeholder threat levels and dependencies"
+      ]
+    }
+  }
+}

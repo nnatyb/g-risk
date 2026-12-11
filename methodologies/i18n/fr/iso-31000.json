@@ -1,0 +1,200 @@
+{
+  "id": "iso-31000",
+  "name": "ISO 31000:2018 Management du risque",
+  "summary": "La norme internationale généraliste. Une approche qualitative vraisemblance × conséquence, applicable à toute organisation et à tout type de risque.",
+  "reference": "ISO 31000:2018 Management du risque — Lignes directrices",
+  "tags": [
+    "entreprise",
+    "générique",
+    "qualitatif",
+    "norme internationale"
+  ],
+  "strengths": [
+    "Applicable à tout type de risque et à toute taille d'organisation",
+    "Largement reconnue par les auditeurs et les régulateurs",
+    "Processus clair et itératif intégrant la communication et la concertation"
+  ],
+  "limitations": [
+    "Les évaluations sont subjectives et difficiles à comparer d'une équipe à l'autre",
+    "N'exprime pas le risque en valeur monétaire"
+  ],
+  "phases": {
+    "context": {
+      "name": "Périmètre, contexte et critères",
+      "description": "Définir le périmètre, le contexte interne et externe, ainsi que les critères utilisés pour apprécier le risque."
+    },
+    "identify": {
+      "name": "Identification des risques",
+      "description": "Rechercher, reconnaître et décrire les risques susceptibles de favoriser ou d'empêcher l'atteinte des objectifs."
+    },
+    "analyse": {
+      "name": "Analyse des risques",
+      "description": "Comprendre la nature de chaque risque, ses sources, sa vraisemblance, ses conséquences et les moyens de maîtrise existants."
+    },
+    "evaluate": {
+      "name": "Évaluation des risques",
+      "description": "Comparer les résultats de l'analyse aux critères de risque pour décider où une action est nécessaire."
+    },
+    "treat": {
+      "name": "Traitement des risques",
+      "description": "Choisir et mettre en œuvre les options de traitement du risque."
+    },
+    "monitor": {
+      "name": "Surveillance et revue",
+      "description": "Vérifier que le processus, les moyens de maîtrise et les niveaux de risque restent à jour et efficaces."
+    },
+    "record": {
+      "name": "Enregistrement et élaboration de rapports",
+      "description": "Documenter les résultats et en rendre compte pour étayer les décisions et la responsabilisation."
+    }
+  },
+  "fields": {
+    "description": {
+      "label": "Description du risque",
+      "help": "Ce qui pourrait arriver, et pourquoi cela importe pour les objectifs."
+    },
+    "objectives_affected": {
+      "label": "Objectifs affectés",
+      "help": ""
+    },
+    "source": {
+      "label": "Source de risque",
+      "help": "Élément qui, seul ou combiné à d'autres, peut donner naissance à un risque."
+    },
+    "event": {
+      "label": "Événement",
+      "help": "Survenue ou changement d'un ensemble particulier de circonstances."
+    },
+    "cause": {
+      "label": "Causes",
+      "help": ""
+    },
+    "consequence": {
+      "label": "Conséquences",
+      "help": ""
+    },
+    "existing_controls": {
+      "label": "Moyens de maîtrise existants",
+      "help": ""
+    }
+  },
+  "factors": {
+    "likelihood": {
+      "label": "Vraisemblance",
+      "help": "",
+      "levels": {
+        "1": {
+          "label": "Rare",
+          "description": "Uniquement dans des circonstances exceptionnelles ; moins d'une fois tous les 20 ans."
+        },
+        "2": {
+          "label": "Peu vraisemblable",
+          "description": "Pourrait se produire un jour ; une fois tous les 5 à 20 ans."
+        },
+        "3": {
+          "label": "Possible",
+          "description": "Pourrait se produire ; une fois tous les 1 à 5 ans."
+        },
+        "4": {
+          "label": "Vraisemblable",
+          "description": "Se produira probablement ; environ une fois par an."
+        },
+        "5": {
+          "label": "Quasi certaine",
+          "description": "Attendue plusieurs fois par an."
+        }
+      }
+    },
+    "impact": {
+      "label": "Conséquence",
+      "help": "Évaluez chaque domaine ; le pire est retenu.",
+      "dimensions": {
+        "financial": "Financier",
+        "reputation": "Réputation",
+        "operations": "Opérations",
+        "people": "Personnes et sécurité",
+        "compliance": "Juridique et conformité"
+      },
+      "levels": {
+        "1": {
+          "label": "Négligeable",
+          "description": "Effet insignifiant, absorbé par le fonctionnement normal."
+        },
+        "2": {
+          "label": "Mineure",
+          "description": "Effet limité et de courte durée, traité localement."
+        },
+        "3": {
+          "label": "Modérée",
+          "description": "Effet notable nécessitant l'attention de la direction."
+        },
+        "4": {
+          "label": "Majeure",
+          "description": "Effet sérieux sur les objectifs ; la direction générale est impliquée."
+        },
+        "5": {
+          "label": "Sévère",
+          "description": "Effet critique, éventuellement irréversible, sur l'organisation."
+        }
+      }
+    }
+  },
+  "levels": {
+    "note": "",
+    "bands": {
+      "low": {
+        "label": "Faible",
+        "action": "Accepter et gérer par les procédures courantes."
+      },
+      "medium": {
+        "label": "Moyen",
+        "action": "Traiter lorsque le rapport coût-efficacité le justifie ; désigner un propriétaire du risque."
+      },
+      "high": {
+        "label": "Élevé",
+        "action": "Attention de la direction générale ; plan de traitement requis."
+      },
+      "extreme": {
+        "label": "Extrême",
+        "action": "Action immédiate ; remontée au conseil d'administration."
+      }
+    }
+  },
+  "treatment": {
+    "avoid": {
+      "label": "Éviter",
+      "description": "Décider de ne pas démarrer ou de ne pas poursuivre l'activité à l'origine du risque."
+    },
+    "pursue": {
+      "label": "Prendre ou augmenter",
+      "description": "Prendre ou augmenter le risque afin de saisir une opportunité."
+    },
+    "remove_source": {
+      "label": "Éliminer la source",
+      "description": "Éliminer la source de risque."
+    },
+    "change_likelihood": {
+      "label": "Modifier la vraisemblance",
+      "description": "Agir pour rendre l'événement moins vraisemblable."
+    },
+    "change_consequence": {
+      "label": "Modifier les conséquences",
+      "description": "Agir pour limiter l'effet s'il se produit."
+    },
+    "share": {
+      "label": "Partager",
+      "description": "Partager le risque, p. ex. par des contrats ou une assurance."
+    },
+    "retain": {
+      "label": "Conserver",
+      "description": "Conserver le risque par une décision éclairée."
+    }
+  },
+  "monitoring": [
+    "Revoir chaque risque selon la périodicité fixée par son niveau",
+    "Réévaluer après tout changement significatif du contexte",
+    "Rendre compte régulièrement du profil de risque aux instances de gouvernance",
+    "Examiner l'efficacité du cadre organisationnel lui-même"
+  ],
+  "scoringNote": ""
+}

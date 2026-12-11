@@ -1,0 +1,198 @@
+{
+  "id": "octave-allegro",
+  "name": "OCTAVE Allegro",
+  "summary": "Évaluation de la sécurité de l'information centrée sur les actifs, destinée aux équipes de petite et moyenne taille. Scénarios de menace par actif informationnel, notés selon des domaines d'impact priorisés.",
+  "reference": "Carnegie Mellon SEI, Introducing OCTAVE Allegro (CMU/SEI-2007-TR-012)",
+  "tags": [
+    "cyber",
+    "basé sur les actifs",
+    "qualitatif",
+    "atelier"
+  ],
+  "strengths": [
+    "Allégée, peut être menée par une petite équipe",
+    "Domaines d'impact pondérés selon les priorités de l'organisation",
+    "Accent mis sur les actifs informationnels et sur les lieux où ils résident"
+  ],
+  "limitations": [
+    "Centrée sur la sécurité de l'information",
+    "Scores relatifs ; non comparables d'une organisation à l'autre"
+  ],
+  "phases": {
+    "criteria": {
+      "name": "1. Établir les critères de mesure du risque",
+      "description": "Définir les domaines d'impact et les hiérarchiser par priorité."
+    },
+    "profile": {
+      "name": "2. Élaborer le profil de l'actif informationnel critique",
+      "description": "Décrire l'actif, son propriétaire et ses exigences de sécurité."
+    },
+    "containers": {
+      "name": "3. Identifier les conteneurs d'information de l'actif",
+      "description": "Conteneurs techniques, physiques et humains où l'actif est stocké, transporté ou traité."
+    },
+    "concerns": {
+      "name": "4. Identifier les domaines de préoccupation",
+      "description": "Recenser par remue-méninges les conditions susceptibles de menacer l'actif."
+    },
+    "scenarios": {
+      "name": "5. Identifier les scénarios de menace",
+      "description": "Détailler les préoccupations en acteur, moyen, motivation et résultat."
+    },
+    "risks": {
+      "name": "6. Identifier les risques",
+      "description": "Déterminer les conséquences de chaque scénario."
+    },
+    "analyse": {
+      "name": "7. Analyser les risques",
+      "description": "Calculer les scores relatifs de risque à partir des domaines d'impact."
+    },
+    "mitigate": {
+      "name": "8. Choisir l'approche de réduction",
+      "description": "Décider de réduire, différer, accepter ou transférer."
+    }
+  },
+  "fields": {
+    "asset": {
+      "label": "Actif informationnel",
+      "help": ""
+    },
+    "security_requirements": {
+      "label": "Exigences de sécurité",
+      "help": "Exigences de confidentialité, d'intégrité et de disponibilité de l'actif."
+    },
+    "container": {
+      "label": "Conteneur",
+      "help": "",
+      "options": [
+        "Technique",
+        "Physique",
+        "Humain"
+      ]
+    },
+    "area_of_concern": {
+      "label": "Domaine de préoccupation",
+      "help": ""
+    },
+    "actor": {
+      "label": "Acteur",
+      "help": ""
+    },
+    "means": {
+      "label": "Moyen",
+      "help": ""
+    },
+    "motive": {
+      "label": "Motivation",
+      "help": "",
+      "options": [
+        "Délibérée",
+        "Accidentelle",
+        "Sans objet"
+      ]
+    },
+    "outcome": {
+      "label": "Résultat",
+      "help": "",
+      "options": [
+        "Divulgation",
+        "Modification",
+        "Destruction",
+        "Interruption"
+      ]
+    },
+    "consequences": {
+      "label": "Conséquences",
+      "help": ""
+    }
+  },
+  "factors": {
+    "probability": {
+      "label": "Probabilité",
+      "help": "",
+      "levels": {
+        "1": {
+          "label": "Faible",
+          "description": "Peu probable dans les années à venir."
+        },
+        "2": {
+          "label": "Moyenne",
+          "description": "Pourrait raisonnablement se produire."
+        },
+        "3": {
+          "label": "Élevée",
+          "description": "Susceptible de se produire."
+        }
+      }
+    },
+    "impact": {
+      "label": "Impact par domaine",
+      "help": "Chaque domaine d'impact est pondéré selon sa priorité (5 = le plus important). Modifiez les pondérations pour refléter votre hiérarchisation.",
+      "dimensions": {
+        "reputation": "Réputation et confiance des clients",
+        "financial": "Financier",
+        "productivity": "Productivité",
+        "safety": "Sécurité et santé",
+        "legal": "Amendes et sanctions légales"
+      },
+      "levels": {
+        "1": {
+          "label": "Faible",
+          "description": ""
+        },
+        "2": {
+          "label": "Modéré",
+          "description": ""
+        },
+        "3": {
+          "label": "Élevé",
+          "description": ""
+        }
+      }
+    }
+  },
+  "levels": {
+    "note": "Adapté de la matrice de risque relatif d'Allegro : le score relatif est multiplié par la probabilité.",
+    "bands": {
+      "pool4": {
+        "label": "Pool 4 — Accepter",
+        "action": "Accepter."
+      },
+      "pool3": {
+        "label": "Pool 3 — Différer ou accepter",
+        "action": "Différer ou accepter."
+      },
+      "pool2": {
+        "label": "Pool 2 — Réduire ou différer",
+        "action": "Réduire ou différer."
+      },
+      "pool1": {
+        "label": "Pool 1 — Réduire",
+        "action": "Réduire."
+      }
+    }
+  },
+  "treatment": {
+    "accept": {
+      "label": "Accepter",
+      "description": "Aucune action ; les conséquences sont tolérables."
+    },
+    "mitigate": {
+      "label": "Réduire",
+      "description": "Élaborer des mesures pour les conteneurs concernés."
+    },
+    "defer": {
+      "label": "Différer",
+      "description": "Surveiller et réexaminer plus tard."
+    },
+    "transfer": {
+      "label": "Transférer",
+      "description": "Reporter sur un tiers ou un assureur."
+    }
+  },
+  "monitoring": [
+    "Relancer l'évaluation lorsque les actifs, les conteneurs ou les priorités des domaines d'impact changent",
+    "Réexaminer les risques différés à chaque revue"
+  ],
+  "scoringNote": ""
+}

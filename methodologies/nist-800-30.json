@@ -1,0 +1,106 @@
+{
+  "id": "nist-800-30",
+  "name": "NIST SP 800-30 Rev. 1",
+  "version": "1.0.0",
+  "kind": "builtin",
+  "reference": "NIST Special Publication 800-30 Revision 1, Guide for Conducting Risk Assessments (2012)",
+  "summary": "The US federal approach to information-system risk assessment. Threat-oriented: threat sources, threat events and vulnerabilities, with a five-level likelihood × impact lookup.",
+  "tags": ["cyber", "information security", "qualitative", "US federal", "threat-based"],
+  "strengths": ["Rigorous threat-based identification", "Maps directly to NIST RMF and CSF", "Explicit risk lookup table"],
+  "limitations": ["Documentation-heavy", "Qualitative scales still need calibration"],
+  "fit": {
+    "domain": { "enterprise": 1, "cyber": 3, "engineering": 0, "safety": 0, "project": 0, "general": 1 },
+    "quant": { "yes": 1, "unsure": 2, "no": 3 },
+    "alignment": { "iso31000": 0, "iso27001": 1, "nist": 3, "coso": 0, "iec60812": 0, "anssi": 1, "clusif": 1, "none": 1 },
+    "data": { "low": 2, "medium": 3, "high": 2 },
+    "size": { "small": 1, "medium": 2, "large": 3 },
+    "effort": { "light": 1, "thorough": 3 }
+  },
+  "components": {
+    "process": {
+      "phases": [
+        { "id": "prepare", "name": "Prepare for the assessment", "description": "Purpose, scope, assumptions, information sources and the risk model." },
+        { "id": "threat_sources", "name": "Identify threat sources", "description": "Adversarial, accidental, structural and environmental sources." },
+        { "id": "threat_events", "name": "Identify threat events", "description": "Events the sources could initiate." },
+        { "id": "vulnerabilities", "name": "Identify vulnerabilities & predisposing conditions", "description": "Weaknesses that threat events could exploit." },
+        { "id": "likelihood", "name": "Determine likelihood", "description": "Likelihood of initiation or occurrence and of adverse impact." },
+        { "id": "impact", "name": "Determine impact", "description": "Adverse impact on operations, assets, individuals, other organizations and the Nation." },
+        { "id": "risk", "name": "Determine risk", "description": "Combine likelihood and impact." },
+        { "id": "communicate", "name": "Communicate results", "description": "Share results with decision makers." },
+        { "id": "maintain", "name": "Maintain the assessment", "description": "Monitor risk factors and update the assessment." }
+      ]
+    },
+    "fields": [
+      { "id": "description", "label": "Risk description", "type": "textarea", "required": true },
+      { "id": "threat_source", "label": "Threat source", "type": "text" },
+      { "id": "source_type", "label": "Threat source type", "type": "select", "options": ["Adversarial", "Accidental", "Structural", "Environmental"] },
+      { "id": "threat_event", "label": "Threat event", "type": "textarea" },
+      { "id": "vulnerability", "label": "Vulnerabilities & predisposing conditions", "type": "textarea" },
+      { "id": "affected_assets", "label": "Affected missions, functions or assets", "type": "text" },
+      { "id": "existing_controls", "label": "Existing security controls", "type": "textarea" }
+    ],
+    "factors": [
+      {
+        "id": "likelihood", "label": "Overall likelihood", "role": "likelihood",
+        "help": "Combines the likelihood a threat event is initiated or occurs and the likelihood it causes adverse impact.",
+        "scale": { "type": "ordinal", "levels": [
+          { "value": 1, "label": "Very low", "description": "Highly unlikely to occur (semi-quantitative 0–4)." },
+          { "value": 2, "label": "Low", "description": "Unlikely to occur (5–20)." },
+          { "value": 3, "label": "Moderate", "description": "Somewhat likely to occur (21–79)." },
+          { "value": 4, "label": "High", "description": "Highly likely to occur (80–95)." },
+          { "value": 5, "label": "Very high", "description": "Almost certain to occur (96–100)." }
+        ] }
+      },
+      {
+        "id": "impact", "label": "Level of impact", "role": "impact",
+        "scale": { "type": "ordinal", "levels": [
+          { "value": 1, "label": "Very low", "description": "Negligible adverse effect." },
+          { "value": 2, "label": "Low", "description": "Limited adverse effect." },
+          { "value": 3, "label": "Moderate", "description": "Serious adverse effect." },
+          { "value": 4, "label": "High", "description": "Severe or catastrophic adverse effect." },
+          { "value": 5, "label": "Very high", "description": "Multiple severe or catastrophic adverse effects." }
+        ] }
+      }
+    ],
+    "scoring": {
+      "model": "matrix",
+      "params": {
+        "note": "Rows: likelihood ascending (Very low → Very high). Columns: impact ascending.",
+        "matrix": [
+          ["very_low", "very_low", "very_low", "low", "low"],
+          ["very_low", "low", "low", "low", "moderate"],
+          ["very_low", "low", "moderate", "moderate", "high"],
+          ["very_low", "low", "moderate", "high", "very_high"],
+          ["very_low", "low", "moderate", "high", "very_high"]
+        ]
+      }
+    },
+    "levels": {
+      "basis": "normalized",
+      "appetite": "low",
+      "bands": [
+        { "id": "very_low", "label": "Very low", "min": 0, "color": "#2e6b4f", "action": "Negligible; no action needed.", "reviewDays": 365 },
+        { "id": "low", "label": "Low", "min": 0.1, "color": "#2e7d32", "action": "Limited; accept or treat opportunistically.", "reviewDays": 365 },
+        { "id": "moderate", "label": "Moderate", "min": 0.3, "color": "#9a6700", "action": "Serious; plan a response.", "reviewDays": 180 },
+        { "id": "high", "label": "High", "min": 0.55, "color": "#c2410c", "action": "Severe; respond with priority.", "reviewDays": 90 },
+        { "id": "very_high", "label": "Very high", "min": 0.8, "color": "#991b1b", "action": "Multiple severe effects; respond immediately.", "reviewDays": 30 }
+      ]
+    },
+    "treatment": {
+      "options": [
+        { "id": "accept", "label": "Accept", "description": "Risk is within tolerance." },
+        { "id": "avoid", "label": "Avoid", "description": "Eliminate the activity or technology causing the risk." },
+        { "id": "mitigate", "label": "Mitigate", "description": "Apply or strengthen security controls." },
+        { "id": "share", "label": "Share", "description": "Share with partners or service providers." },
+        { "id": "transfer", "label": "Transfer", "description": "Shift liability, e.g. through insurance." }
+      ]
+    },
+    "monitoring": {
+      "practices": [
+        "Continuously monitor the risk factors identified in the assessment",
+        "Update the assessment when threats, vulnerabilities or the environment change",
+        "Feed results into the NIST RMF authorization and continuous monitoring steps"
+      ]
+    }
+  }
+}

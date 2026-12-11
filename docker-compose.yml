@@ -1,0 +1,18 @@
+# docker compose up -d   →  G-Risk at http://<this-server>:4380
+services:
+  g-risk:
+    build: .
+    image: g-risk:local
+    restart: unless-stopped
+    ports:
+      - "4380:4380"
+    volumes:
+      - g-risk-data:/data
+      # - ./certs:/certs:ro            # for built-in HTTPS
+    environment:
+      GRISK_PUBLIC_URL: "http://localhost:4380"   # the address people use, e.g. https://grisk.corp.local
+      # GRISK_ALLOWED_HOSTS: "grisk,grisk.corp.local"
+      # GRISK_TLS_CERT: /certs/grisk.crt
+      # GRISK_TLS_KEY: /certs/grisk.key
+volumes:
+  g-risk-data:

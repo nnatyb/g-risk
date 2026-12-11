@@ -1,0 +1,73 @@
+{
+  "id": "fair",
+  "name": "FAIR (Factor Analysis of Information Risk)",
+  "version": "1.0.0",
+  "kind": "builtin",
+  "reference": "Open Group Risk Taxonomy (O-RT) and Risk Analysis (O-RA) standards",
+  "summary": "Quantitative risk analysis. Calibrated range estimates of how often loss events happen and how much they cost are simulated (Monte Carlo) into an annualized loss distribution.",
+  "tags": ["quantitative", "cyber", "financial", "Monte Carlo"],
+  "strengths": ["Expresses risk in money, comparable across risks and with control costs", "Makes uncertainty explicit with ranges", "Supports cost–benefit of treatments"],
+  "limitations": ["Needs calibrated estimators and some data", "More effort per scenario than qualitative methods"],
+  "fit": {
+    "domain": { "enterprise": 2, "cyber": 3, "engineering": 0, "safety": 0, "project": 1, "general": 1 },
+    "quant": { "yes": 3, "unsure": 1, "no": 0 },
+    "alignment": { "iso31000": 1, "iso27001": 1, "nist": 1, "coso": 1, "iec60812": 0, "anssi": 1, "clusif": 1, "none": 2 },
+    "data": { "low": 1, "medium": 2, "high": 3 },
+    "size": { "small": 0, "medium": 2, "large": 3 },
+    "effort": { "light": 0, "thorough": 3 }
+  },
+  "components": {
+    "process": {
+      "phases": [
+        { "id": "scenario", "name": "Identify scenario components", "description": "The asset at risk, the threat community and the effect (loss of confidentiality, integrity or availability)." },
+        { "id": "lef", "name": "Evaluate loss event frequency", "description": "Estimate threat event frequency and vulnerability as calibrated ranges." },
+        { "id": "lm", "name": "Evaluate loss magnitude", "description": "Estimate primary and secondary loss per event as calibrated ranges." },
+        { "id": "derive", "name": "Derive & articulate risk", "description": "Simulate annualized loss exposure and communicate the distribution." },
+        { "id": "decide", "name": "Decide & compare treatments", "description": "Compare reduction in loss exposure against the cost of controls." }
+      ]
+    },
+    "fields": [
+      { "id": "description", "label": "Loss scenario", "type": "textarea", "required": true, "help": "Who could do what to which asset, with what effect." },
+      { "id": "asset", "label": "Asset at risk", "type": "text" },
+      { "id": "threat_community", "label": "Threat community", "type": "text", "help": "e.g. cyber criminals, privileged insiders, system failure." },
+      { "id": "threat_type", "label": "Threat type", "type": "select", "options": ["Malicious", "Error", "Failure", "Natural"] },
+      { "id": "effect", "label": "Effect", "type": "select", "options": ["Confidentiality", "Integrity", "Availability"] },
+      { "id": "loss_forms", "label": "Forms of loss", "type": "textarea", "help": "Productivity, response, replacement, fines & judgments, competitive advantage, reputation." }
+    ],
+    "factors": [
+      { "id": "tef", "label": "Threat event frequency", "role": "tef", "help": "How many times a year the threat acts against the asset.", "scale": { "type": "range", "unit": "per_year" } },
+      { "id": "vulnerability", "label": "Vulnerability", "role": "vulnerability", "help": "Probability (0–1) that a threat event becomes a loss event.", "scale": { "type": "range", "unit": "probability" } },
+      { "id": "primary_loss", "label": "Primary loss magnitude", "role": "primary_loss", "help": "Direct loss per event (productivity, response, replacement).", "scale": { "type": "range", "unit": "currency" } },
+      { "id": "secondary_probability", "label": "Secondary loss event probability", "role": "secondary_probability", "help": "Probability (0–1) that stakeholders react (fines, lawsuits, reputation). Optional.", "scale": { "type": "range", "unit": "probability" } },
+      { "id": "secondary_loss", "label": "Secondary loss magnitude", "role": "secondary_loss", "help": "Loss from stakeholder reactions, per secondary event. Optional.", "scale": { "type": "range", "unit": "currency" } }
+    ],
+    "scoring": { "model": "fair", "params": { "iterations": 5000, "currency": "USD", "bandStat": "mean" } },
+    "levels": {
+      "basis": "currency",
+      "appetite": "moderate",
+      "note": "Thresholds are annualized loss exposure. Calibrate them to your organization's risk appetite.",
+      "bands": [
+        { "id": "low", "label": "Low", "min": 0, "color": "#2e7d32", "action": "Accept; monitor.", "reviewDays": 365 },
+        { "id": "moderate", "label": "Moderate", "min": 100000, "color": "#9a6700", "action": "Treat when controls cost less than the reduction in exposure.", "reviewDays": 180 },
+        { "id": "high", "label": "High", "min": 1000000, "color": "#c2410c", "action": "Prioritize treatment; executive visibility.", "reviewDays": 90 },
+        { "id": "critical", "label": "Critical", "min": 10000000, "color": "#991b1b", "action": "Immediate action; board-level decision.", "reviewDays": 30 }
+      ]
+    },
+    "treatment": {
+      "options": [
+        { "id": "avoid", "label": "Avoid", "description": "Remove the asset or activity from exposure." },
+        { "id": "reduce_frequency", "label": "Reduce loss event frequency", "description": "Controls that lower threat contact or vulnerability." },
+        { "id": "reduce_magnitude", "label": "Reduce loss magnitude", "description": "Controls that limit loss once an event happens (resilience, response)." },
+        { "id": "transfer", "label": "Transfer", "description": "Cyber insurance or contractual transfer." },
+        { "id": "accept", "label": "Accept", "description": "Exposure is within appetite." }
+      ]
+    },
+    "monitoring": {
+      "practices": [
+        "Re-run analyses when estimates or controls change",
+        "Back-test estimates against actual incidents and losses",
+        "Track annualized loss exposure of the top scenarios over time"
+      ]
+    }
+  }
+}

@@ -1,0 +1,96 @@
+{
+  "id": "octave-allegro",
+  "name": "OCTAVE Allegro",
+  "version": "1.0.0",
+  "kind": "builtin",
+  "reference": "Carnegie Mellon SEI, Introducing OCTAVE Allegro (CMU/SEI-2007-TR-012)",
+  "summary": "Asset-centric information security assessment for small and mid-sized teams. Threat scenarios per information asset, scored on prioritized impact areas.",
+  "tags": ["cyber", "asset-based", "qualitative", "workshop"],
+  "strengths": ["Streamlined, can be run by a small team", "Impact areas weighted by organizational priorities", "Focus on information assets and where they live"],
+  "limitations": ["Information-security focused", "Relative scores; not comparable across organizations"],
+  "fit": {
+    "domain": { "enterprise": 1, "cyber": 3, "engineering": 0, "safety": 0, "project": 0, "general": 1 },
+    "quant": { "yes": 0, "unsure": 2, "no": 3 },
+    "alignment": { "iso31000": 0, "iso27001": 1, "nist": 0, "coso": 0, "iec60812": 0, "anssi": 1, "clusif": 1, "none": 2 },
+    "data": { "low": 3, "medium": 2, "high": 1 },
+    "size": { "small": 3, "medium": 3, "large": 1 },
+    "effort": { "light": 2, "thorough": 2 }
+  },
+  "components": {
+    "process": {
+      "phases": [
+        { "id": "criteria", "name": "1. Establish risk measurement criteria", "description": "Define impact areas and rank them by priority." },
+        { "id": "profile", "name": "2. Develop information asset profile", "description": "Describe the asset, its owner and its security requirements." },
+        { "id": "containers", "name": "3. Identify information asset containers", "description": "Technical, physical and people containers where the asset is stored, transported or processed." },
+        { "id": "concerns", "name": "4. Identify areas of concern", "description": "Brainstorm conditions that could threaten the asset." },
+        { "id": "scenarios", "name": "5. Identify threat scenarios", "description": "Expand concerns into actor, means, motive and outcome." },
+        { "id": "risks", "name": "6. Identify risks", "description": "Determine the consequences of each scenario." },
+        { "id": "analyse", "name": "7. Analyze risks", "description": "Compute relative risk scores from impact areas." },
+        { "id": "mitigate", "name": "8. Select mitigation approach", "description": "Decide to mitigate, defer, accept or transfer." }
+      ]
+    },
+    "fields": [
+      { "id": "asset", "label": "Information asset", "type": "text", "required": true },
+      { "id": "security_requirements", "label": "Security requirements", "type": "textarea", "help": "Confidentiality, integrity and availability requirements of the asset." },
+      { "id": "container", "label": "Container", "type": "select", "options": ["Technical", "Physical", "People"] },
+      { "id": "area_of_concern", "label": "Area of concern", "type": "textarea" },
+      { "id": "actor", "label": "Actor", "type": "text" },
+      { "id": "means", "label": "Means", "type": "text" },
+      { "id": "motive", "label": "Motive", "type": "select", "options": ["Deliberate", "Accidental", "Not applicable"] },
+      { "id": "outcome", "label": "Outcome", "type": "select", "options": ["Disclosure", "Modification", "Destruction", "Interruption"] },
+      { "id": "consequences", "label": "Consequences", "type": "textarea" }
+    ],
+    "factors": [
+      {
+        "id": "probability", "label": "Probability", "role": "likelihood",
+        "scale": { "type": "ordinal", "levels": [
+          { "value": 1, "label": "Low", "description": "Unlikely in the coming years." },
+          { "value": 2, "label": "Medium", "description": "Could plausibly happen." },
+          { "value": 3, "label": "High", "description": "Likely to happen." }
+        ] }
+      },
+      {
+        "id": "impact", "label": "Impact by area", "role": "impact", "aggregation": "weighted_sum",
+        "help": "Each impact area is weighted by its priority (5 = most important). Edit the weights to match your ranking.",
+        "dimensions": [
+          { "id": "reputation", "label": "Reputation & customer confidence", "weight": 5 },
+          { "id": "financial", "label": "Financial", "weight": 4 },
+          { "id": "productivity", "label": "Productivity", "weight": 3 },
+          { "id": "safety", "label": "Safety & health", "weight": 2 },
+          { "id": "legal", "label": "Fines & legal penalties", "weight": 1 }
+        ],
+        "scale": { "type": "ordinal", "levels": [
+          { "value": 1, "label": "Low" },
+          { "value": 2, "label": "Moderate" },
+          { "value": 3, "label": "High" }
+        ] }
+      }
+    ],
+    "scoring": { "model": "product" },
+    "levels": {
+      "basis": "normalized",
+      "appetite": "pool3",
+      "note": "Adapted from Allegro's relative risk matrix: the relative score is multiplied by probability.",
+      "bands": [
+        { "id": "pool4", "label": "Pool 4 — Accept", "min": 0, "color": "#2e7d32", "action": "Accept.", "reviewDays": 365 },
+        { "id": "pool3", "label": "Pool 3 — Defer or accept", "min": 0.25, "color": "#9a6700", "action": "Defer or accept.", "reviewDays": 180 },
+        { "id": "pool2", "label": "Pool 2 — Mitigate or defer", "min": 0.45, "color": "#c2410c", "action": "Mitigate or defer.", "reviewDays": 90 },
+        { "id": "pool1", "label": "Pool 1 — Mitigate", "min": 0.65, "color": "#991b1b", "action": "Mitigate.", "reviewDays": 30 }
+      ]
+    },
+    "treatment": {
+      "options": [
+        { "id": "accept", "label": "Accept", "description": "No action; consequences are tolerable." },
+        { "id": "mitigate", "label": "Mitigate", "description": "Develop controls for the containers involved." },
+        { "id": "defer", "label": "Defer", "description": "Monitor and revisit later." },
+        { "id": "transfer", "label": "Transfer", "description": "Shift to a third party or insurer." }
+      ]
+    },
+    "monitoring": {
+      "practices": [
+        "Re-run the assessment when assets, containers or impact-area priorities change",
+        "Revisit deferred risks at each review"
+      ]
+    }
+  }
+}

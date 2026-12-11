@@ -1,0 +1,151 @@
+{
+  "id": "fair",
+  "name": "FAIR (Factor Analysis of Information Risk)",
+  "summary": "Analyse quantitative du risque. Des estimations calibrées sous forme de plages, portant sur la fréquence des événements de perte et leur coût, sont simulées (Monte-Carlo) pour obtenir une distribution des pertes annualisées.",
+  "reference": "Normes Open Group Risk Taxonomy (O-RT) et Risk Analysis (O-RA)",
+  "tags": [
+    "quantitatif",
+    "cyber",
+    "financier",
+    "Monte-Carlo"
+  ],
+  "strengths": [
+    "Exprime le risque en valeur monétaire, comparable d'un risque à l'autre et avec le coût des mesures",
+    "Rend l'incertitude explicite grâce aux plages d'estimation",
+    "Permet l'analyse coûts-bénéfices des traitements"
+  ],
+  "limitations": [
+    "Exige des estimateurs calibrés et certaines données",
+    "Demande plus d'effort par scénario que les méthodes qualitatives"
+  ],
+  "phases": {
+    "scenario": {
+      "name": "Identifier les composantes du scénario",
+      "description": "L'actif exposé, la communauté de menace et l'effet (perte de confidentialité, d'intégrité ou de disponibilité)."
+    },
+    "lef": {
+      "name": "Évaluer la fréquence des événements de perte",
+      "description": "Estimer la fréquence des événements de menace et la vulnérabilité sous forme de plages calibrées."
+    },
+    "lm": {
+      "name": "Évaluer l'ampleur de la perte",
+      "description": "Estimer la perte primaire et secondaire par événement sous forme de plages calibrées."
+    },
+    "derive": {
+      "name": "Déduire et formuler le risque",
+      "description": "Simuler l'exposition annualisée aux pertes et communiquer la distribution."
+    },
+    "decide": {
+      "name": "Décider et comparer les traitements",
+      "description": "Comparer la réduction de l'exposition aux pertes au coût des mesures."
+    }
+  },
+  "fields": {
+    "description": {
+      "label": "Scénario de perte",
+      "help": "Qui pourrait faire quoi à quel actif, avec quel effet."
+    },
+    "asset": {
+      "label": "Actif exposé",
+      "help": ""
+    },
+    "threat_community": {
+      "label": "Communauté de menace",
+      "help": "p. ex. cybercriminels, initiés privilégiés, défaillance de système."
+    },
+    "threat_type": {
+      "label": "Type de menace",
+      "help": "",
+      "options": [
+        "Malveillante",
+        "Erreur",
+        "Défaillance",
+        "Naturelle"
+      ]
+    },
+    "effect": {
+      "label": "Effet",
+      "help": "",
+      "options": [
+        "Confidentialité",
+        "Intégrité",
+        "Disponibilité"
+      ]
+    },
+    "loss_forms": {
+      "label": "Formes de perte",
+      "help": "Productivité, réponse, remplacement, amendes et jugements, avantage concurrentiel, réputation."
+    }
+  },
+  "factors": {
+    "tef": {
+      "label": "Fréquence des événements de menace",
+      "help": "Nombre de fois par an où la menace agit contre l'actif."
+    },
+    "vulnerability": {
+      "label": "Vulnérabilité",
+      "help": "Probabilité (0–1) qu'un événement de menace devienne un événement de perte."
+    },
+    "primary_loss": {
+      "label": "Ampleur de la perte primaire",
+      "help": "Perte directe par événement (productivité, réponse, remplacement)."
+    },
+    "secondary_probability": {
+      "label": "Probabilité d'un événement de perte secondaire",
+      "help": "Probabilité (0–1) que les parties prenantes réagissent (amendes, poursuites, réputation). Facultatif."
+    },
+    "secondary_loss": {
+      "label": "Ampleur de la perte secondaire",
+      "help": "Perte résultant des réactions des parties prenantes, par événement secondaire. Facultatif."
+    }
+  },
+  "levels": {
+    "note": "Les seuils correspondent à l'exposition annualisée aux pertes (ALE). Calibrez-les selon l'appétence pour le risque de votre organisation.",
+    "bands": {
+      "low": {
+        "label": "Faible",
+        "action": "Accepter ; surveiller."
+      },
+      "moderate": {
+        "label": "Modéré",
+        "action": "Traiter lorsque le coût des mesures est inférieur à la réduction de l'exposition."
+      },
+      "high": {
+        "label": "Élevé",
+        "action": "Traiter en priorité ; visibilité auprès de la direction."
+      },
+      "critical": {
+        "label": "Critique",
+        "action": "Action immédiate ; décision au niveau du conseil d'administration."
+      }
+    }
+  },
+  "treatment": {
+    "avoid": {
+      "label": "Éviter",
+      "description": "Retirer l'actif ou l'activité de l'exposition."
+    },
+    "reduce_frequency": {
+      "label": "Réduire la fréquence des événements de perte",
+      "description": "Mesures qui diminuent le contact avec la menace ou la vulnérabilité."
+    },
+    "reduce_magnitude": {
+      "label": "Réduire l'ampleur de la perte",
+      "description": "Mesures qui limitent la perte une fois l'événement survenu (résilience, réponse)."
+    },
+    "transfer": {
+      "label": "Transférer",
+      "description": "Cyberassurance ou transfert contractuel."
+    },
+    "accept": {
+      "label": "Accepter",
+      "description": "L'exposition reste dans les limites de l'appétence pour le risque."
+    }
+  },
+  "monitoring": [
+    "Relancer les analyses lorsque les estimations ou les mesures changent",
+    "Confronter les estimations aux incidents et pertes réellement constatés",
+    "Suivre dans le temps l'exposition annualisée aux pertes des principaux scénarios"
+  ],
+  "scoringNote": ""
+}

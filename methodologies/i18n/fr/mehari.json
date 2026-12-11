@@ -1,0 +1,283 @@
+{
+  "id": "mehari",
+  "name": "MEHARI",
+  "summary": "La méthode par scénarios du CLUSIF. Chaque scénario de risque reçoit une potentialité et un impact intrinsèques (1–4), que les services de sécurité réduisent (la dissuasion et la prévention abaissent la potentialité ; le confinement et la palliation abaissent l'impact). Une grille les combine en gravité.",
+  "reference": "CLUSIF, MEHARI (Méthode Harmonisée d'Analyse de Risques), 2010 et bases de connaissances ultérieures",
+  "tags": [
+    "cyber",
+    "CLUSIF",
+    "par scénarios",
+    "services de sécurité",
+    "qualitatif",
+    "Europe"
+  ],
+  "strengths": [
+    "Vaste base de connaissances de scénarios de risque de référence",
+    "Modélise la façon dont les services de sécurité réduisent la potentialité et l'impact",
+    "Compatible avec les normes ISO/IEC 27005 et 27001"
+  ],
+  "limitations": [
+    "Une utilisation complète repose sur les tableurs de la base de connaissances du CLUSIF",
+    "Les audits détaillés des services de sécurité demandent du temps"
+  ],
+  "phases": {
+    "stakes": {
+      "name": "Analyse des enjeux et classification",
+      "description": "Échelle de valeur des dysfonctionnements et classification des informations et des actifs (disponibilité, intégrité, confidentialité)."
+    },
+    "audit": {
+      "name": "Audit des services de sécurité",
+      "description": "Évaluer la qualité des services de sécurité à l'aide des questionnaires d'audit MEHARI."
+    },
+    "scenarios": {
+      "name": "Sélection des scénarios de risque",
+      "description": "Sélectionner les scénarios pertinents dans la base de connaissances et ajouter les siens."
+    },
+    "intrinsic": {
+      "name": "Potentialité et impact intrinsèques",
+      "description": "Évaluer l'exposition avant services de sécurité."
+    },
+    "reduction": {
+      "name": "Facteurs de réduction du risque",
+      "description": "Appliquer les services de dissuasion, de prévention, de confinement et de palliation."
+    },
+    "seriousness": {
+      "name": "Évaluation de la gravité",
+      "description": "Combiner la potentialité résiduelle et l'impact résiduel en gravité."
+    },
+    "plan": {
+      "name": "Plans de sécurité",
+      "description": "Choisir les services à améliorer et élaborer les plans d'action."
+    }
+  },
+  "fields": {
+    "description": {
+      "label": "Scénario de risque",
+      "help": ""
+    },
+    "scenario_ref": {
+      "label": "Référence du scénario dans la base de connaissances",
+      "help": "p. ex. le code du scénario MEHARI."
+    },
+    "asset_type": {
+      "label": "Type d'actif",
+      "help": "",
+      "options": [
+        "Service",
+        "Données / information",
+        "Processus de management",
+        "Actif support"
+      ]
+    },
+    "criterion": {
+      "label": "Critère de sécurité",
+      "help": "",
+      "options": [
+        "Disponibilité",
+        "Intégrité",
+        "Confidentialité",
+        "Conformité (juridique)"
+      ]
+    },
+    "event_type": {
+      "label": "Type d'événement",
+      "help": "",
+      "options": [
+        "Accident",
+        "Erreur",
+        "Acte délibéré"
+      ]
+    },
+    "vulnerability": {
+      "label": "Vulnérabilité exploitée",
+      "help": ""
+    },
+    "security_services": {
+      "label": "Services de sécurité en place",
+      "help": ""
+    }
+  },
+  "factors": {
+    "potentiality": {
+      "label": "Potentialité (P)",
+      "help": "Évaluer la potentialité intrinsèque pour l'évaluation inhérente, et la potentialité après dissuasion et prévention pour l'évaluation résiduelle.",
+      "levels": {
+        "1": {
+          "label": "P1 — Très improbable",
+          "description": "Ne surviendrait que dans des circonstances exceptionnelles."
+        },
+        "2": {
+          "label": "P2 — Improbable",
+          "description": "Pourrait survenir, mais n'est pas attendu."
+        },
+        "3": {
+          "label": "P3 — Probable",
+          "description": "Attendu dans les quelques années à venir."
+        },
+        "4": {
+          "label": "P4 — Très probable",
+          "description": "Attendu dans l'année."
+        }
+      }
+    },
+    "impact": {
+      "label": "Impact (I)",
+      "help": "Évaluer l'impact intrinsèque pour l'évaluation inhérente, et l'impact après confinement et palliation pour l'évaluation résiduelle.",
+      "levels": {
+        "1": {
+          "label": "I1 — Insignifiant",
+          "description": "Aucune conséquence significative."
+        },
+        "2": {
+          "label": "I2 — Significatif",
+          "description": "Conséquences perceptibles pouvant être absorbées."
+        },
+        "3": {
+          "label": "I3 — Grave",
+          "description": "Préjudice grave pour l'organisation."
+        },
+        "4": {
+          "label": "I4 — Vital",
+          "description": "Met en danger l'organisation."
+        }
+      }
+    },
+    "dissuasion": {
+      "label": "Niveau du service de dissuasion",
+      "help": "Qualité des mesures qui découragent l'attaquant.",
+      "levels": {
+        "1": {
+          "label": "1 — Inefficace",
+          "description": ""
+        },
+        "2": {
+          "label": "2 — Moyen",
+          "description": ""
+        },
+        "3": {
+          "label": "3 — Efficace",
+          "description": ""
+        },
+        "4": {
+          "label": "4 — Très efficace",
+          "description": ""
+        }
+      }
+    },
+    "prevention": {
+      "label": "Niveau du service de prévention",
+      "help": "Qualité des mesures qui empêchent l'événement de se produire.",
+      "levels": {
+        "1": {
+          "label": "1 — Inefficace",
+          "description": ""
+        },
+        "2": {
+          "label": "2 — Moyen",
+          "description": ""
+        },
+        "3": {
+          "label": "3 — Efficace",
+          "description": ""
+        },
+        "4": {
+          "label": "4 — Très efficace",
+          "description": ""
+        }
+      }
+    },
+    "confinement": {
+      "label": "Niveau du service de confinement",
+      "help": "Qualité des mesures qui limitent les conséquences directes.",
+      "levels": {
+        "1": {
+          "label": "1 — Inefficace",
+          "description": ""
+        },
+        "2": {
+          "label": "2 — Moyen",
+          "description": ""
+        },
+        "3": {
+          "label": "3 — Efficace",
+          "description": ""
+        },
+        "4": {
+          "label": "4 — Très efficace",
+          "description": ""
+        }
+      }
+    },
+    "palliation": {
+      "label": "Niveau du service de palliation",
+      "help": "Qualité des mesures qui permettent de rétablir ou de compenser (sauvegardes, gestion de crise, assurance).",
+      "levels": {
+        "1": {
+          "label": "1 — Inefficace",
+          "description": ""
+        },
+        "2": {
+          "label": "2 — Moyen",
+          "description": ""
+        },
+        "3": {
+          "label": "3 — Efficace",
+          "description": ""
+        },
+        "4": {
+          "label": "4 — Très efficace",
+          "description": ""
+        }
+      }
+    }
+  },
+  "levels": {
+    "note": "",
+    "bands": {
+      "s1": {
+        "label": "Gravité 1 — Faible",
+        "action": "Acceptable."
+      },
+      "s2": {
+        "label": "Gravité 2 — Tolérable",
+        "action": "Tolérable ; à surveiller."
+      },
+      "s3": {
+        "label": "Gravité 3 — Inacceptable",
+        "action": "À réduire à moyen terme."
+      },
+      "s4": {
+        "label": "Gravité 4 — Intolérable",
+        "action": "À réduire en urgence."
+      }
+    }
+  },
+  "treatment": {
+    "reduce_potentiality": {
+      "label": "Réduire la potentialité",
+      "description": "Améliorer les services de dissuasion ou de prévention."
+    },
+    "reduce_impact": {
+      "label": "Réduire l'impact",
+      "description": "Améliorer les services de confinement ou de palliation."
+    },
+    "transfer": {
+      "label": "Transférer",
+      "description": "Transfert par assurance ou par contrat."
+    },
+    "avoid": {
+      "label": "Éviter",
+      "description": "Modifier l'activité pour supprimer le scénario."
+    },
+    "accept": {
+      "label": "Accepter",
+      "description": "La gravité est dans la limite du niveau acceptable."
+    }
+  },
+  "monitoring": [
+    "Réauditer périodiquement les services de sécurité et après chaque changement",
+    "Recalculer la gravité lorsque les niveaux de qualité des services évoluent",
+    "Suivre les actions des plans de sécurité jusqu'à leur réalisation"
+  ],
+  "scoringNote": "Grille de gravité à titre d'illustration. Lignes : potentialité P1 → P4. Colonnes : impact I1 → I4. À adapter à votre propre grille d'acceptabilité MEHARI."
+}

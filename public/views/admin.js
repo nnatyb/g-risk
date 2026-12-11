@@ -1,0 +1,503 @@
+// Administration: people & groups, sign-in sources (LDAP / Active Directory, OpenID Connect such as
+// Microsoft Entra ID, ADFS, Keycloak), security policy, access map, branding, AI, system & audit.
+import { api, getBranding } from '../lib/api.js';
+import { html, mount, $, $$, on, toast, modal, confirmBox, formData, download, raw } from '../lib/dom.js';
+import { state, setCrumbs, avatar, timeAgo, go } from '../lib/shell.js';
+import { mapInto } from '../lib/widgets.js';
+import { t } from '../lib/i18n.js';
+import { N_ } from '/core/i18n.js';
+
+const TITLES = { users: N_('People & groups'), providers: N_('Sign-in & directories'), access: N_('Access map'), branding: N_('Branding'), ai: N_('AI assistant'), system: N_('System & requirements') };
+const ROLE_LABEL = { admin: N_('Administrator'), manager: N_('Risk manager'), member: N_('Member'), auditor: N_('Auditor') };
+const SOURCE = (s) => (s === 'local' ? t('Local') : s.startsWith('ldap') ? t('Directory (LDAP)') : t('Single sign-on'));
+
+export async function renderAdmin(view, [tab = 'users']) {
+  if (!state.me.isAdmin) throw Object.assign(new Error(t('Administrators only')), { status: 403 });
+  if (!TITLES[tab]) tab = 'users';
+  setCrumbs([{ label: t('Administration') }, { label: t(TITLES[tab]) }]);
+  const meta = await api.get('/api/admin/meta');
+  await { users, providers, access, branding, ai, system }[tab](view, meta);
+}
+
+// ---------- people & groups ----------
+async function users(view, meta) {
+  const [list, groups, providersList] = await Promise.all([api.get('/api/admin/users'), api.get('/api/admin/groups'), api.get('/api/admin/providers')]);
+  mount(view, html`
+    <div class="page-head"><div><h1>${t('People & groups')}</h1><p>${t('People sign in with a local G-Risk account or through your directory / single sign-on.')} ${providersList.length ? t('Directory users are created automatically at first sign-in.') : raw(t('Directory users are created automatically at first sign-in once you <a href="#/admin/providers">connect a directory</a>.'))}</p></div>
+      <div class="actions"><button class="btn" id="new-group">+ ${t('New group')}</button><button class="btn primary" id="new-user">+ ${t('Local account')}</button></div></div>
+    <div class="table-wrap" style="margin-bottom:22px"><table class="data"><thead><tr><th>${t('Person')}</th><th>${t('Sign-in')}</th><th>${t('Role')}</th><th>${t('Groups')}</th><th>${t('Last sign-in')}</th><th>${t('Status')}</th><th></th></tr></thead><tbody>
+      ${list.map((u) => html`<tr>
+        <td><div class="inline" style="justify-content:flex-start;gap:8px">${avatar(u.display_name, u.id, 'sm')}<div><b>${u.display_name}</b><div class="small muted">${u.username}${u.email ? ` · ${u.email}` : ''}</div></div></div></td>
+        <td class="small">${SOURCE(u.source)}${u.source === 'local' ? (u.mfa_enabled ? html` <span class="tag green">${t('2FA')}</span>` : html` <span class="tag">${t('no 2FA')}</span>`) : ''}</td>
+        <td><select data-role="${u.id}" style="width:auto">${Object.entries(ROLE_LABEL).map(([k, l]) => html`<option value="${k}" ${k === u.role ? 'selected' : ''}>${t(l)}</option>`)}</select>${u.role_source === 'idp' ? html`<div class="small muted">${t('from directory')}</div>` : ''}</td>
+        <td class="small">${u.groups ?? ''}</td>
+        <td class="small">${u.last_login ? timeAgo(u.last_login) : html`<span class="muted">${t('never')}</span>`}</td>
+        <td>${u.disabled ? html`<span class="tag red">${t('Disabled')}</span>` : html`<span class="tag green">${t('Active')}</span>`}</td>
+        <td class="right nowrap"><button class="btn btn-sm" data-more="${u.id}">${t('Manage')}</button></td></tr>`)}
+    </tbody></table></div>
+    <h2>${t('Groups')}</h2>
+    <p class="muted">${t('Share registers with a group instead of person by person. Directory groups can fill G-Risk groups automatically through the mapping rules of a sign-in source.')}</p>
+    ${groups.length ? html`<div class="cards">${groups.map((g) => html`<div class="tile clickable" data-group="${g.id}"><h3>👥 ${g.name}</h3><div class="meta">${t.n(g.member_count, '{n} member', '{n} members')}</div><div class="small">${g.description ?? ''}</div></div>`)}</div>` : html`<div class="card empty small">${t('No groups yet.')}</div>`}
+    <div class="card" style="margin-top:20px"><h3>${t('Roles')}</h3><table class="data"><tbody>${Object.entries(meta.roles).map(([k, r]) => html`<tr><td class="nowrap"><b>${t(r.label)}</b></td><td class="small">${t(r.description)}</td></tr>`)}</tbody></table></div>`);
+
+  on(view, 'change', '[data-role]', async (e, s) => {
+    try {
+      await api.put(`/api/admin/users/${s.dataset.role}`, { role: s.value });
+      toast(t('Role updated'));
+    } catch (x) {
+      toast(x.message, 'error');
+      users(view, meta);
+    }
+  });
+  $('#new-user').addEventListener('click', async () => {
+    const r = await modal({
+      title: t('New local account'),
+      body: html`<form id="nu"><div class="nu-err"></div>
+        <div class="grid2"><label class="field"><span>${t('Full name')}</span><input type="text" name="displayName" required></label><label class="field"><span>${t('Username')}</span><input type="text" name="username" required></label></div>
+        <label class="field"><span>${t('Email')}</span><input type="email" name="email"></label>
+        <div class="grid2"><label class="field"><span>${t('Temporary password')}</span><input type="text" name="password" required autocomplete="off"></label>
+        <label class="field"><span>${t('Role')}</span><select name="role">${Object.entries(ROLE_LABEL).map(([k, l]) => html`<option value="${k}" ${k === 'member' ? 'selected' : ''}>${t(l)}</option>`)}</select></label></div>
+        <label class="check"><input type="checkbox" name="mustChangePassword" checked> ${t('Ask them to choose their own password at first sign-in')}</label></form>`,
+      actions: [{ label: t('Cancel'), value: () => null }, { label: t('Create'), kind: 'primary', value: async (root) => {
+        const f = $('#nu', root);
+        if (!f.reportValidity()) return false;
+        try {
+          return await api.post('/api/admin/users', formData(f));
+        } catch (x) {
+          mount($('.nu-err', root), html`<div class="err-list">${x.message}</div>`);
+          return false;
+        }
+      } }],
+    });
+    if (r) {
+      toast(t('Account created. Give them the temporary password through a safe channel.'));
+      users(view, meta);
+    }
+  });
+  on(view, 'click', '[data-more]', async (e, b) => {
+    const u = list.find((x) => x.id === b.dataset.more);
+    const local = u.source === 'local';
+    const act = await modal({
+      title: u.display_name,
+      body: html`<p class="muted small">${u.username} · ${SOURCE(u.source)} · ${t('created {when}', { when: timeAgo(u.created_at) })}</p>
+        ${local ? html`<label class="field"><span>${t('Set a new temporary password')}</span><div class="inline"><input type="text" id="np" autocomplete="off"><button class="btn flex-none" data-a="pw">${t('Set')}</button></div></label>` : html`<p class="small">${t('Name, email and password come from the directory.')}</p>`}
+        ${local && u.mfa_enabled ? html`<p><button class="btn" data-a="mfa">${t('Reset two-factor authentication')}</button> <span class="small muted">${t('if they lost their phone')}</span></p>` : ''}
+        ${u.source !== 'local' ? html`<label class="check"><input type="checkbox" id="idp-role" ${u.role_source === 'idp' ? 'checked' : ''}> ${t("Let the directory's group mappings set this person's role")}</label>` : ''}`,
+      actions: [
+        { label: u.disabled ? t('Enable account') : t('Disable account'), value: () => 'toggle' },
+        { label: t('Delete'), kind: 'danger', value: () => 'delete' },
+        { label: t('Close'), kind: 'primary', value: (root) => ($('#idp-role', root) ? { idp: $('#idp-role', root).checked } : null) },
+      ],
+      onMount(root, close) {
+        on(root, 'click', '[data-a]', async (ev, btn) => {
+          try {
+            if (btn.dataset.a === 'pw') await api.post(`/api/admin/users/${u.id}/password`, { password: $('#np', root).value });
+            if (btn.dataset.a === 'mfa') await api.put(`/api/admin/users/${u.id}`, { resetMfa: true });
+            toast(btn.dataset.a === 'pw' ? t('Password set. They must change it at next sign-in.') : t('Two-factor authentication reset'));
+            close(null);
+          } catch (x) {
+            toast(x.message, 'error');
+          }
+        });
+      },
+    });
+    try {
+      if (act === 'toggle') await api.put(`/api/admin/users/${u.id}`, { disabled: !u.disabled });
+      if (act === 'delete' && (await confirmBox(t('Delete {name}? Their risks and comments stay, shown as "former user".', { name: u.display_name }), { okLabel: t('Delete'), danger: true }))) await api.del(`/api/admin/users/${u.id}`);
+      if (act?.idp !== undefined && act.idp !== (u.role_source === 'idp')) await api.put(`/api/admin/users/${u.id}`, { role: u.role, roleFromDirectory: act.idp });
+    } catch (x) {
+      toast(x.message, 'error');
+    }
+    users(view, meta);
+  });
+  $('#new-group').addEventListener('click', () => groupModal(null, list, () => users(view, meta)));
+  on(view, 'click', '[data-group]', (e, el) => groupModal(groups.find((g) => g.id === el.dataset.group), list, () => users(view, meta)));
+}
+
+async function groupModal(g, people, done) {
+  const members = g ? await api.get(`/api/admin/groups/${g.id}/members`) : [];
+  const r = await modal({
+    title: g ? g.name : t('New group'),
+    body: html`<form id="gf"><label class="field"><span>${t('Name')}</span><input type="text" name="name" value="${g?.name ?? ''}" required></label>
+      <label class="field"><span>${t('Description')}</span><input type="text" name="description" value="${g?.description ?? ''}"></label></form>
+      ${g ? html`<h3>${t('Members')}</h3><ul class="tasks">${members.map((m) => html`<li>${avatar(m.display_name, m.id, 'sm')}<div style="flex:1">${m.display_name}<span class="note">${m.source === 'manual' ? t('added by hand') : t('from directory')}</span></div><button class="btn btn-sm" data-rm="${m.id}">${t('Remove')}</button></li>`)}</ul>
+        <div class="inline" style="margin-top:8px"><select id="add-m"><option value="">${t('Add a person…')}</option>${people.filter((p) => !members.some((m) => m.id === p.id)).map((p) => html`<option value="${p.id}">${p.display_name}</option>`)}</select><button class="btn flex-none" id="add-btn">${t('Add')}</button></div>` : ''}`,
+    actions: [
+      ...(g ? [{ label: t('Delete group'), kind: 'danger', value: () => 'delete' }] : []),
+      { label: t('Cancel'), value: () => null },
+      { label: t('Save'), kind: 'primary', value: (root) => ($('#gf', root).reportValidity() ? formData($('#gf', root)) : false) },
+    ],
+    onMount(root, close) {
+      on(root, 'click', '[data-rm]', async (e, b) => {
+        await api.del(`/api/admin/groups/${g.id}/members/${b.dataset.rm}`);
+        close(null);
+        groupModal(g, people, done);
+      });
+      $('#add-btn', root)?.addEventListener('click', async () => {
+        const id = $('#add-m', root).value;
+        if (!id) return;
+        await api.post(`/api/admin/groups/${g.id}/members`, { userId: id });
+        close(null);
+        groupModal(g, people, done);
+      });
+    },
+  });
+  try {
+    if (r === 'delete') {
+      if (await confirmBox(t('Delete group "{name}"? Registers shared with it lose that access.', { name: g.name }), { okLabel: t('Delete'), danger: true })) await api.del(`/api/admin/groups/${g.id}`);
+    } else if (r) {
+      if (g) await api.put(`/api/admin/groups/${g.id}`, r);
+      else await api.post('/api/admin/groups', r);
+      toast(t('Group saved'));
+    }
+  } catch (x) {
+    toast(x.message, 'error');
+  }
+  done();
+}
+
+// ---------- sign-in sources & security ----------
+async function providers(view, meta) {
+  const [list, sec, groups] = await Promise.all([api.get('/api/admin/providers'), api.get('/api/admin/security'), api.get('/api/admin/groups')]);
+  mount(view, html`
+    <div class="page-head"><div><h1>${t('Sign-in & directories')}</h1><p>${t("Connect your organization's identity provider so people sign in with the account they already have. Group memberships can set their G-Risk role and groups automatically.")}</p></div>
+      <div class="actions"><button class="btn" data-new="ldap">+ LDAP / Active Directory</button><button class="btn primary" data-new="oidc">+ ${t('Single sign-on (OpenID Connect)')}</button></div></div>
+    <div class="note"><b>${t('Working without the internet.')}</b> ${t('LDAP / Active Directory, ADFS, Keycloak and other on-premises providers keep sign-in entirely on your network. Microsoft 365 (Entra ID) sign-in needs browsers and this server to reach login.microsoftonline.com. If your Microsoft 365 accounts are synchronized from on-premises Active Directory, connect that Active Directory over LDAP for the same accounts without internet access.')}</div>
+    ${list.length
+      ? html`<div class="cards" style="margin-bottom:22px">${list.map((p) => html`<div class="tile"><div class="card-head" style="margin:0"><h3>${p.name}</h3>${p.enabled ? html`<span class="tag green">${t('On')}</span>` : html`<span class="tag">${t('Off')}</span>`}</div>
+          <div class="meta">${p.type === 'ldap' ? 'LDAP / Active Directory' : 'OpenID Connect'} · ${p.type === 'ldap' ? p.config.url : p.config.issuer}</div>
+          <div class="small">${t.n(p.config.groupMappings?.length ?? 0, '{n} group mapping rule', '{n} group mapping rules')} · ${p.config.autoProvision ? t('new users: created as {role}', { role: ROLE_LABEL[p.config.defaultRole] ? t(ROLE_LABEL[p.config.defaultRole]) : p.config.defaultRole }) : t('new users: must exist first')}${p.config.requireGroup ? ` · ${t('only mapped groups may sign in')}` : ''}</div>
+          ${p.type === 'oidc' ? html`<div class="small muted">${t('Redirect URI:')} <code>${meta.callbackBase}${p.id}/callback</code></div>` : ''}
+          <div class="actions" style="margin-top:8px"><button class="btn btn-sm" data-edit="${p.id}">${t('Edit')}</button><button class="btn btn-sm" data-test="${p.id}">${t('Test')}</button></div></div>`)}</div>`
+      : html`<div class="card empty"><h3>${t('No directory connected')}</h3><p>${t('People sign in with local G-Risk accounts only.')}</p></div>`}
+    <div class="card" style="max-width:820px"><h2>${t('Security policy')}</h2>
+      <form id="sec">
+        <label class="check"><input type="checkbox" name="allowLocalLogin" ${sec.allowLocalLogin ? 'checked' : ''}> <span>${t('Allow local G-Risk accounts to sign in')}<div class="help">${t('Turn off once everyone uses the directory or single sign-on. Administrators should keep a working way in.')}</div></span></label>
+        <label class="check"><input type="checkbox" name="requireMfaForLocal" ${sec.requireMfaForLocal ? 'checked' : ''}> <span>${t('Require two-factor authentication for local accounts')}<div class="help">${t("Directory and SSO accounts follow your identity provider's own MFA policy.")}</div></span></label>
+        <div class="grid2">
+          <label class="field"><span>${t('Session lifetime (hours)')}</span><input type="number" name="sessionHours" min="1" max="720" value="${sec.sessionHours}"></label>
+          <label class="field"><span>${t('Sign out after inactivity (minutes)')}</span><input type="number" name="idleMinutes" min="5" max="1440" value="${sec.idleMinutes}"></label>
+          <label class="field"><span>${t('Failed attempts before lockout')}</span><input type="number" name="maxFailedLogins" min="3" max="20" value="${sec.maxFailedLogins}"></label>
+          <label class="field"><span>${t('Lockout duration (minutes)')}</span><input type="number" name="lockoutMinutes" min="1" max="1440" value="${sec.lockoutMinutes}"></label>
+        </div>
+        <button class="btn primary">${t('Save policy')}</button>
+      </form></div>`);
+  $('#sec').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    await api.put('/api/admin/security', formData(e.target));
+    toast(t('Security policy saved'));
+  });
+  const reload = () => providers(view, meta);
+  on(view, 'click', '[data-new]', (e, b) => providerModal(b.dataset.new, null, meta, groups, reload));
+  on(view, 'click', '[data-edit]', (e, b) => providerModal(null, list.find((p) => p.id === b.dataset.edit), meta, groups, reload));
+  on(view, 'click', '[data-test]', (e, b) => testProvider(list.find((p) => p.id === b.dataset.test)));
+}
+
+function mappingRows(maps, groups) {
+  return html`${maps.map((m) => html`<tr><td><input type="text" data-map="match" value="${m.match}" placeholder="CN=GRC-Managers,OU=Groups,DC=corp,DC=local"></td>
+    <td><select data-map="role"><option value="">—</option>${Object.entries(ROLE_LABEL).map(([k, l]) => html`<option value="${k}" ${m.role === k ? 'selected' : ''}>${t(l)}</option>`)}</select></td>
+    <td><select data-map="groupId"><option value="">—</option>${groups.map((g) => html`<option value="${g.id}" ${m.groupId === g.id ? 'selected' : ''}>${g.name}</option>`)}</select></td>
+    <td><button type="button" class="icon-btn" data-delmap title="${t('Remove')}" aria-label="${t('Remove')}">✕</button></td></tr>`)}`;
+}
+
+async function providerModal(type, p, meta, groups, done) {
+  type = p?.type ?? type;
+  const c = p?.config ?? {};
+  const presets = type === 'ldap' ? meta.ldapPresets : meta.oidcPresets;
+  const a = c.attributes ?? {};
+  const cl = c.claims ?? {};
+  const ldapForm = html`
+    <div class="grid2"><label class="field"><span>${t('Directory URL')}</span><input type="text" name="url" value="${c.url ?? ''}" placeholder="ldaps://dc01.corp.local:636" required><div class="help">${t('ldaps:// (port 636) encrypts the connection. With ldap:// (389), tick StartTLS.')}</div></label>
+      <label class="field"><span>${t('Base DN (where to look for users)')}</span><input type="text" name="baseDn" value="${c.baseDn ?? ''}" required></label></div>
+    <div class="grid2"><label class="check"><input type="checkbox" name="startTls" ${c.startTls ? 'checked' : ''}> ${t('Use StartTLS on ldap://')}</label><label class="check"><input type="checkbox" name="rejectUnauthorized" ${c.rejectUnauthorized !== false ? 'checked' : ''}> ${t('Verify the server certificate')}</label></div>
+    <label class="field"><span>${t('Your CA certificate (PEM, optional)')}</span><textarea name="caCert" rows="2" placeholder="-----BEGIN CERTIFICATE-----">${c.caCert ?? ''}</textarea><div class="help">${t('Needed if your domain controllers use certificates from an internal certificate authority.')}</div></label>
+    <div class="grid2"><label class="field"><span>${t('Service account DN')}</span><input type="text" name="bindDn" value="${c.bindDn ?? ''}"><div class="help">${t('A read-only account used to find users. Leave empty for anonymous search.')}</div></label>
+      <label class="field"><span>${t('Service account password')}</span><input type="password" name="bindPassword" value="${c.bindPassword ?? ''}" autocomplete="new-password"></label></div>
+    <label class="field"><span>${t('User filter')}</span><input type="text" name="userFilter" value="${c.userFilter ?? ''}" required><div class="help">${t('{username} is replaced by what the person types (safely escaped).', { username: '{username}' })}</div></label>
+    <div class="grid3"><label class="field"><span>${t('Username attribute')}</span><input type="text" name="a.username" value="${a.username ?? ''}"></label><label class="field"><span>${t('Email attribute')}</span><input type="text" name="a.email" value="${a.email ?? ''}"></label><label class="field"><span>${t('Name attribute')}</span><input type="text" name="a.displayName" value="${a.displayName ?? ''}"></label>
+      <label class="field"><span>${t('Groups attribute')}</span><input type="text" name="a.groups" value="${a.groups ?? ''}"></label><label class="field"><span>${t('Unique ID attribute')}</span><input type="text" name="a.id" value="${a.id ?? ''}"></label><label class="field"><span>${t('Timeout (seconds)')}</span><input type="number" name="timeoutSec" value="${c.timeoutSec ?? 10}"></label></div>
+    <label class="check"><input type="checkbox" name="nestedGroups" ${c.nestedGroups ? 'checked' : ''}> ${t('Include nested groups (Active Directory)')}</label>`;
+  const oidcForm = html`
+    <div class="note small preset-note">${presets[c.preset ?? 'generic']?.note ? t(presets[c.preset ?? 'generic'].note) : ''}</div>
+    <label class="field"><span>${t('Issuer URL')}</span><input type="text" name="issuer" value="${c.issuer ?? ''}" required><div class="help">${t('G-Risk reads <issuer>/.well-known/openid-configuration.')}</div></label>
+    <div class="grid2"><label class="field"><span>${t('Client (application) ID')}</span><input type="text" name="clientId" value="${c.clientId ?? ''}" required></label>
+      <label class="field"><span>${t('Client secret')}</span><input type="password" name="clientSecret" value="${c.clientSecret ?? ''}" autocomplete="new-password"></label></div>
+    <div class="grid3"><label class="field"><span>${t('Scopes')}</span><input type="text" name="scopes" value="${c.scopes ?? 'openid profile email'}"></label>
+      <label class="field"><span>${t('Client authentication')}</span><select name="tokenAuthMethod"><option value="client_secret_post">${t('Secret in body')}</option><option value="client_secret_basic" ${c.tokenAuthMethod === 'client_secret_basic' ? 'selected' : ''}>HTTP Basic</option></select></label>
+      <label class="field"><span>${t('Prompt')}</span><select name="prompt">${['', 'select_account', 'login', 'consent'].map((x) => html`<option value="${x}" ${c.prompt === x ? 'selected' : ''}>${x || t('default')}</option>`)}</select></label></div>
+    <div class="grid2"><label class="field"><span>${t('Button label')}</span><input type="text" name="buttonLabel" value="${c.buttonLabel ?? ''}" placeholder="${t('Sign in with Microsoft')}"></label><label class="field"><span>${t('Domain hint (optional)')}</span><input type="text" name="domainHint" value="${c.domainHint ?? ''}"></label></div>
+    <div class="grid3"><label class="field"><span>${t('Username claim')}</span><input type="text" name="cl.username" value="${cl.username ?? ''}"></label><label class="field"><span>${t('Email claim')}</span><input type="text" name="cl.email" value="${cl.email ?? ''}"></label><label class="field"><span>${t('Name claim')}</span><input type="text" name="cl.name" value="${cl.name ?? ''}"></label></div>
+    <label class="field"><span>${t('Groups claim')}</span><input type="text" name="cl.groups" value="${cl.groups ?? ''}"><div class="help">${t('Entra ID sends group Object IDs in "groups", and app roles in "roles" (map them as role:RoleName).')}</div></label>
+    <div class="help">${t('Redirect URI to register at your provider:')} <code>${meta.callbackBase}${p ? p.id : t('<shown after saving>')}/callback</code></div>`;
+  const r = await modal({
+    title: p ? t('Edit {name}', { name: p.name }) : type === 'ldap' ? t('Connect LDAP / Active Directory') : t('Connect single sign-on (OpenID Connect)'),
+    wide: true,
+    body: html`<form id="pf"><div class="pf-err"></div>
+      <div class="grid2"><label class="field"><span>${t('Template')}</span><select id="preset"><option value="">—</option>${Object.entries(presets).map(([k, v]) => html`<option value="${k}">${t(v.label)}</option>`)}</select><div class="help">${t('Fills typical values for your product.')}</div></label>
+        <label class="field"><span>${t('Display name')}</span><input type="text" name="name" value="${p?.name ?? ''}" required placeholder="${type === 'ldap' ? t('Corporate directory') : 'Microsoft 365'}"></label></div>
+      ${type === 'ldap' ? ldapForm : oidcForm}
+      <h3 style="margin-top:12px">${t('Who can sign in, and with which role')}</h3>
+      <div class="grid2"><label class="check"><input type="checkbox" name="autoProvision" ${c.autoProvision !== false ? 'checked' : ''}> ${t('Create G-Risk accounts at first sign-in')}</label>
+        <label class="field"><span>${t('Role for new accounts')}</span><select name="defaultRole">${Object.entries(ROLE_LABEL).map(([k, l]) => html`<option value="${k}" ${(c.defaultRole ?? 'member') === k ? 'selected' : ''}>${t(l)}</option>`)}</select></label>
+        <label class="check"><input type="checkbox" name="requireGroup" ${c.requireGroup ? 'checked' : ''}> ${t('Only people in a mapped group may sign in')}</label>
+        <label class="check"><input type="checkbox" name="linkByEmail" ${c.linkByEmail ? 'checked' : ''}> ${t('Link to an existing account with the same email')}</label></div>
+      <div class="field-label">${t('Group mapping rules')}</div>
+      <table class="data"><thead><tr><th>${t('Directory group (DN, name or ID)')}</th><th>${t('G-Risk role')}</th><th>${t('G-Risk group')}</th><th></th></tr></thead><tbody id="maps">${mappingRows(c.groupMappings ?? [], groups)}</tbody></table>
+      <button type="button" class="btn btn-sm" id="add-map" style="margin-top:6px">+ ${t('Add rule')}</button>
+      <p class="help">${t('When several rules match, the highest role wins. Roles set by hand on the People page are kept unless you let the directory manage them.')}</p>
+      <label class="check" style="margin-top:10px"><input type="checkbox" name="enabled" ${p?.enabled !== false ? 'checked' : ''}> ${t('Enabled')}</label></form>`,
+    actions: [
+      ...(p ? [{ label: t('Delete'), kind: 'danger', value: () => 'delete' }] : []),
+      { label: t('Cancel'), value: () => null },
+      { label: t('Save'), kind: 'primary', value: async (root) => {
+        const f = $('#pf', root);
+        if (!f.reportValidity()) return false;
+        const d = formData(f);
+        const config = {};
+        for (const [k, v] of Object.entries(d)) {
+          if (k === 'name' || k === 'enabled') continue;
+          if (k.startsWith('a.')) (config.attributes ??= {})[k.slice(2)] = v;
+          else if (k.startsWith('cl.')) (config.claims ??= {})[k.slice(3)] = v;
+          else config[k] = v;
+        }
+        config.groupMappings = $$('#maps tr', root).map((tr) => ({ match: $('[data-map=match]', tr).value, role: $('[data-map=role]', tr).value, groupId: $('[data-map=groupId]', tr).value }));
+        try {
+          return p ? await api.put(`/api/admin/providers/${p.id}`, { name: d.name, enabled: d.enabled, config }) : await api.post('/api/admin/providers', { type, name: d.name, enabled: d.enabled, config });
+        } catch (x) {
+          mount($('.pf-err', root), html`<div class="err-list">${x.message}</div>`);
+          root.querySelector('.modal-body').scrollTop = 0;
+          return false;
+        }
+      } },
+    ],
+    onMount(root) {
+      $('#add-map', root).addEventListener('click', () => $('#maps', root).insertAdjacentHTML('beforeend', String(mappingRows([{ match: '', role: '', groupId: '' }], groups))));
+      on(root, 'click', '[data-delmap]', (e, b) => b.closest('tr').remove());
+      $('#preset', root).addEventListener('change', (e) => {
+        const pr = presets[e.target.value];
+        if (!pr) return;
+        const f = $('#pf', root);
+        const set = (n, v) => {
+          const el = f.elements[n];
+          if (!el || v === undefined) return;
+          if (el.type === 'checkbox') el.checked = Boolean(v);
+          else el.value = v;
+        };
+        for (const [k, v] of Object.entries(pr)) if (typeof v !== 'object') set(k, v);
+        for (const [k, v] of Object.entries(pr.attributes ?? {})) set(`a.${k}`, v);
+        for (const [k, v] of Object.entries(pr.claims ?? {})) set(`cl.${k}`, v);
+        if (!f.name.value) f.name.value = t(pr.label).replace(/ \(.*\)$/, '');
+        const note = $('.preset-note', root);
+        if (note) note.textContent = pr.note ? t(pr.note) : '';
+      });
+    },
+  });
+  if (r === 'delete') {
+    if (await confirmBox(t('Remove "{name}"? People who signed in through it keep their G-Risk accounts but can no longer sign in this way.', { name: p.name }), { okLabel: t('Remove'), danger: true })) await api.del(`/api/admin/providers/${p.id}`);
+  } else if (r?.id) {
+    toast(t('Saved. Use Test to check the connection.'));
+    if (r.type === 'oidc' && !p) await modal({ title: t('One more step'), body: html`<p>${t("Register this redirect URI in your identity provider's application settings:")}</p><div class="secret" style="font-size:13px">${meta.callbackBase}${r.id}/callback</div>`, actions: [{ label: t('Done'), kind: 'primary', value: () => true }] });
+  }
+  done();
+}
+
+async function testProvider(p) {
+  const body = p.type === 'ldap'
+    ? html`<p class="muted">${t("Without credentials, G-Risk checks it can reach the directory and that the service account can search. With a test person's username and password, it signs them in and lists their groups (nothing is saved).")}</p>
+      <div class="grid2"><label class="field"><span>${t('Username (optional)')}</span><input type="text" id="tu"></label><label class="field"><span>${t('Password (optional)')}</span><input type="password" id="tp" autocomplete="off"></label></div><div id="tr"></div>`
+    : html`<p class="muted">${t("G-Risk reads the provider's discovery document and signing keys. To test a full sign-in, sign out and use the sign-in button.")}</p><div id="tr"></div>`;
+  await modal({
+    title: t('Test {name}', { name: p.name }),
+    body,
+    actions: [{ label: t('Close'), value: () => null }, { label: t('Run test'), kind: 'primary', value: async (root) => {
+      mount($('#tr', root), html`<p class="muted">${t('Testing…')}</p>`);
+      const r = await api.post(`/api/admin/providers/${p.id}/test`, { username: $('#tu', root)?.value, password: $('#tp', root)?.value });
+      mount($('#tr', root), html`<div class="${r.ok ? 'note' : 'err-list'}">${r.ok ? '✓ ' : '✗ '}${r.message}${r.groups?.length ? html`<ul class="small">${r.groups.map((g) => html`<li><code>${g}</code></li>`)}</ul>` : ''}</div>`);
+      return false;
+    } }],
+  });
+}
+
+// ---------- access map ----------
+async function access(view, meta) {
+  const [users, groups, provs, regs] = await Promise.all([api.get('/api/admin/users'), api.get('/api/admin/groups'), api.get('/api/admin/providers'), api.get('/api/registers')]);
+  const full = await Promise.all(regs.map((r) => api.get(`/api/registers/${r.id}/members`).then((members) => ({ ...r, members }))));
+  const gname = (id) => groups.find((g) => g.id === id)?.name ?? '?';
+  const regRole = (role) => (meta?.registerRoles?.[role]?.label ? t(meta.registerRoles[role].label) : role);
+  const tree = {
+    id: 'acc',
+    label: t('Who can access what'),
+    children: [
+      {
+        id: 'src', label: t('Sign-in sources'), children: [
+          { id: 'src-local', label: t('Local accounts ({n})', { n: users.filter((u) => u.source === 'local').length }), status: 'info' },
+          ...provs.map((p) => ({ id: `src-${p.id}`, label: `${p.name} (${users.filter((u) => u.source === `${p.type}:${p.id}`).length})`, status: p.enabled ? 'done' : 'todo', note: p.type === 'ldap' ? p.config.url : p.config.issuer, href: '#/admin/providers',
+            children: (p.config.groupMappings ?? []).map((m, i) => ({ id: `map-${p.id}-${i}`, label: `${m.match.slice(0, 40)} → ${[m.role && ROLE_LABEL[m.role] && t(ROLE_LABEL[m.role]), m.groupId && gname(m.groupId)].filter(Boolean).join(' + ')}` })) })),
+        ],
+      },
+      { id: 'roles', label: t('Global roles'), children: Object.entries(ROLE_LABEL).map(([k, l]) => ({ id: `role-${k}`, label: `${t(l)} (${users.filter((u) => u.role === k && !u.disabled).length})`, collapsed: true, children: users.filter((u) => u.role === k && !u.disabled).map((u) => ({ id: `ru-${u.id}`, label: u.display_name })) })) },
+      { id: 'groups', label: t('Groups'), href: '#/admin/users', children: groups.map((g) => ({ id: `g-${g.id}`, label: `${g.name} (${g.member_count})`, children: full.filter((r) => r.members.some((m) => m.principal_id === g.id)).map((r) => ({ id: `gr-${g.id}-${r.id}`, label: `${r.name} · ${regRole(r.members.find((m) => m.principal_id === g.id).role)}`, href: `#/registers/${r.id}?view=people` })) })) },
+      { id: 'regs', label: t('Registers'), children: full.map((r) => ({ id: `r-${r.id}`, label: r.name, href: `#/registers/${r.id}?view=people`, collapsed: full.length > 3, children: r.members.map((m) => ({ id: `rm-${r.id}-${m.principal_id}`, label: `${m.principal_type === 'group' ? '👥 ' : ''}${m.name} · ${regRole(m.role)}` })) })) },
+    ],
+  };
+  mount(view, html`<div class="page-head"><div><h1>${t('Access map')}</h1><p>${t('How people get in, which role they hold, and which registers they can open: directly or through a group. Click a branch to manage it.')}</p></div></div>
+    <div class="card" style="padding:12px"><div id="mm"></div></div>`);
+  mapInto($('#mm'), tree, { title: t('Access map'), key: 'access', height: 640 });
+}
+
+// ---------- branding ----------
+async function branding(view) {
+  const b = await getBranding(true);
+  mount(view, html`<div class="page-head"><div><h1>${t('Branding')}</h1><p>${t("Your organization's identity on the sign-in page, in the application and on every report.")}</p></div></div>
+    <div class="split"><form id="bf" class="card">
+      <div class="grid2"><label class="field"><span>${t('Organization name')}</span><input type="text" name="orgName" value="${b.orgName}"></label>
+        <label class="field"><span>${t('Report title')}</span><input type="text" name="reportTitle" value="${b.reportTitle}"></label></div>
+      <label class="field"><span>${t('Logo')}</span><div class="inline"><input type="file" id="logo-file" accept="image/png,image/jpeg,image/svg+xml,image/webp,image/gif"><button type="button" class="btn flex-none" id="logo-clear">${t('Remove')}</button></div><div class="help">${t('PNG, JPEG, SVG or WebP, up to 1 MB. Stored inside G-Risk; nothing is loaded from the internet.')}</div></label>
+      <div class="grid3"><label class="field"><span>${t('Primary color')}</span><input type="color" name="primaryColor" value="${b.primaryColor}"></label><label class="field"><span>${t('Accent color')}</span><input type="color" name="accentColor" value="${b.accentColor}"></label>
+        <label class="field"><span>${t('Report font')}</span><select name="font">${[['sans', t('Sans-serif (Segoe UI / Helvetica)')], ['serif', t('Serif (Georgia)')], ['humanist', t('Humanist (Calibri)')], ['mono', t('Monospace')]].map(([k, l]) => html`<option value="${k}" ${b.font === k ? 'selected' : ''}>${l}</option>`)}</select></label></div>
+      <div class="grid2"><label class="field"><span>${t('Classification marking')}</span><input type="text" name="classification" value="${b.classification}" placeholder="${t('CONFIDENTIAL')}"></label>
+        <label class="field"><span>${t('Prepared by')}</span><input type="text" name="preparedBy" value="${b.preparedBy}" placeholder="${t('Risk Management Office')}"></label></div>
+      <label class="field"><span>${t('Footer text')}</span><input type="text" name="footer" value="${b.footer}"></label>
+      <label class="field"><span>${t('Default language')}</span><select name="defaultLang">${[['auto', t("Each person's browser language")], ['en', 'English'], ['fr', 'Français']].map(([k, l]) => html`<option value="${k}" ${(b.defaultLang ?? 'auto') === k ? 'selected' : ''}>${l}</option>`)}</select><div class="help">${t("Sets the language for new visitors and for people who haven't chosen one. Everyone can still switch with the EN | FR buttons.")}</div></label>
+      <label class="check"><input type="checkbox" name="showPoweredBy" ${b.showPoweredBy ? 'checked' : ''}> ${t('Show "Produced with G-Risk" on reports')}</label>
+      <button class="btn primary">${t('Save branding')}</button></form>
+      <div class="card sticky"><h3>${t('Preview')}</h3><div id="pv"></div></div></div>`);
+  let logo = b.logo;
+  const preview = () => {
+    const d = formData($('#bf'));
+    mount($('#pv'), html`<div style="border:1px solid var(--line);border-radius:6px;overflow:hidden;font-family:${{ serif: 'Georgia,serif', humanist: 'Calibri,sans-serif', mono: 'Consolas,monospace' }[d.font] ?? 'inherit'}">
+      <div style="height:6px;background:${d.accentColor}"></div><div style="padding:16px">${logo ? html`<img src="${logo}" alt="" style="max-height:48px;max-width:160px">` : ''}
+      <div style="color:${d.primaryColor};font-weight:600;margin-top:10px">${d.orgName || t('Your organization')}</div>
+      <div style="color:${d.primaryColor};font-size:20px;font-weight:700;margin:14px 0 4px">${d.reportTitle || t('Risk Assessment Report')}</div>
+      <div class="small muted">${d.preparedBy}</div>${d.classification ? html`<div style="margin-top:10px;display:inline-block;border:1px solid ${d.primaryColor};color:${d.primaryColor};padding:1px 8px;font-size:11px;font-weight:700">${d.classification}</div>` : ''}</div></div>`);
+  };
+  $('#bf').addEventListener('input', preview);
+  $('#logo-file').addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    if (file.size > 1_000_000) return toast(t('The logo must be under 1 MB'), 'error');
+    const rd = new FileReader();
+    rd.onload = () => {
+      logo = rd.result;
+      preview();
+    };
+    rd.readAsDataURL(file);
+  });
+  $('#logo-clear').addEventListener('click', () => {
+    logo = '';
+    $('#logo-file').value = '';
+    preview();
+  });
+  $('#bf').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    await api.put('/api/settings/branding', { ...formData(e.target), logo });
+    await getBranding(true);
+    toast(t('Branding saved. Reports use it from now on.'));
+  });
+  preview();
+}
+
+// ---------- AI ----------
+async function ai(view) {
+  const [{ settings: s, providers: P }, log] = await Promise.all([api.get('/api/settings/ai'), api.get('/api/ai/log')]);
+  mount(view, html`<div class="page-head"><div><h1>${t('AI assistant')}</h1><p>${t('Connect your own AI to help draft risks, treatments and executive summaries. Off by default. Nothing is sent until someone clicks an AI button, and every call is logged below.')}</p></div></div>
+    <div class="split"><form id="af" class="card">
+      <label class="field"><span>${t('Provider')}</span><select name="provider">${Object.entries(P).map(([k, v]) => html`<option value="${k}" ${s.provider === k ? 'selected' : ''}>${t(v.label)}</option>`)}</select>
+        <div class="help">${t('For fully local AI, run Ollama, LM Studio or vLLM on your network and choose "OpenAI-compatible".')}</div></label>
+      <div class="ai-on">
+        <label class="field"><span>${t('Endpoint URL')}</span><input type="text" name="baseUrl" value="${s.baseUrl}"><div class="help">${t('e.g. {examples}', { examples: 'http://localhost:11434/v1 (Ollama), http://localhost:1234/v1 (LM Studio), https://api.anthropic.com' })}</div></label>
+        <div class="grid2"><label class="field"><span>${t('Model')}</span><input type="text" name="model" value="${s.model}"></label>
+          <label class="field"><span>${t('Timeout (seconds)')}</span><input type="number" name="timeoutSec" value="${s.timeoutSec}"></label></div>
+        <label class="field"><span>${t('API key')} ${s.hasApiKey ? html`<span class="tag green">${t('stored')}</span>` : ''}</span><input type="password" name="apiKey" placeholder="${s.hasApiKey ? t('Leave empty to keep the stored key') : t('Not needed for most local servers')}" autocomplete="new-password"><div class="help">${t('Stored on this server only, never shown again, and masked in previews and logs.')}</div></label>
+        ${s.hasApiKey ? html`<label class="check"><input type="checkbox" name="clearApiKey"> ${t('Remove the stored key')}</label>` : ''}
+        <label class="check anthropic-only"><input type="checkbox" name="refusalFallback" ${s.refusalFallback !== false ? 'checked' : ''}> ${t('If Claude declines a request, retry automatically on a fallback model (Anthropic only)')}</label>
+      </div>
+      <div class="actions"><button class="btn primary">${t('Save')}</button><button type="button" class="btn" id="ai-test">${t('Test connection')}</button><button type="button" class="btn" id="ai-preview">${t('Show what would be sent')}</button></div>
+      <div id="ai-out" style="margin-top:12px"></div></form>
+      <div class="card"><h3>${t('What is sent')}</h3><p class="small">${t("Only the data needed for the action clicked: the register's name, description and scope, the methodology's fields and options, and the titles or fields of the risk concerned. Never passwords, users, comments or other registers.")}</p><p class="small muted">${t('Using a cloud AI provider sends that data to it, under your agreement with that provider. Local providers keep everything on your network.')}</p></div></div>
+    <div class="card"><h2>${t('AI call log')}</h2>${log.length ? html`<div class="table-wrap"><table class="data"><thead><tr><th>${t('When')}</th><th>${t('Who')}</th><th>${t('Purpose')}</th><th>${t('Model')}</th><th>${t('Result')}</th><th>${t('Time')}</th></tr></thead><tbody>${log.map((l) => html`<tr><td class="small nowrap">${timeAgo(l.at)}</td><td class="small">${l.user_name ?? ''}</td><td class="small">${l.purpose}</td><td class="small">${l.provider} · ${l.model}</td><td>${l.ok ? html`<span class="tag green">${t('ok')}</span>` : html`<span class="tag red" title="${l.response}">${t('failed')}</span>`}</td><td class="small">${t('{s} s', { s: t.num(l.ms / 1000, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })}</td></tr>`)}</tbody></table></div>` : html`<p class="muted small">${t('No AI calls yet.')}</p>`}</div>`);
+  const f = $('#af');
+  const sync = () => {
+    $('.ai-on').classList.toggle('hidden', f.provider.value === 'none');
+    $('.anthropic-only').classList.toggle('hidden', f.provider.value !== 'anthropic');
+  };
+  f.provider.addEventListener('change', () => {
+    const d = P[f.provider.value]?.defaults;
+    if (d) {
+      f.baseUrl.value = d.baseUrl;
+      f.model.value = d.model;
+    }
+    sync();
+  });
+  sync();
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      await api.put('/api/settings/ai', formData(f));
+      toast(t('AI settings saved'));
+      ai(view);
+    } catch (x) {
+      toast(x.message, 'error');
+    }
+  });
+  $('#ai-test').addEventListener('click', async () => {
+    mount($('#ai-out'), html`<p class="muted">${t('Contacting the AI provider…')}</p>`);
+    try {
+      const { result } = await api.post('/api/ai/run', { purpose: 'testConnection' });
+      mount($('#ai-out'), html`<div class="note">✓ ${t('The AI replied: "{reply}"', { reply: String(result).slice(0, 200) })}</div>`);
+    } catch (x) {
+      mount($('#ai-out'), html`<div class="err-list">✗ ${x.message}</div>`);
+    }
+  });
+  $('#ai-preview').addEventListener('click', async () => {
+    try {
+      const r = await api.post('/api/ai/preview', { purpose: 'testConnection' });
+      mount($('#ai-out'), html`<div class="field-label">POST ${r.url}</div><pre class="mono small" style="background:#f4f6f9;padding:10px;border-radius:6px;overflow:auto;max-height:300px">${JSON.stringify({ headers: r.headers, body: r.body }, null, 2)}</pre>`);
+    } catch (x) {
+      mount($('#ai-out'), html`<div class="err-list">${x.message}</div>`);
+    }
+  });
+}
+
+// ---------- system, backup, audit ----------
+async function system(view) {
+  const [s, auditLog] = await Promise.all([api.get('/api/system'), api.get('/api/admin/audit')]);
+  const mb = (n) => t('{n} MB', { n: t.num(n / 1048576, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) });
+  mount(view, html`<div class="page-head"><div><h1>${t('System & requirements')}</h1><p>${t('Everything G-Risk needs and every connection it makes, so your IT and security teams can review it.')}</p></div></div>
+    <div class="grid2" style="align-items:start">
+      <div class="card"><h2>${t('This installation')}</h2><table class="data"><tbody>
+        <tr><td>${t('G-Risk version')}</td><td>${s.version}</td></tr>
+        <tr><td>Node.js</td><td>${s.node} <span class="small muted">${t('(needs {version} or newer)', { version: '22.13' })}</span></td></tr>
+        <tr><td>${t('Database')}</td><td>${t('SQLite {version}, built into Node.js', { version: s.sqlite })} · ${mb(s.dbSizeBytes)}</td></tr>
+        <tr><td>${t('Third-party packages')}</td><td>${s.dependencies.length ? s.dependencies.join(', ') : html`<b>${t('None')}</b> <span class="small muted">${t('— only Node.js built-in modules')}</span>`}</td></tr>
+        <tr><td>${t('Server')}</td><td>${s.hostname} · ${s.platform}</td></tr>
+        <tr><td>${t('Listening on')}</td><td>${s.listening} ${s.localOnly ? html`<span class="tag">${t('this computer only')}</span>` : html`<span class="tag blue">${t('shared on the network')}</span>`} ${s.https ? html`<span class="tag green">HTTPS</span>` : ''}</td></tr>
+        <tr><td>${t('Address used by people')}</td><td>${s.publicUrl}</td></tr>
+        <tr><td>${t('Data folder')}</td><td><code>${s.dataDir}</code></td></tr>
+        <tr><td>${t('Content')}</td><td class="small">${t.n(s.counts.users, '{n} person', '{n} people')} · ${t.n(s.counts.registers, '{n} register', '{n} registers')} · ${t('{builtin} built-in + {custom} custom methodologies', { builtin: s.counts.methodologiesBuiltin, custom: s.counts.methodologiesCustom })} · ${t.n(s.counts.identityProviders, '{n} sign-in source', '{n} sign-in sources')}</td></tr>
+      </tbody></table>
+      ${!s.localOnly && !s.https && !String(s.publicUrl).startsWith('https') ? html`<div class="note warn" style="margin-top:12px">${t('G-Risk is shared on the network without HTTPS: passwords travel unencrypted. Set GRISK_TLS_CERT and GRISK_TLS_KEY, or put it behind your HTTPS reverse proxy. See docs/DEPLOYMENT.md.')}</div>` : ''}</div>
+      <div class="card"><h2>${t('Outbound connections')}</h2>
+        ${s.outbound.length ? html`<table class="data"><tbody>${s.outbound.map((o) => html`<tr><td class="small">${t(o.purpose)}</td><td><code>${o.url}</code></td></tr>`)}</tbody></table>` : html`<p><span class="tag green">${t('None')}</span> ${t('G-Risk does not connect to anything outside this server. No telemetry, no update checks, no fonts or scripts from the internet.')}</p>`}
+        <p class="help">${t('The list changes only when an administrator enables an AI provider or a sign-in source.')}</p></div>
+    </div>
+    <div class="card"><h2>${t('Backup & restore')}</h2>
+      <p class="muted">${t('The backup contains registers, risks, discussions, custom methodologies, groups, sharing and branding. Passwords, sessions and secrets are not included. For a complete copy, also back up the data folder while G-Risk is stopped.')}</p>
+      <div class="actions"><button class="btn primary" id="backup">${t('Download backup')}</button><label class="btn">${t('Restore from file')}<input type="file" id="restore" accept="application/json" class="hidden"></label></div></div>
+    <div class="card"><h2>${t('Audit log')}</h2><div class="table-wrap" style="max-height:480px;overflow:auto"><table class="data"><thead><tr><th>${t('When')}</th><th>${t('Who')}</th><th>${t('Action')}</th><th>${t('Object')}</th><th>${t('Details')}</th></tr></thead><tbody>
+      ${auditLog.map((a) => html`<tr><td class="small nowrap" title="${a.at}">${new Date(a.at).toLocaleString(t.locale)}</td><td class="small">${a.user_name ?? t('system')}</td><td class="small">${a.action}</td><td class="small">${a.entity}</td><td class="small">${a.summary ?? ''}</td></tr>`)}</tbody></table></div></div>`);
+  $('#backup').addEventListener('click', () => download('/api/backup'));
+  $('#restore').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    if (!(await confirmBox(t('Restore from "{file}"? Registers in the backup replace registers with the same identity here.', { file: file.name }), { okLabel: t('Restore'), danger: true }))) return;
+    try {
+      const r = await api.post('/api/restore', JSON.parse(await file.text()));
+      toast(t('Restored {registers} registers, {risks} risks, {methodologies} methodologies', { registers: r.registers, risks: r.risks, methodologies: r.methodologies }));
+      go('#/registers');
+    } catch (x) {
+      toast(x.message, 'error');
+    }
+  });
+  void raw;
+}

@@ -1,0 +1,268 @@
+{
+  "id": "fmea",
+  "name": "AMDEC (Analyse des modes de défaillance, de leurs effets et de leur criticité)",
+  "summary": "Analyse ascendante de la manière dont des produits ou des processus peuvent défaillir. Chaque mode de défaillance est coté en gravité, occurrence et détection ; leur produit donne l'indice de priorité du risque (IPR).",
+  "reference": "IEC 60812:2018 Analyse des modes de défaillance et de leurs effets ; AIAG-VDA FMEA Handbook (2019)",
+  "tags": [
+    "ingénierie",
+    "produit",
+    "processus",
+    "qualité",
+    "sécurité",
+    "IPR"
+  ],
+  "strengths": [
+    "Couverture systématique, élément par élément",
+    "Valorise de meilleurs contrôles de détection",
+    "Pratique standard dans la fabrication, l'automobile et les dispositifs médicaux"
+  ],
+  "limitations": [
+    "L'IPR multiplie des échelles ordinales : des IPR identiques peuvent masquer des risques très différents (la règle d'escalade de la gravité y remédie en partie)",
+    "L'AIAG-VDA 2019 privilégie les tables de priorité d'action plutôt que l'IPR"
+  ],
+  "phases": {
+    "plan": {
+      "name": "Planification et préparation",
+      "description": "Périmètre, équipe, calendrier et outils."
+    },
+    "structure": {
+      "name": "Analyse de structure",
+      "description": "Décomposer le système ou le processus en éléments."
+    },
+    "function": {
+      "name": "Analyse fonctionnelle",
+      "description": "Fonctions et exigences de chaque élément."
+    },
+    "failure": {
+      "name": "Analyse des défaillances",
+      "description": "Modes de défaillance, leurs effets et leurs causes."
+    },
+    "risk": {
+      "name": "Analyse du risque",
+      "description": "Coter la gravité, l'occurrence et la détection."
+    },
+    "optimize": {
+      "name": "Optimisation",
+      "description": "Définir et mettre en œuvre les actions recommandées ; recoter."
+    },
+    "document": {
+      "name": "Documentation des résultats",
+      "description": "Communiquer les résultats et les actions."
+    }
+  },
+  "fields": {
+    "item": {
+      "label": "Élément / étape du processus",
+      "help": ""
+    },
+    "function": {
+      "label": "Fonction / exigence",
+      "help": ""
+    },
+    "failure_mode": {
+      "label": "Mode de défaillance",
+      "help": ""
+    },
+    "effect": {
+      "label": "Effet de la défaillance",
+      "help": ""
+    },
+    "cause": {
+      "label": "Cause de la défaillance",
+      "help": ""
+    },
+    "prevention_controls": {
+      "label": "Contrôles de prévention actuels",
+      "help": ""
+    },
+    "detection_controls": {
+      "label": "Contrôles de détection actuels",
+      "help": ""
+    }
+  },
+  "factors": {
+    "severity": {
+      "label": "Gravité (S)",
+      "help": "",
+      "levels": {
+        "1": {
+          "label": "1 — Aucun effet",
+          "description": ""
+        },
+        "2": {
+          "label": "2 — Très mineure",
+          "description": ""
+        },
+        "3": {
+          "label": "3 — Mineure",
+          "description": ""
+        },
+        "4": {
+          "label": "4 — Très faible",
+          "description": ""
+        },
+        "5": {
+          "label": "5 — Faible",
+          "description": ""
+        },
+        "6": {
+          "label": "6 — Modérée",
+          "description": ""
+        },
+        "7": {
+          "label": "7 — Élevée",
+          "description": ""
+        },
+        "8": {
+          "label": "8 — Très élevée",
+          "description": ""
+        },
+        "9": {
+          "label": "9 — Dangereuse avec avertissement",
+          "description": "Non-conformité de sécurité ou réglementaire, avec avertissement."
+        },
+        "10": {
+          "label": "10 — Dangereuse sans avertissement",
+          "description": "Non-conformité de sécurité ou réglementaire, sans avertissement."
+        }
+      }
+    },
+    "occurrence": {
+      "label": "Occurrence (O)",
+      "help": "",
+      "levels": {
+        "1": {
+          "label": "1 — Très improbable",
+          "description": ""
+        },
+        "2": {
+          "label": "2 — Très faible",
+          "description": ""
+        },
+        "3": {
+          "label": "3 — Faible",
+          "description": ""
+        },
+        "4": {
+          "label": "4 — Modérément faible",
+          "description": ""
+        },
+        "5": {
+          "label": "5 — Modérée",
+          "description": ""
+        },
+        "6": {
+          "label": "6 — Modérément élevée",
+          "description": ""
+        },
+        "7": {
+          "label": "7 — Élevée",
+          "description": ""
+        },
+        "8": {
+          "label": "8 — Très élevée",
+          "description": ""
+        },
+        "9": {
+          "label": "9 — Extrêmement élevée",
+          "description": ""
+        },
+        "10": {
+          "label": "10 — Quasi inévitable",
+          "description": ""
+        }
+      }
+    },
+    "detection": {
+      "label": "Détection (D)",
+      "help": "Plus la valeur est élevée, plus la défaillance est difficile à détecter avant que l'effet ne se manifeste.",
+      "levels": {
+        "1": {
+          "label": "1 — Quasi certaine",
+          "description": ""
+        },
+        "2": {
+          "label": "2 — Très élevée",
+          "description": ""
+        },
+        "3": {
+          "label": "3 — Élevée",
+          "description": ""
+        },
+        "4": {
+          "label": "4 — Modérément élevée",
+          "description": ""
+        },
+        "5": {
+          "label": "5 — Modérée",
+          "description": ""
+        },
+        "6": {
+          "label": "6 — Faible",
+          "description": ""
+        },
+        "7": {
+          "label": "7 — Très faible",
+          "description": ""
+        },
+        "8": {
+          "label": "8 — Improbable",
+          "description": ""
+        },
+        "9": {
+          "label": "9 — Très improbable",
+          "description": ""
+        },
+        "10": {
+          "label": "10 — Indétectable",
+          "description": ""
+        }
+      }
+    }
+  },
+  "levels": {
+    "note": "IPR = S × O × D (max. 1000). Seuils : 100, 200, 400. Une gravité de 9–10 est toujours au moins Élevée.",
+    "bands": {
+      "low": {
+        "label": "Faible (IPR < 100)",
+        "action": "Aucune action requise."
+      },
+      "medium": {
+        "label": "Moyen (IPR 100–199)",
+        "action": "Action recommandée."
+      },
+      "high": {
+        "label": "Élevé (IPR 200–399)",
+        "action": "Action requise."
+      },
+      "critical": {
+        "label": "Critique (IPR ≥ 400)",
+        "action": "Arrêter et corriger avant la mise en production."
+      }
+    }
+  },
+  "treatment": {
+    "design_change": {
+      "label": "Modification de la conception ou du processus",
+      "description": "Éliminer la cause ou réduire la gravité."
+    },
+    "reduce_occurrence": {
+      "label": "Réduire l'occurrence",
+      "description": "Contrôles de prévention."
+    },
+    "improve_detection": {
+      "label": "Améliorer la détection",
+      "description": "Contrôles de détection, inspection, essais."
+    },
+    "accept": {
+      "label": "Accepter",
+      "description": "Documenter la justification."
+    }
+  },
+  "monitoring": [
+    "Recoter après la mise en œuvre de chaque action",
+    "Mettre à jour l'AMDEC lorsque la conception, le processus ou les données terrain évoluent",
+    "Réinjecter les défaillances et réclamations terrain dans les cotations d'occurrence"
+  ],
+  "scoringNote": ""
+}

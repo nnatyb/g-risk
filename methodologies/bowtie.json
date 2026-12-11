@@ -1,0 +1,93 @@
+{
+  "id": "bowtie",
+  "name": "Bow-tie Analysis",
+  "version": "1.0.0",
+  "kind": "builtin",
+  "reference": "IEC 31010:2019 Risk assessment techniques (B.4.2 Bow-tie analysis)",
+  "summary": "Visual barrier-based method for major hazards. Threats on the left lead to a top event, which leads to consequences on the right; preventive and recovery barriers sit on each path.",
+  "tags": ["safety", "hazards", "barriers", "process safety", "qualitative"],
+  "strengths": ["Easy to communicate to operational staff", "Makes barriers, ownership and degradation explicit", "Common in oil & gas, aviation, healthcare"],
+  "limitations": ["One top event per diagram", "Rating is still qualitative"],
+  "fit": {
+    "domain": { "enterprise": 1, "cyber": 1, "engineering": 2, "safety": 3, "project": 0, "general": 1 },
+    "quant": { "yes": 0, "unsure": 2, "no": 3 },
+    "alignment": { "iso31000": 2, "iso27001": 0, "nist": 0, "coso": 0, "iec60812": 1, "anssi": 0, "clusif": 0, "none": 2 },
+    "data": { "low": 2, "medium": 3, "high": 2 },
+    "size": { "small": 2, "medium": 3, "large": 3 },
+    "effort": { "light": 2, "thorough": 2 }
+  },
+  "components": {
+    "process": {
+      "phases": [
+        { "id": "hazard", "name": "Define hazard & top event", "description": "The source of harm and the moment control is lost." },
+        { "id": "threats", "name": "Identify threats", "description": "What could release the hazard." },
+        { "id": "consequences", "name": "Identify consequences", "description": "What could follow the top event." },
+        { "id": "preventive", "name": "Preventive barriers", "description": "Barriers between threats and the top event." },
+        { "id": "recovery", "name": "Recovery barriers", "description": "Barriers between the top event and consequences." },
+        { "id": "escalation", "name": "Escalation factors", "description": "Conditions that degrade barriers, and their controls." },
+        { "id": "assurance", "name": "Barrier ownership & assurance", "description": "Owners, critical tasks and verification of barriers." }
+      ]
+    },
+    "fields": [
+      { "id": "hazard", "label": "Hazard", "type": "text", "required": true },
+      { "id": "top_event", "label": "Top event", "type": "text", "required": true },
+      { "id": "threats", "label": "Threats (causes)", "type": "textarea" },
+      { "id": "preventive_barriers", "label": "Preventive barriers", "type": "textarea" },
+      { "id": "consequences", "label": "Consequences", "type": "textarea" },
+      { "id": "recovery_barriers", "label": "Recovery (mitigating) barriers", "type": "textarea" },
+      { "id": "escalation_factors", "label": "Escalation factors", "type": "textarea" }
+    ],
+    "factors": [
+      {
+        "id": "likelihood", "label": "Likelihood of top event", "role": "likelihood",
+        "scale": { "type": "ordinal", "levels": [
+          { "value": 1, "label": "A — Never heard of in industry" },
+          { "value": 2, "label": "B — Heard of in industry" },
+          { "value": 3, "label": "C — Has happened in the organization" },
+          { "value": 4, "label": "D — Happens several times a year in the organization" },
+          { "value": 5, "label": "E — Happens several times a year at the site" }
+        ] }
+      },
+      {
+        "id": "consequence", "label": "Worst credible consequence", "role": "impact", "aggregation": "max",
+        "dimensions": [
+          { "id": "people", "label": "People" },
+          { "id": "environment", "label": "Environment" },
+          { "id": "assets", "label": "Assets" },
+          { "id": "reputation", "label": "Reputation" }
+        ],
+        "scale": { "type": "ordinal", "levels": [
+          { "value": 1, "label": "1 — Slight" }, { "value": 2, "label": "2 — Minor" }, { "value": 3, "label": "3 — Moderate" },
+          { "value": 4, "label": "4 — Major" }, { "value": 5, "label": "5 — Massive" }
+        ] }
+      }
+    ],
+    "scoring": { "model": "product" },
+    "levels": {
+      "basis": "normalized",
+      "appetite": "medium",
+      "bands": [
+        { "id": "low", "label": "Low — broadly acceptable", "min": 0, "color": "#2e7d32", "action": "Manage for continuous improvement.", "reviewDays": 365 },
+        { "id": "medium", "label": "Medium — ALARP", "min": 0.2, "color": "#9a6700", "action": "Reduce as low as reasonably practicable.", "reviewDays": 180 },
+        { "id": "high", "label": "High — intolerable", "min": 0.48, "color": "#991b1b", "action": "Add barriers before continuing.", "reviewDays": 30 }
+      ],
+      "escalations": [ { "factor": "consequence", "gte": 5, "minBand": "medium" } ]
+    },
+    "treatment": {
+      "options": [
+        { "id": "add_preventive", "label": "Add preventive barrier", "description": "Stop the threat reaching the top event." },
+        { "id": "add_recovery", "label": "Add recovery barrier", "description": "Limit consequences after the top event." },
+        { "id": "strengthen", "label": "Strengthen barrier / control escalation", "description": "Improve barrier effectiveness or address escalation factors." },
+        { "id": "eliminate", "label": "Eliminate hazard", "description": "Remove or substitute the hazard." },
+        { "id": "accept_alarp", "label": "Accept (ALARP demonstrated)", "description": "Further reduction is grossly disproportionate." }
+      ]
+    },
+    "monitoring": {
+      "practices": [
+        "Verify barrier performance through inspections and tests",
+        "Review the bow-tie after incidents and near misses",
+        "Track degraded or impaired barriers"
+      ]
+    }
+  }
+}

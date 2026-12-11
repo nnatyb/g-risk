@@ -1,0 +1,209 @@
+{
+  "id": "octave-s",
+  "name": "OCTAVE-S",
+  "summary": "OCTAVE pour les petites organisations (une centaine de personnes ou moins). Une petite équipe pluridisciplinaire construit des profils de menace fondés sur les actifs, examine l'infrastructure informatique et rédige une stratégie de protection couvrant quinze domaines de pratiques de sécurité.",
+  "reference": "Carnegie Mellon SEI, OCTAVE-S Implementation Guide v1.0 (CMU/SEI-2004-HB-003)",
+  "tags": [
+    "cyber",
+    "petites organisations",
+    "fondée sur les actifs",
+    "qualitatif",
+    "autonome"
+  ],
+  "strengths": [
+    "Conçue pour de petites équipes aux ressources limitées",
+    "Profils de menace structurés (chemin d'accès, acteur, motivation, conséquence)",
+    "Relie les risques aux domaines de pratiques de sécurité pour établir une stratégie de protection"
+  ],
+  "limitations": [
+    "Requiert une équipe connaissant l'ensemble de l'organisation",
+    "Moins adaptée aux environnements vastes ou complexes"
+  ],
+  "phases": {
+    "p1_org": {
+      "name": "Phase 1 — Identifier les informations organisationnelles",
+      "description": "Établir les critères d'évaluation de l'impact, identifier les actifs, évaluer les pratiques de sécurité de l'organisation."
+    },
+    "p1_profiles": {
+      "name": "Phase 1 — Créer les profils de menace",
+      "description": "Sélectionner les actifs critiques, leurs exigences de sécurité et leurs profils de menace."
+    },
+    "p2": {
+      "name": "Phase 2 — Examiner l'infrastructure informatique",
+      "description": "Chemins d'accès et processus liés aux technologies pour les actifs critiques."
+    },
+    "p3_risks": {
+      "name": "Phase 3 — Identifier et analyser les risques",
+      "description": "Évaluer l'impact (et, en option, la probabilité) des menaces."
+    },
+    "p3_strategy": {
+      "name": "Phase 3 — Élaborer la stratégie de protection et les plans d'atténuation",
+      "description": "Stratégie de protection, plans d'atténuation et liste d'actions à court terme."
+    }
+  },
+  "fields": {
+    "description": {
+      "label": "Description du risque",
+      "help": ""
+    },
+    "critical_asset": {
+      "label": "Actif critique",
+      "help": ""
+    },
+    "asset_category": {
+      "label": "Catégorie d'actif",
+      "help": "",
+      "options": [
+        "Informations",
+        "Systèmes",
+        "Applications",
+        "Personnes"
+      ]
+    },
+    "access_path": {
+      "label": "Chemin d'accès",
+      "help": "",
+      "options": [
+        "Réseau",
+        "Physique",
+        "Autres problèmes (système, naturel, tiers)"
+      ]
+    },
+    "actor": {
+      "label": "Acteur",
+      "help": "",
+      "options": [
+        "Interne",
+        "Externe",
+        "Sans objet"
+      ]
+    },
+    "motive": {
+      "label": "Motivation",
+      "help": "",
+      "options": [
+        "Accidentelle",
+        "Délibérée",
+        "Sans objet"
+      ]
+    },
+    "outcome": {
+      "label": "Conséquence",
+      "help": "",
+      "options": [
+        "Divulgation",
+        "Modification",
+        "Perte / destruction",
+        "Interruption"
+      ]
+    },
+    "practice_area": {
+      "label": "Domaine de pratiques de sécurité",
+      "help": "",
+      "options": [
+        "Sensibilisation et formation à la sécurité",
+        "Stratégie de sécurité",
+        "Management de la sécurité",
+        "Politiques et réglementations de sécurité",
+        "Management collaboratif de la sécurité",
+        "Plans de continuité / reprise après sinistre",
+        "Contrôle d'accès physique",
+        "Surveillance et audit de la sécurité physique",
+        "Gestion des systèmes et des réseaux",
+        "Surveillance et audit de la sécurité informatique",
+        "Authentification et autorisation",
+        "Gestion des vulnérabilités",
+        "Chiffrement",
+        "Architecture et conception de la sécurité",
+        "Gestion des incidents"
+      ]
+    },
+    "mitigation_plan": {
+      "label": "Plan d'atténuation",
+      "help": ""
+    }
+  },
+  "factors": {
+    "probability": {
+      "label": "Probabilité",
+      "help": "OCTAVE-S considère la probabilité comme facultative ; l'évaluer lorsque c'est possible.",
+      "levels": {
+        "1": {
+          "label": "Faible",
+          "description": ""
+        },
+        "2": {
+          "label": "Moyenne",
+          "description": ""
+        },
+        "3": {
+          "label": "Élevée",
+          "description": ""
+        }
+      }
+    },
+    "impact": {
+      "label": "Impact",
+      "help": "Évaluer chaque domaine d'impact au regard de vos critères d'évaluation de l'impact ; le plus défavorable est retenu.",
+      "dimensions": {
+        "reputation": "Réputation / confiance des clients",
+        "financial": "Financier",
+        "productivity": "Productivité",
+        "legal": "Amendes / sanctions juridiques",
+        "safety": "Sécurité des personnes",
+        "other": "Autre"
+      },
+      "levels": {
+        "1": {
+          "label": "Faible",
+          "description": ""
+        },
+        "2": {
+          "label": "Moyen",
+          "description": ""
+        },
+        "3": {
+          "label": "Élevé",
+          "description": ""
+        }
+      }
+    }
+  },
+  "levels": {
+    "note": "",
+    "bands": {
+      "low": {
+        "label": "Faible",
+        "action": "Accepter ou différer."
+      },
+      "medium": {
+        "label": "Moyen",
+        "action": "Atténuer, ou différer avec un plan."
+      },
+      "high": {
+        "label": "Élevé",
+        "action": "Atténuer ; ajouter à la liste d'actions à court terme."
+      }
+    }
+  },
+  "treatment": {
+    "mitigate": {
+      "label": "Atténuer",
+      "description": "Plan d'atténuation dans les domaines de pratiques de sécurité concernés."
+    },
+    "defer": {
+      "label": "Différer",
+      "description": "Réexaminer lors de la prochaine évaluation."
+    },
+    "accept": {
+      "label": "Accepter",
+      "description": "Aucune action ; l'impact est tolérable."
+    }
+  },
+  "monitoring": [
+    "Dérouler la liste d'actions à court terme et consigner leur réalisation",
+    "Relancer OCTAVE-S périodiquement (p. ex. tous les 12 à 18 mois) ou après un changement majeur",
+    "Suivre la maturité dans les quinze domaines de pratiques de sécurité"
+  ],
+  "scoringNote": "Lignes : probabilité Faible → Élevée. Colonnes : impact Faible → Élevé."
+}

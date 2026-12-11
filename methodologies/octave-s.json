@@ -1,0 +1,103 @@
+{
+  "id": "octave-s",
+  "name": "OCTAVE-S",
+  "version": "1.0.0",
+  "kind": "builtin",
+  "reference": "Carnegie Mellon SEI, OCTAVE-S Implementation Guide v1.0 (CMU/SEI-2004-HB-003)",
+  "summary": "OCTAVE for small organizations (about 100 people or fewer). A small interdisciplinary team builds asset-based threat profiles, checks the computing infrastructure, and writes a protection strategy across fifteen security practice areas.",
+  "tags": ["cyber", "small organizations", "asset-based", "qualitative", "self-directed"],
+  "strengths": ["Designed for small teams with limited resources", "Structured threat profiles (access path, actor, motive, outcome)", "Ties risks to security practice areas for a protection strategy"],
+  "limitations": ["Needs a team that knows the whole organization", "Less suited to large or complex environments"],
+  "fit": {
+    "domain": { "enterprise": 1, "cyber": 3, "engineering": 0, "safety": 0, "project": 0, "general": 1 },
+    "quant": { "yes": 0, "unsure": 2, "no": 3 },
+    "alignment": { "iso31000": 0, "iso27001": 1, "nist": 0, "coso": 0, "iec60812": 0, "anssi": 0, "clusif": 0, "none": 3 },
+    "data": { "low": 3, "medium": 2, "high": 1 },
+    "size": { "small": 3, "medium": 2, "large": 0 },
+    "effort": { "light": 2, "thorough": 2 }
+  },
+  "components": {
+    "process": {
+      "phases": [
+        { "id": "p1_org", "name": "Phase 1 — Identify organizational information", "description": "Establish impact evaluation criteria, identify assets, evaluate organizational security practices." },
+        { "id": "p1_profiles", "name": "Phase 1 — Create threat profiles", "description": "Select critical assets, their security requirements and threat profiles." },
+        { "id": "p2", "name": "Phase 2 — Examine the computing infrastructure", "description": "Access paths and technology-related processes for critical assets." },
+        { "id": "p3_risks", "name": "Phase 3 — Identify and analyze risks", "description": "Evaluate impact (and optionally probability) of threats." },
+        { "id": "p3_strategy", "name": "Phase 3 — Develop protection strategy & mitigation plans", "description": "Protection strategy, mitigation plans and near-term action list." }
+      ]
+    },
+    "fields": [
+      { "id": "description", "label": "Risk description", "type": "textarea", "required": true },
+      { "id": "critical_asset", "label": "Critical asset", "type": "text", "required": true },
+      { "id": "asset_category", "label": "Asset category", "type": "select", "options": ["Information", "Systems", "Applications", "People"] },
+      { "id": "access_path", "label": "Access path", "type": "select", "options": ["Network", "Physical", "Other problems (system, natural, third party)"] },
+      { "id": "actor", "label": "Actor", "type": "select", "options": ["Inside", "Outside", "Not applicable"] },
+      { "id": "motive", "label": "Motive", "type": "select", "options": ["Accidental", "Deliberate", "Not applicable"] },
+      { "id": "outcome", "label": "Outcome", "type": "select", "options": ["Disclosure", "Modification", "Loss / destruction", "Interruption"] },
+      { "id": "practice_area", "label": "Security practice area", "type": "select", "options": ["Security awareness & training", "Security strategy", "Security management", "Security policies & regulations", "Collaborative security management", "Contingency planning / disaster recovery", "Physical access control", "Monitoring & auditing physical security", "System & network management", "Monitoring & auditing IT security", "Authentication & authorization", "Vulnerability management", "Encryption", "Security architecture & design", "Incident management"] },
+      { "id": "mitigation_plan", "label": "Mitigation plan", "type": "textarea" }
+    ],
+    "factors": [
+      {
+        "id": "probability", "label": "Probability", "role": "likelihood",
+        "help": "OCTAVE-S treats probability as optional; rate it when you can.",
+        "scale": { "type": "ordinal", "levels": [
+          { "value": 1, "label": "Low" },
+          { "value": 2, "label": "Medium" },
+          { "value": 3, "label": "High" }
+        ] }
+      },
+      {
+        "id": "impact", "label": "Impact", "role": "impact", "aggregation": "max",
+        "help": "Rate each impact area against your impact evaluation criteria; the worst counts.",
+        "dimensions": [
+          { "id": "reputation", "label": "Reputation / customer confidence" },
+          { "id": "financial", "label": "Financial" },
+          { "id": "productivity", "label": "Productivity" },
+          { "id": "legal", "label": "Fines / legal penalties" },
+          { "id": "safety", "label": "Safety" },
+          { "id": "other", "label": "Other" }
+        ],
+        "scale": { "type": "ordinal", "levels": [
+          { "value": 1, "label": "Low" },
+          { "value": 2, "label": "Medium" },
+          { "value": 3, "label": "High" }
+        ] }
+      }
+    ],
+    "scoring": {
+      "model": "matrix",
+      "params": {
+        "note": "Rows: probability Low → High. Columns: impact Low → High.",
+        "matrix": [
+          ["low", "low", "medium"],
+          ["low", "medium", "high"],
+          ["medium", "high", "high"]
+        ]
+      }
+    },
+    "levels": {
+      "basis": "normalized",
+      "appetite": "low",
+      "bands": [
+        { "id": "low", "label": "Low", "min": 0, "color": "#2e7d32", "action": "Accept or defer.", "reviewDays": 365 },
+        { "id": "medium", "label": "Medium", "min": 0.3, "color": "#9a6700", "action": "Mitigate or defer with a plan.", "reviewDays": 180 },
+        { "id": "high", "label": "High", "min": 0.6, "color": "#991b1b", "action": "Mitigate; add to the near-term action list.", "reviewDays": 60 }
+      ]
+    },
+    "treatment": {
+      "options": [
+        { "id": "mitigate", "label": "Mitigate", "description": "Mitigation plan in the relevant security practice areas." },
+        { "id": "defer", "label": "Defer", "description": "Revisit at the next assessment." },
+        { "id": "accept", "label": "Accept", "description": "No action; impact is tolerable." }
+      ]
+    },
+    "monitoring": {
+      "practices": [
+        "Work through the near-term action list and record completion",
+        "Re-run OCTAVE-S periodically (e.g. every 12–18 months) or after major change",
+        "Track maturity across the fifteen security practice areas"
+      ]
+    }
+  }
+}

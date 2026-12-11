@@ -1,0 +1,15 @@
+{
+  "name": "g-risk",
+  "version": "0.1.0",
+  "description": "Open-source, local-first risk management platform: choose a methodology (FAIR, EBIOS RM, ISO 27005, OCTAVE, MEHARI, ...) or compose your own.",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=g-risk.env server.js",
+    "test": "node --test test/"
+  }
+}

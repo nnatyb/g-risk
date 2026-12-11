@@ -1,0 +1,131 @@
+{
+  "id": "lightweight-3x3",
+  "name": "3×3 simplifiée",
+  "summary": "Une méthode de démarrage rapide pour les petites équipes et les projets : trois niveaux de vraisemblance, trois niveaux d'impact, quatre options de traitement. Elle peut évoluer ensuite vers une méthode plus riche.",
+  "reference": "Pratique courante ; cohérente avec les principes de l'ISO 31000",
+  "tags": [
+    "démarrage",
+    "projet",
+    "petites équipes",
+    "qualitatif"
+  ],
+  "strengths": [
+    "Quelques minutes par risque",
+    "Facile à utiliser pour tous",
+    "Bonne étape vers une méthode plus complète"
+  ],
+  "limitations": [
+    "Grossière : de nombreux risques se retrouvent au niveau Moyen",
+    "Inadaptée aux évaluations réglementées"
+  ],
+  "phases": {
+    "identify": {
+      "name": "Identifier",
+      "description": "Lister ce qui pourrait mal tourner."
+    },
+    "assess": {
+      "name": "Évaluer",
+      "description": "Estimer la vraisemblance et l'impact."
+    },
+    "act": {
+      "name": "Agir",
+      "description": "Décider et attribuer les actions."
+    },
+    "review": {
+      "name": "Revoir",
+      "description": "Réexaminer régulièrement."
+    }
+  },
+  "fields": {
+    "description": {
+      "label": "Ce qui pourrait arriver",
+      "help": ""
+    },
+    "cause": {
+      "label": "Pourquoi cela pourrait arriver",
+      "help": ""
+    },
+    "consequence": {
+      "label": "Ce que cela signifierait",
+      "help": ""
+    }
+  },
+  "factors": {
+    "likelihood": {
+      "label": "Vraisemblance",
+      "help": "",
+      "levels": {
+        "1": {
+          "label": "Faible",
+          "description": ""
+        },
+        "2": {
+          "label": "Moyenne",
+          "description": ""
+        },
+        "3": {
+          "label": "Élevée",
+          "description": ""
+        }
+      }
+    },
+    "impact": {
+      "label": "Impact",
+      "help": "",
+      "levels": {
+        "1": {
+          "label": "Faible",
+          "description": ""
+        },
+        "2": {
+          "label": "Moyen",
+          "description": ""
+        },
+        "3": {
+          "label": "Élevé",
+          "description": ""
+        }
+      }
+    }
+  },
+  "levels": {
+    "note": "",
+    "bands": {
+      "low": {
+        "label": "Faible",
+        "action": "Accepter."
+      },
+      "medium": {
+        "label": "Moyen",
+        "action": "Planifier une action."
+      },
+      "high": {
+        "label": "Élevé",
+        "action": "Agir immédiatement."
+      }
+    }
+  },
+  "treatment": {
+    "avoid": {
+      "label": "Éviter",
+      "description": ""
+    },
+    "reduce": {
+      "label": "Réduire",
+      "description": ""
+    },
+    "transfer": {
+      "label": "Transférer",
+      "description": ""
+    },
+    "accept": {
+      "label": "Accepter",
+      "description": ""
+    }
+  },
+  "monitoring": [
+    "Passer en revue le registre à chaque réunion de projet ou d'équipe",
+    "Clôturer les risques qui ne s'appliquent plus"
+  ],
+  "scoringNote": ""
+}

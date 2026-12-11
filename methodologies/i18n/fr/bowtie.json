@@ -1,0 +1,187 @@
+{
+  "id": "bowtie",
+  "name": "Analyse en nœud papillon",
+  "summary": "Méthode visuelle fondée sur les barrières, destinée aux dangers majeurs. Les menaces à gauche conduisent à un événement redouté central, qui conduit aux conséquences à droite ; des barrières de prévention et de protection (atténuation) sont placées sur chaque chemin.",
+  "reference": "IEC 31010:2019 Techniques d'évaluation des risques (B.4.2 Analyse en nœud papillon)",
+  "tags": [
+    "sécurité",
+    "dangers",
+    "barrières",
+    "sécurité des procédés",
+    "qualitatif"
+  ],
+  "strengths": [
+    "Facile à communiquer au personnel opérationnel",
+    "Rend explicites les barrières, leurs responsables et leur dégradation",
+    "Courante dans le pétrole et le gaz, l'aéronautique et la santé"
+  ],
+  "limitations": [
+    "Un seul événement redouté central par diagramme",
+    "La cotation reste qualitative"
+  ],
+  "phases": {
+    "hazard": {
+      "name": "Définir le danger et l'événement redouté central",
+      "description": "La source de dommage et le moment où le contrôle est perdu."
+    },
+    "threats": {
+      "name": "Identifier les menaces",
+      "description": "Ce qui pourrait libérer le danger."
+    },
+    "consequences": {
+      "name": "Identifier les conséquences",
+      "description": "Ce qui pourrait suivre l'événement redouté central."
+    },
+    "preventive": {
+      "name": "Barrières de prévention",
+      "description": "Barrières entre les menaces et l'événement redouté central."
+    },
+    "recovery": {
+      "name": "Barrières de protection",
+      "description": "Barrières entre l'événement redouté central et les conséquences."
+    },
+    "escalation": {
+      "name": "Facteurs d'escalade",
+      "description": "Conditions qui dégradent les barrières, et leurs mesures de maîtrise."
+    },
+    "assurance": {
+      "name": "Responsabilité et assurance des barrières",
+      "description": "Responsables, tâches critiques et vérification des barrières."
+    }
+  },
+  "fields": {
+    "hazard": {
+      "label": "Danger",
+      "help": ""
+    },
+    "top_event": {
+      "label": "Événement redouté central",
+      "help": ""
+    },
+    "threats": {
+      "label": "Menaces (causes)",
+      "help": ""
+    },
+    "preventive_barriers": {
+      "label": "Barrières de prévention",
+      "help": ""
+    },
+    "consequences": {
+      "label": "Conséquences",
+      "help": ""
+    },
+    "recovery_barriers": {
+      "label": "Barrières de protection (atténuation)",
+      "help": ""
+    },
+    "escalation_factors": {
+      "label": "Facteurs d'escalade",
+      "help": ""
+    }
+  },
+  "factors": {
+    "likelihood": {
+      "label": "Vraisemblance de l'événement redouté central",
+      "help": "",
+      "levels": {
+        "1": {
+          "label": "A — Jamais entendu dans le secteur",
+          "description": ""
+        },
+        "2": {
+          "label": "B — Déjà entendu dans le secteur",
+          "description": ""
+        },
+        "3": {
+          "label": "C — S'est déjà produit dans l'organisation",
+          "description": ""
+        },
+        "4": {
+          "label": "D — Se produit plusieurs fois par an dans l'organisation",
+          "description": ""
+        },
+        "5": {
+          "label": "E — Se produit plusieurs fois par an sur le site",
+          "description": ""
+        }
+      }
+    },
+    "consequence": {
+      "label": "Conséquence crédible la plus grave",
+      "help": "",
+      "dimensions": {
+        "people": "Personnes",
+        "environment": "Environnement",
+        "assets": "Actifs",
+        "reputation": "Réputation"
+      },
+      "levels": {
+        "1": {
+          "label": "1 — Négligeable",
+          "description": ""
+        },
+        "2": {
+          "label": "2 — Mineure",
+          "description": ""
+        },
+        "3": {
+          "label": "3 — Modérée",
+          "description": ""
+        },
+        "4": {
+          "label": "4 — Majeure",
+          "description": ""
+        },
+        "5": {
+          "label": "5 — Catastrophique",
+          "description": ""
+        }
+      }
+    }
+  },
+  "levels": {
+    "note": "",
+    "bands": {
+      "low": {
+        "label": "Faible — globalement acceptable",
+        "action": "Gérer dans une logique d'amélioration continue."
+      },
+      "medium": {
+        "label": "Moyen — ALARP",
+        "action": "Réduire aussi bas que raisonnablement possible."
+      },
+      "high": {
+        "label": "Élevé — intolérable",
+        "action": "Ajouter des barrières avant de poursuivre."
+      }
+    }
+  },
+  "treatment": {
+    "add_preventive": {
+      "label": "Ajouter une barrière de prévention",
+      "description": "Empêcher la menace d'atteindre l'événement redouté central."
+    },
+    "add_recovery": {
+      "label": "Ajouter une barrière de protection",
+      "description": "Limiter les conséquences après l'événement redouté central."
+    },
+    "strengthen": {
+      "label": "Renforcer la barrière / maîtriser l'escalade",
+      "description": "Améliorer l'efficacité des barrières ou traiter les facteurs d'escalade."
+    },
+    "eliminate": {
+      "label": "Éliminer le danger",
+      "description": "Supprimer ou substituer le danger."
+    },
+    "accept_alarp": {
+      "label": "Accepter (ALARP démontré)",
+      "description": "Une réduction supplémentaire serait manifestement disproportionnée."
+    }
+  },
+  "monitoring": [
+    "Vérifier la performance des barrières par des inspections et des essais",
+    "Revoir le nœud papillon après les incidents et les presque-accidents",
+    "Suivre les barrières dégradées ou défaillantes"
+  ],
+  "scoringNote": ""
+}

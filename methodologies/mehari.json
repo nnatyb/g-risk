@@ -1,0 +1,105 @@
+{
+  "id": "mehari",
+  "name": "MEHARI",
+  "version": "1.0.0",
+  "kind": "builtin",
+  "reference": "CLUSIF, MEHARI (Méthode Harmonisée d'Analyse de Risques), 2010 and later knowledge bases",
+  "summary": "CLUSIF's scenario-based method. Each risk scenario gets an intrinsic Potentiality and Impact (1–4), which security services reduce (dissuasion and prevention lower potentiality; confinement and palliation lower impact). A grid combines the two into Seriousness.",
+  "tags": ["cyber", "CLUSIF", "scenario-based", "security services", "qualitative", "Europe"],
+  "strengths": ["Large knowledge base of reference risk scenarios", "Models how security services reduce potentiality and impact", "Compatible with ISO/IEC 27005 and 27001"],
+  "limitations": ["Full use relies on CLUSIF's knowledge base spreadsheets", "Detailed security-service audits take time"],
+  "fit": {
+    "domain": { "enterprise": 1, "cyber": 3, "engineering": 0, "safety": 0, "project": 0, "general": 1 },
+    "quant": { "yes": 0, "unsure": 2, "no": 3 },
+    "alignment": { "iso31000": 1, "iso27001": 2, "nist": 0, "coso": 0, "iec60812": 0, "anssi": 1, "clusif": 3, "none": 1 },
+    "data": { "low": 1, "medium": 3, "high": 3 },
+    "size": { "small": 0, "medium": 2, "large": 3 },
+    "effort": { "light": 0, "thorough": 3 }
+  },
+  "components": {
+    "process": {
+      "phases": [
+        { "id": "stakes", "name": "Stakes analysis & classification", "description": "Malfunction value scale and classification of information and assets (availability, integrity, confidentiality)." },
+        { "id": "audit", "name": "Security services audit", "description": "Assess quality of security services against the MEHARI audit questionnaires." },
+        { "id": "scenarios", "name": "Risk scenario selection", "description": "Select relevant scenarios from the knowledge base and add your own." },
+        { "id": "intrinsic", "name": "Intrinsic potentiality & impact", "description": "Rate exposure before security services." },
+        { "id": "reduction", "name": "Risk reduction factors", "description": "Apply dissuasion, prevention, confinement and palliation services." },
+        { "id": "seriousness", "name": "Seriousness evaluation", "description": "Combine residual potentiality and impact into seriousness." },
+        { "id": "plan", "name": "Security plans", "description": "Choose services to improve and build action plans." }
+      ]
+    },
+    "fields": [
+      { "id": "description", "label": "Risk scenario", "type": "textarea", "required": true },
+      { "id": "scenario_ref", "label": "Knowledge-base scenario reference", "type": "text", "help": "e.g. the MEHARI scenario code." },
+      { "id": "asset_type", "label": "Asset type", "type": "select", "options": ["Service", "Data / information", "Management process", "Supporting asset"] },
+      { "id": "criterion", "label": "Security criterion", "type": "select", "options": ["Availability", "Integrity", "Confidentiality", "Compliance (legal)"] },
+      { "id": "event_type", "label": "Event type", "type": "select", "options": ["Accident", "Error", "Deliberate act"] },
+      { "id": "vulnerability", "label": "Vulnerability exploited", "type": "textarea" },
+      { "id": "security_services", "label": "Security services in place", "type": "textarea" }
+    ],
+    "factors": [
+      {
+        "id": "potentiality", "label": "Potentiality (P)", "role": "likelihood",
+        "help": "Rate the intrinsic potentiality for the inherent assessment, and the potentiality after dissuasion and prevention for the residual one.",
+        "scale": { "type": "ordinal", "levels": [
+          { "value": 1, "label": "P1 — Very unlikely", "description": "Would only happen in exceptional circumstances." },
+          { "value": 2, "label": "P2 — Unlikely", "description": "Could happen, but not expected." },
+          { "value": 3, "label": "P3 — Likely", "description": "Expected to happen within a few years." },
+          { "value": 4, "label": "P4 — Very likely", "description": "Expected to happen within the year." }
+        ] }
+      },
+      {
+        "id": "impact", "label": "Impact (I)", "role": "impact",
+        "help": "Rate the intrinsic impact for the inherent assessment, and the impact after confinement and palliation for the residual one.",
+        "scale": { "type": "ordinal", "levels": [
+          { "value": 1, "label": "I1 — Insignificant", "description": "No significant consequence." },
+          { "value": 2, "label": "I2 — Significant", "description": "Noticeable consequences that can be absorbed." },
+          { "value": 3, "label": "I3 — Serious", "description": "Serious harm to the organization." },
+          { "value": 4, "label": "I4 — Vital", "description": "Endangers the organization." }
+        ] }
+      },
+      { "id": "dissuasion", "label": "Dissuasion service level", "role": "reduction", "inScore": false, "help": "Quality of measures that discourage the attacker.", "scale": { "type": "ordinal", "levels": [ { "value": 1, "label": "1 — Ineffective" }, { "value": 2, "label": "2 — Average" }, { "value": 3, "label": "3 — Efficient" }, { "value": 4, "label": "4 — Very efficient" } ] } },
+      { "id": "prevention", "label": "Prevention service level", "role": "reduction", "inScore": false, "help": "Quality of measures that stop the event from happening.", "scale": { "type": "ordinal", "levels": [ { "value": 1, "label": "1 — Ineffective" }, { "value": 2, "label": "2 — Average" }, { "value": 3, "label": "3 — Efficient" }, { "value": 4, "label": "4 — Very efficient" } ] } },
+      { "id": "confinement", "label": "Confinement service level", "role": "reduction", "inScore": false, "help": "Quality of measures that limit direct consequences.", "scale": { "type": "ordinal", "levels": [ { "value": 1, "label": "1 — Ineffective" }, { "value": 2, "label": "2 — Average" }, { "value": 3, "label": "3 — Efficient" }, { "value": 4, "label": "4 — Very efficient" } ] } },
+      { "id": "palliation", "label": "Palliation service level", "role": "reduction", "inScore": false, "help": "Quality of measures that recover or compensate (backups, crisis management, insurance).", "scale": { "type": "ordinal", "levels": [ { "value": 1, "label": "1 — Ineffective" }, { "value": 2, "label": "2 — Average" }, { "value": 3, "label": "3 — Efficient" }, { "value": 4, "label": "4 — Very efficient" } ] } }
+    ],
+    "scoring": {
+      "model": "matrix",
+      "params": {
+        "note": "Illustrative seriousness grid. Rows: potentiality P1 → P4. Columns: impact I1 → I4. Adjust to your own MEHARI acceptability grid.",
+        "matrix": [
+          ["s1", "s1", "s2", "s2"],
+          ["s1", "s2", "s2", "s3"],
+          ["s2", "s2", "s3", "s4"],
+          ["s2", "s3", "s4", "s4"]
+        ]
+      }
+    },
+    "levels": {
+      "basis": "normalized",
+      "appetite": "s2",
+      "bands": [
+        { "id": "s1", "label": "Seriousness 1 — Low", "min": 0, "color": "#2e7d32", "action": "Acceptable.", "reviewDays": 365 },
+        { "id": "s2", "label": "Seriousness 2 — Tolerable", "min": 0.2, "color": "#9a6700", "action": "Tolerable; monitor.", "reviewDays": 180 },
+        { "id": "s3", "label": "Seriousness 3 — Unacceptable", "min": 0.45, "color": "#c2410c", "action": "Reduce in the medium term.", "reviewDays": 90 },
+        { "id": "s4", "label": "Seriousness 4 — Intolerable", "min": 0.7, "color": "#991b1b", "action": "Reduce urgently.", "reviewDays": 30 }
+      ]
+    },
+    "treatment": {
+      "options": [
+        { "id": "reduce_potentiality", "label": "Reduce potentiality", "description": "Improve dissuasion or prevention services." },
+        { "id": "reduce_impact", "label": "Reduce impact", "description": "Improve confinement or palliation services." },
+        { "id": "transfer", "label": "Transfer", "description": "Insurance or contractual transfer." },
+        { "id": "avoid", "label": "Avoid", "description": "Change the activity to remove the scenario." },
+        { "id": "accept", "label": "Accept", "description": "Seriousness is within the acceptable level." }
+      ]
+    },
+    "monitoring": {
+      "practices": [
+        "Re-audit security services periodically and after changes",
+        "Recompute seriousness when service quality levels change",
+        "Track security plan actions to completion"
+      ]
+    }
+  }
+}

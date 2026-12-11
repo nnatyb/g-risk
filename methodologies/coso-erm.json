@@ -1,0 +1,99 @@
+{
+  "id": "coso-erm",
+  "name": "COSO ERM 2017",
+  "version": "1.0.0",
+  "kind": "builtin",
+  "reference": "COSO, Enterprise Risk Management — Integrating with Strategy and Performance (2017)",
+  "summary": "Enterprise risk management tied to strategy and objectives. Risks are linked to the objectives they threaten, assessed for severity, prioritized (including velocity) and viewed as a portfolio.",
+  "tags": ["enterprise", "strategic", "board reporting", "qualitative"],
+  "strengths": ["Connects risk to strategy and performance", "Recognized by boards, audit committees and regulators", "Portfolio view across the organization"],
+  "limitations": ["Principles-based: needs tailoring to become operational", "Heavier governance overhead"],
+  "fit": {
+    "domain": { "enterprise": 3, "cyber": 1, "engineering": 0, "safety": 1, "project": 1, "general": 2 },
+    "quant": { "yes": 1, "unsure": 2, "no": 2 },
+    "alignment": { "iso31000": 1, "iso27001": 0, "nist": 0, "coso": 3, "iec60812": 0, "anssi": 0, "clusif": 0, "none": 1 },
+    "data": { "low": 2, "medium": 3, "high": 3 },
+    "size": { "small": 1, "medium": 2, "large": 3 },
+    "effort": { "light": 1, "thorough": 3 }
+  },
+  "components": {
+    "process": {
+      "phases": [
+        { "id": "governance", "name": "Governance & culture", "description": "Board oversight, operating structures, culture and core values." },
+        { "id": "strategy", "name": "Strategy & objective-setting", "description": "Business context, risk appetite and business objectives." },
+        { "id": "identify", "name": "Identify risk", "description": "New, emerging and changing risks to objectives." },
+        { "id": "assess", "name": "Assess severity", "description": "Likelihood and impact, considering velocity and persistence." },
+        { "id": "prioritize", "name": "Prioritize risks", "description": "Rank using severity, appetite and criteria such as velocity." },
+        { "id": "respond", "name": "Implement risk responses", "description": "Select and deploy responses." },
+        { "id": "portfolio", "name": "Develop portfolio view", "description": "Look at risk across the entity as a whole." },
+        { "id": "review", "name": "Review & revision", "description": "Assess substantial change and pursue improvement." },
+        { "id": "report", "name": "Information, communication & reporting", "description": "Report on risk, culture and performance." }
+      ]
+    },
+    "fields": [
+      { "id": "objective", "label": "Business objective affected", "type": "text", "required": true },
+      { "id": "category", "label": "Category", "type": "select", "options": ["Strategic", "Operations", "Reporting", "Compliance"] },
+      { "id": "description", "label": "Risk description", "type": "textarea", "required": true },
+      { "id": "drivers", "label": "Risk drivers", "type": "textarea", "help": "Internal and external factors behind the risk." },
+      { "id": "kri", "label": "Key risk indicator", "type": "text", "help": "A metric that signals the risk is changing." }
+    ],
+    "factors": [
+      {
+        "id": "likelihood", "label": "Likelihood", "role": "likelihood",
+        "scale": { "type": "ordinal", "levels": [
+          { "value": 1, "label": "Remote", "description": "Less than 5% within the planning horizon." },
+          { "value": 2, "label": "Unlikely", "description": "5–25%." },
+          { "value": 3, "label": "Possible", "description": "25–50%." },
+          { "value": 4, "label": "Likely", "description": "50–90%." },
+          { "value": 5, "label": "Almost certain", "description": "More than 90%." }
+        ] }
+      },
+      {
+        "id": "impact", "label": "Impact on objectives", "role": "impact",
+        "scale": { "type": "ordinal", "levels": [
+          { "value": 1, "label": "Minimal", "description": "Objective achieved with no noticeable effect." },
+          { "value": 2, "label": "Minor", "description": "Small shortfall against the objective." },
+          { "value": 3, "label": "Moderate", "description": "Objective partly achieved." },
+          { "value": 4, "label": "Major", "description": "Objective substantially missed." },
+          { "value": 5, "label": "Critical", "description": "Objective or strategy fails." }
+        ] }
+      },
+      {
+        "id": "velocity", "label": "Velocity", "role": "velocity", "inScore": false,
+        "help": "How fast the impact would be felt. Used for prioritization, not in the severity score.",
+        "scale": { "type": "ordinal", "levels": [
+          { "value": 1, "label": "Slow", "description": "Months or years." },
+          { "value": 2, "label": "Moderate", "description": "Weeks." },
+          { "value": 3, "label": "Rapid", "description": "Days or less." }
+        ] }
+      }
+    ],
+    "scoring": { "model": "product" },
+    "levels": {
+      "basis": "normalized",
+      "appetite": "moderate",
+      "bands": [
+        { "id": "low", "label": "Low", "min": 0, "color": "#2e7d32", "action": "Within appetite; manage in the business.", "reviewDays": 365 },
+        { "id": "moderate", "label": "Moderate", "min": 0.2, "color": "#9a6700", "action": "Monitor against tolerance; respond if trending up.", "reviewDays": 180 },
+        { "id": "significant", "label": "Significant", "min": 0.4, "color": "#c2410c", "action": "Exceeds tolerance; response plan and executive owner.", "reviewDays": 90 },
+        { "id": "critical", "label": "Critical", "min": 0.64, "color": "#991b1b", "action": "Outside appetite; board attention.", "reviewDays": 30 }
+      ]
+    },
+    "treatment": {
+      "options": [
+        { "id": "accept", "label": "Accept", "description": "No action; risk is within appetite." },
+        { "id": "avoid", "label": "Avoid", "description": "Exit the activity giving rise to the risk." },
+        { "id": "pursue", "label": "Pursue", "description": "Accept more risk for better performance." },
+        { "id": "reduce", "label": "Reduce", "description": "Lower severity through actions or controls." },
+        { "id": "share", "label": "Share", "description": "Outsource, insure or hedge." }
+      ]
+    },
+    "monitoring": {
+      "practices": [
+        "Track key risk indicators against tolerance",
+        "Review the risk portfolio when strategy or context changes substantially",
+        "Report risk, culture and performance to the board"
+      ]
+    }
+  }
+}

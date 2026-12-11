@@ -1,0 +1,100 @@
+{
+  "id": "fmea",
+  "name": "FMEA (Failure Mode & Effects Analysis)",
+  "version": "1.0.0",
+  "kind": "builtin",
+  "reference": "IEC 60812:2018 Failure modes and effects analysis; AIAG-VDA FMEA Handbook (2019)",
+  "summary": "Bottom-up analysis of how products or processes can fail. Each failure mode is rated on Severity, Occurrence and Detection; their product is the Risk Priority Number (RPN).",
+  "tags": ["engineering", "product", "process", "quality", "safety", "RPN"],
+  "strengths": ["Systematic, item-by-item coverage", "Rewards better detection controls", "Standard practice in manufacturing, automotive, medical devices"],
+  "limitations": ["RPN multiplies ordinal scales, so equal RPNs can hide very different risks (severity escalation rule helps)", "AIAG-VDA 2019 prefers Action Priority tables over RPN"],
+  "fit": {
+    "domain": { "enterprise": 0, "cyber": 0, "engineering": 3, "safety": 2, "project": 1, "general": 1 },
+    "quant": { "yes": 0, "unsure": 2, "no": 2 },
+    "alignment": { "iso31000": 1, "iso27001": 0, "nist": 0, "coso": 0, "iec60812": 3, "anssi": 0, "clusif": 0, "none": 2 },
+    "data": { "low": 1, "medium": 3, "high": 3 },
+    "size": { "small": 2, "medium": 3, "large": 3 },
+    "effort": { "light": 1, "thorough": 3 }
+  },
+  "components": {
+    "process": {
+      "phases": [
+        { "id": "plan", "name": "Planning & preparation", "description": "Scope, team, timing and tools." },
+        { "id": "structure", "name": "Structure analysis", "description": "Break the system or process into elements." },
+        { "id": "function", "name": "Function analysis", "description": "Functions and requirements of each element." },
+        { "id": "failure", "name": "Failure analysis", "description": "Failure modes, their effects and causes." },
+        { "id": "risk", "name": "Risk analysis", "description": "Rate severity, occurrence and detection." },
+        { "id": "optimize", "name": "Optimization", "description": "Define and implement actions; re-rate." },
+        { "id": "document", "name": "Results documentation", "description": "Communicate results and actions." }
+      ]
+    },
+    "fields": [
+      { "id": "item", "label": "Item / process step", "type": "text", "required": true },
+      { "id": "function", "label": "Function / requirement", "type": "text" },
+      { "id": "failure_mode", "label": "Failure mode", "type": "text", "required": true },
+      { "id": "effect", "label": "Effect of failure", "type": "textarea" },
+      { "id": "cause", "label": "Cause of failure", "type": "textarea" },
+      { "id": "prevention_controls", "label": "Current prevention controls", "type": "textarea" },
+      { "id": "detection_controls", "label": "Current detection controls", "type": "textarea" }
+    ],
+    "factors": [
+      {
+        "id": "severity", "label": "Severity (S)", "role": "impact",
+        "scale": { "type": "ordinal", "levels": [
+          { "value": 1, "label": "1 — No effect" }, { "value": 2, "label": "2 — Very minor" }, { "value": 3, "label": "3 — Minor" },
+          { "value": 4, "label": "4 — Very low" }, { "value": 5, "label": "5 — Low" }, { "value": 6, "label": "6 — Moderate" },
+          { "value": 7, "label": "7 — High" }, { "value": 8, "label": "8 — Very high" },
+          { "value": 9, "label": "9 — Hazardous with warning", "description": "Safety or regulatory non-compliance, with warning." },
+          { "value": 10, "label": "10 — Hazardous without warning", "description": "Safety or regulatory non-compliance, without warning." }
+        ] }
+      },
+      {
+        "id": "occurrence", "label": "Occurrence (O)", "role": "occurrence",
+        "scale": { "type": "ordinal", "levels": [
+          { "value": 1, "label": "1 — Remote" }, { "value": 2, "label": "2 — Very low" }, { "value": 3, "label": "3 — Low" },
+          { "value": 4, "label": "4 — Moderately low" }, { "value": 5, "label": "5 — Moderate" }, { "value": 6, "label": "6 — Moderately high" },
+          { "value": 7, "label": "7 — High" }, { "value": 8, "label": "8 — Very high" }, { "value": 9, "label": "9 — Extremely high" },
+          { "value": 10, "label": "10 — Almost inevitable" }
+        ] }
+      },
+      {
+        "id": "detection", "label": "Detection (D)", "role": "detection",
+        "help": "Higher means harder to detect before the effect is felt.",
+        "scale": { "type": "ordinal", "levels": [
+          { "value": 1, "label": "1 — Almost certain" }, { "value": 2, "label": "2 — Very high" }, { "value": 3, "label": "3 — High" },
+          { "value": 4, "label": "4 — Moderately high" }, { "value": 5, "label": "5 — Moderate" }, { "value": 6, "label": "6 — Low" },
+          { "value": 7, "label": "7 — Very low" }, { "value": 8, "label": "8 — Remote" }, { "value": 9, "label": "9 — Very remote" },
+          { "value": 10, "label": "10 — Cannot detect" }
+        ] }
+      }
+    ],
+    "scoring": { "model": "product" },
+    "levels": {
+      "basis": "normalized",
+      "appetite": "low",
+      "note": "RPN = S × O × D (max 1000). Thresholds: 100, 200, 400. Severity 9–10 is always at least High.",
+      "bands": [
+        { "id": "low", "label": "Low (RPN < 100)", "min": 0, "color": "#2e7d32", "action": "No action required.", "reviewDays": 365 },
+        { "id": "medium", "label": "Medium (RPN 100–199)", "min": 0.1, "color": "#9a6700", "action": "Action recommended.", "reviewDays": 180 },
+        { "id": "high", "label": "High (RPN 200–399)", "min": 0.2, "color": "#c2410c", "action": "Action required.", "reviewDays": 90 },
+        { "id": "critical", "label": "Critical (RPN ≥ 400)", "min": 0.4, "color": "#991b1b", "action": "Stop and fix before release.", "reviewDays": 30 }
+      ],
+      "escalations": [ { "factor": "severity", "gte": 9, "minBand": "high" } ]
+    },
+    "treatment": {
+      "options": [
+        { "id": "design_change", "label": "Design or process change", "description": "Eliminate the cause or reduce severity." },
+        { "id": "reduce_occurrence", "label": "Reduce occurrence", "description": "Prevention controls." },
+        { "id": "improve_detection", "label": "Improve detection", "description": "Detection controls, inspection, testing." },
+        { "id": "accept", "label": "Accept", "description": "Document rationale." }
+      ]
+    },
+    "monitoring": {
+      "practices": [
+        "Re-rate after each action is implemented",
+        "Update the FMEA when the design, process or field data change",
+        "Feed field failures and complaints back into occurrence ratings"
+      ]
+    }
+  }
+}

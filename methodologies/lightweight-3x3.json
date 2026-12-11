@@ -1,0 +1,57 @@
+{
+  "id": "lightweight-3x3",
+  "name": "Lightweight 3×3",
+  "version": "1.0.0",
+  "kind": "builtin",
+  "reference": "Common practice; consistent with ISO 31000 principles",
+  "summary": "A quick starter method for small teams and projects: three likelihood levels, three impact levels, four treatment options. Grows into a richer method later.",
+  "tags": ["starter", "project", "small teams", "qualitative"],
+  "strengths": ["Minutes per risk", "Easy for anyone to use", "Good stepping stone to a fuller method"],
+  "limitations": ["Coarse: many risks end up Medium", "Not suited to regulated assessments"],
+  "fit": {
+    "domain": { "enterprise": 1, "cyber": 1, "engineering": 1, "safety": 1, "project": 3, "general": 3 },
+    "quant": { "yes": 0, "unsure": 2, "no": 3 },
+    "alignment": { "iso31000": 1, "iso27001": 0, "nist": 0, "coso": 0, "iec60812": 0, "anssi": 0, "clusif": 0, "none": 3 },
+    "data": { "low": 3, "medium": 2, "high": 1 },
+    "size": { "small": 3, "medium": 2, "large": 0 },
+    "effort": { "light": 3, "thorough": 0 }
+  },
+  "components": {
+    "process": {
+      "phases": [
+        { "id": "identify", "name": "Identify", "description": "List what could go wrong." },
+        { "id": "assess", "name": "Assess", "description": "Rate likelihood and impact." },
+        { "id": "act", "name": "Act", "description": "Decide and assign actions." },
+        { "id": "review", "name": "Review", "description": "Revisit regularly." }
+      ]
+    },
+    "fields": [
+      { "id": "description", "label": "What could happen", "type": "textarea", "required": true },
+      { "id": "cause", "label": "Why it could happen", "type": "textarea" },
+      { "id": "consequence", "label": "What it would mean", "type": "textarea" }
+    ],
+    "factors": [
+      { "id": "likelihood", "label": "Likelihood", "role": "likelihood", "scale": { "type": "ordinal", "levels": [ { "value": 1, "label": "Low" }, { "value": 2, "label": "Medium" }, { "value": 3, "label": "High" } ] } },
+      { "id": "impact", "label": "Impact", "role": "impact", "scale": { "type": "ordinal", "levels": [ { "value": 1, "label": "Low" }, { "value": 2, "label": "Medium" }, { "value": 3, "label": "High" } ] } }
+    ],
+    "scoring": { "model": "product" },
+    "levels": {
+      "basis": "normalized",
+      "appetite": "medium",
+      "bands": [
+        { "id": "low", "label": "Low", "min": 0, "color": "#2e7d32", "action": "Accept.", "reviewDays": 180 },
+        { "id": "medium", "label": "Medium", "min": 0.3, "color": "#9a6700", "action": "Plan an action.", "reviewDays": 90 },
+        { "id": "high", "label": "High", "min": 0.6, "color": "#991b1b", "action": "Act now.", "reviewDays": 30 }
+      ]
+    },
+    "treatment": {
+      "options": [
+        { "id": "avoid", "label": "Avoid" },
+        { "id": "reduce", "label": "Reduce" },
+        { "id": "transfer", "label": "Transfer" },
+        { "id": "accept", "label": "Accept" }
+      ]
+    },
+    "monitoring": { "practices": ["Review the register at every project or team meeting", "Close risks that no longer apply"] }
+  }
+}

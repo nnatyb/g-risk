@@ -1,0 +1,188 @@
+{
+  "id": "ebios-rm",
+  "name": "EBIOS Risk Manager",
+  "summary": "La méthode de l'agence nationale de la sécurité des systèmes d'information. Cinq ateliers vont des valeurs métier et du socle de sécurité jusqu'aux scénarios stratégiques et opérationnels centrés sur l'attaquant, y compris les attaques par l'écosystème (fournisseurs, partenaires).",
+  "reference": "ANSSI, EBIOS Risk Manager — La méthode (2018, mise à jour 2024)",
+  "tags": [
+    "cyber",
+    "ANSSI",
+    "par scénarios",
+    "écosystème",
+    "qualitatif",
+    "Europe"
+  ],
+  "strengths": [
+    "Centrée sur l'attaquant : sources de risque et objectifs visés",
+    "Chemins d'attaque explicites par la chaîne d'approvisionnement et l'écosystème",
+    "Reconnue en France et dans l'UE (NIS 2, LPM, SecNumCloud)"
+  ],
+  "limitations": [
+    "Exigeante en ateliers",
+    "Requiert une expertise en cybersécurité pour les scénarios opérationnels"
+  ],
+  "phases": {
+    "w1": {
+      "name": "Atelier 1 — Cadrage et socle de sécurité",
+      "description": "Mission, valeurs métier, biens supports, événements redoutés et leur gravité, et socle de sécurité (écarts de conformité)."
+    },
+    "w2": {
+      "name": "Atelier 2 — Sources de risque",
+      "description": "Sources de risque (SR) et objectifs visés (OV) ; sélection des couples SR/OV les plus pertinents."
+    },
+    "w3": {
+      "name": "Atelier 3 — Scénarios stratégiques",
+      "description": "Cartographier l'écosystème et ses parties prenantes critiques ; construire les chemins d'attaque de haut niveau ; définir les mesures de sécurité sur l'écosystème."
+    },
+    "w4": {
+      "name": "Atelier 4 — Scénarios opérationnels",
+      "description": "Détailler les modes opératoires visant les biens supports et évaluer leur vraisemblance."
+    },
+    "w5": {
+      "name": "Atelier 5 — Traitement du risque",
+      "description": "Stratégie de traitement, mesures de sécurité, risque résiduel et plan d'amélioration continue de la sécurité (PACS)."
+    }
+  },
+  "fields": {
+    "description": {
+      "label": "Description du risque",
+      "help": ""
+    },
+    "business_value": {
+      "label": "Valeur métier",
+      "help": "Processus ou information essentiel à la mission."
+    },
+    "supporting_assets": {
+      "label": "Biens supports",
+      "help": ""
+    },
+    "feared_event": {
+      "label": "Événement redouté",
+      "help": "p. ex. fuite de données clients, indisponibilité du service de paiement."
+    },
+    "risk_origin": {
+      "label": "Source de risque (SR)",
+      "help": "",
+      "options": [
+        "Étatique",
+        "Crime organisé",
+        "Terroriste",
+        "Activiste idéologique",
+        "Officine spécialisée (mercenaire)",
+        "Amateur",
+        "Vengeur",
+        "Attaquant pathologique",
+        "Concurrent",
+        "Initié malveillant",
+        "Autre"
+      ]
+    },
+    "target_objective": {
+      "label": "Objectif visé (OV)",
+      "help": "Ce que la source de risque cherche à atteindre, p. ex. espionnage, gain lucratif, sabotage."
+    },
+    "ecosystem_path": {
+      "label": "Chemin d'attaque par l'écosystème",
+      "help": "Parties prenantes (fournisseurs, partenaires, clients) utilisées comme vecteur vers la cible."
+    },
+    "strategic_scenario": {
+      "label": "Scénario stratégique",
+      "help": ""
+    },
+    "operational_scenario": {
+      "label": "Scénario opérationnel (mode opératoire)",
+      "help": "Séquence connaître, rentrer, trouver, exploiter sur les biens supports."
+    },
+    "baseline_gaps": {
+      "label": "Écarts du socle de sécurité",
+      "help": ""
+    }
+  },
+  "factors": {
+    "likelihood": {
+      "label": "Vraisemblance (V)",
+      "help": "",
+      "levels": {
+        "1": {
+          "label": "V1 — Peu vraisemblable",
+          "description": "Le scénario a peu de chances de se produire."
+        },
+        "2": {
+          "label": "V2 — Vraisemblable",
+          "description": "Le scénario pourrait se produire."
+        },
+        "3": {
+          "label": "V3 — Très vraisemblable",
+          "description": "Le scénario a de fortes chances de se produire."
+        },
+        "4": {
+          "label": "V4 — Quasi certain",
+          "description": "Le scénario se produira quasi certainement au moins une fois."
+        }
+      }
+    },
+    "gravity": {
+      "label": "Gravité (G)",
+      "help": "",
+      "levels": {
+        "1": {
+          "label": "G1 — Mineure",
+          "description": "Aucun impact sur les opérations ni sur les performances ; surmontée sans difficulté."
+        },
+        "2": {
+          "label": "G2 — Significative",
+          "description": "Performances dégradées ; surmontée malgré quelques difficultés."
+        },
+        "3": {
+          "label": "G3 — Grave",
+          "description": "Forte dégradation ; surmontée avec de sérieuses difficultés."
+        },
+        "4": {
+          "label": "G4 — Critique",
+          "description": "Incapacité à remplir la mission ; peut ne pas être surmontée."
+        }
+      }
+    }
+  },
+  "levels": {
+    "note": "",
+    "bands": {
+      "low": {
+        "label": "Acceptable",
+        "action": "Acceptable en l'état."
+      },
+      "moderate": {
+        "label": "Tolérable sous contrôle",
+        "action": "Tolérable sous surveillance ; à réduire à moyen terme."
+      },
+      "high": {
+        "label": "Inacceptable",
+        "action": "Doit être réduit ; à traiter en priorité."
+      }
+    }
+  },
+  "treatment": {
+    "reduce": {
+      "label": "Réduire",
+      "description": "Mesures de sécurité sur l'écosystème ou sur les biens supports."
+    },
+    "transfer": {
+      "label": "Transférer",
+      "description": "Partager avec un tiers (assurance, contrat)."
+    },
+    "avoid": {
+      "label": "Éviter",
+      "description": "Renoncer à l'activité ou à la valeur métier exposée au risque."
+    },
+    "accept": {
+      "label": "Accepter",
+      "description": "Prendre le risque, avec la validation de la direction."
+    }
+  },
+  "monitoring": [
+    "Cycle stratégique : revoir les ateliers 1 à 3 environ tous les 3 ans ou lors d'un changement majeur",
+    "Cycle opérationnel : revoir les ateliers 4 et 5 chaque année",
+    "Suivre les mesures du plan d'amélioration continue de la sécurité (PACS) jusqu'à leur réalisation",
+    "Surveiller l'écosystème : niveaux de menace des parties prenantes et dépendances"
+  ],
+  "scoringNote": "Zones d'acceptation. Lignes : vraisemblance V1 → V4. Colonnes : gravité G1 → G4."
+}

@@ -1,0 +1,603 @@
+// Local SQLite storage using Node's built-in driver (no native modules to install).
+import { DatabaseSync } from 'node:sqlite';
+import fs from 'node:fs';
+import path from 'node:path';
+import { Msg } from '../core/i18n.js';
+
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS methodologies (
+  id TEXT PRIMARY KEY,
+  doc TEXT NOT NULL,
+  created_by TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS registers (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  description TEXT DEFAULT '',
+  scope TEXT DEFAULT '',
+  owner TEXT DEFAULT '',
+  methodology_id TEXT NOT NULL,
+  methodology TEXT NOT NULL,
+  summary TEXT DEFAULT '',
+  created_by TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS risks (
+  id TEXT PRIMARY KEY,
+  register_id TEXT NOT NULL REFERENCES registers(id) ON DELETE CASCADE,
+  ref TEXT NOT NULL,
+  title TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'open',
+  owner TEXT DEFAULT '',
+  owner_id TEXT,
+  stage TEXT DEFAULT '',
+  review_date TEXT DEFAULT '',
+  data TEXT NOT NULL DEFAULT '{}',
+  inherent TEXT NOT NULL DEFAULT '{}',
+  residual TEXT NOT NULL DEFAULT '{}',
+  treatment TEXT NOT NULL DEFAULT '{}',
+  inherent_result TEXT,
+  residual_result TEXT,
+  version INTEGER NOT NULL DEFAULT 1,
+  created_by TEXT,
+  updated_by TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS risks_register ON risks(register_id);
+
+CREATE TABLE IF NOT EXISTS users (
+  id TEXT PRIMARY KEY,
+  username TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  email TEXT DEFAULT '' COLLATE NOCASE,
+  display_name TEXT NOT NULL,
+  source TEXT NOT NULL DEFAULT 'local',
+  external_id TEXT,
+  password_hash TEXT,
+  role TEXT NOT NULL DEFAULT 'member',
+  role_source TEXT NOT NULL DEFAULT 'manual',
+  mfa_secret TEXT,
+  mfa_enabled INTEGER NOT NULL DEFAULT 0,
+  disabled INTEGER NOT NULL DEFAULT 0,
+  must_change_password INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  last_login TEXT
+);
+CREATE UNIQUE INDEX IF NOT EXISTS users_external ON users(source, external_id) WHERE external_id IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS groups (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  description TEXT DEFAULT '',
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS group_members (
+  group_id TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  source TEXT NOT NULL DEFAULT 'manual',
+  PRIMARY KEY (group_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS register_members (
+  register_id TEXT NOT NULL REFERENCES registers(id) ON DELETE CASCADE,
+  principal_type TEXT NOT NULL CHECK (principal_type IN ('user', 'group')),
+  principal_id TEXT NOT NULL,
+  role TEXT NOT NULL CHECK (role IN ('viewer', 'contributor', 'editor', 'owner')),
+  PRIMARY KEY (register_id, principal_type, principal_id)
+);
+CREATE TABLE IF NOT EXISTS sessions (
+  token_hash TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at TEXT NOT NULL,
+  last_seen TEXT NOT NULL,
+  expires_at TEXT NOT NULL,
+  ip TEXT, user_agent TEXT,
+  mfa_pending INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS identity_providers (
+  id TEXT PRIMARY KEY,
+  type TEXT NOT NULL CHECK (type IN ('ldap', 'oidc')),
+  name TEXT NOT NULL,
+  enabled INTEGER NOT NULL DEFAULT 1,
+  config TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS comments (
+  id TEXT PRIMARY KEY,
+  register_id TEXT NOT NULL REFERENCES registers(id) ON DELETE CASCADE,
+  risk_id TEXT REFERENCES risks(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL,
+  body TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  edited_at TEXT
+);
+CREATE INDEX IF NOT EXISTS comments_target ON comments(register_id, risk_id);
+CREATE TABLE IF NOT EXISTS notifications (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  type TEXT NOT NULL,
+  title TEXT NOT NULL,
+  link TEXT,
+  actor_id TEXT,
+  read INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS notifications_user ON notifications(user_id, read);
+
+CREATE TABLE IF NOT EXISTS settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS ai_log (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  at TEXT NOT NULL,
+  user_id TEXT,
+  provider TEXT, model TEXT, purpose TEXT,
+  request TEXT, response TEXT,
+  ok INTEGER, ms INTEGER
+);
+CREATE TABLE IF NOT EXISTS audit (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  at TEXT NOT NULL,
+  user_id TEXT,
+  register_id TEXT,
+  entity TEXT, entity_id TEXT, action TEXT, summary TEXT
+);
+CREATE INDEX IF NOT EXISTS audit_register ON audit(register_id, id);
+`;
+
+export function openDatabase(dataDir) {
+  fs.mkdirSync(dataDir, { recursive: true });
+  const db = new DatabaseSync(path.join(dataDir, 'g-risk.db'));
+  db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
+  db.exec(SCHEMA);
+  migrate(db);
+  return db;
+}
+
+// Columns added after the first release. Each runs once; existing data is kept.
+function migrate(db) {
+  const has = (table, col) => db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === col);
+  if (!has('users', 'lang')) db.exec('ALTER TABLE users ADD COLUMN lang TEXT');
+  if (!has('notifications', 'title_i18n')) db.exec('ALTER TABLE notifications ADD COLUMN title_i18n TEXT');
+}
+
+export const now = () => new Date().toISOString();
+const parse = (s, fallback = null) => {
+  if (s === null || s === undefined) return fallback;
+  try {
+    return JSON.parse(s);
+  } catch {
+    return fallback;
+  }
+};
+
+export class Store {
+  constructor(db) {
+    this.db = db;
+  }
+
+  tx(fn) {
+    this.db.exec('BEGIN');
+    try {
+      const r = fn();
+      this.db.exec('COMMIT');
+      return r;
+    } catch (e) {
+      this.db.exec('ROLLBACK');
+      throw e;
+    }
+  }
+
+  // ----- audit / activity -----
+  audit({ userId = null, registerId = null, entity, entityId, action, summary = '' }) {
+    this.db
+      .prepare('INSERT INTO audit (at, user_id, register_id, entity, entity_id, action, summary) VALUES (?,?,?,?,?,?,?)')
+      .run(now(), userId, registerId, entity, entityId, action, summary);
+  }
+  listAudit({ registerId = null, limit = 200 } = {}) {
+    const sql = `SELECT a.*, u.display_name AS user_name FROM audit a LEFT JOIN users u ON u.id = a.user_id
+      ${registerId ? 'WHERE a.register_id = ?' : ''} ORDER BY a.id DESC LIMIT ?`;
+    return registerId ? this.db.prepare(sql).all(registerId, limit) : this.db.prepare(sql).all(limit);
+  }
+
+  // ----- custom methodologies -----
+  listMethodologies() {
+    return this.db.prepare('SELECT doc FROM methodologies ORDER BY updated_at DESC').all().map((r) => parse(r.doc));
+  }
+  getMethodology(id) {
+    const r = this.db.prepare('SELECT doc FROM methodologies WHERE id = ?').get(id);
+    return r ? parse(r.doc) : null;
+  }
+  saveMethodology(doc, userId = null) {
+    const t = now();
+    doc.updatedAt = t;
+    if (this.getMethodology(doc.id)) {
+      this.db.prepare('UPDATE methodologies SET doc = ?, updated_at = ? WHERE id = ?').run(JSON.stringify(doc), t, doc.id);
+      this.audit({ userId, entity: 'methodology', entityId: doc.id, action: 'update', summary: doc.name });
+    } else {
+      doc.createdAt = t;
+      this.db.prepare('INSERT INTO methodologies (id, doc, created_by, created_at, updated_at) VALUES (?,?,?,?,?)').run(doc.id, JSON.stringify(doc), userId, t, t);
+      this.audit({ userId, entity: 'methodology', entityId: doc.id, action: 'create', summary: doc.name });
+    }
+    return doc;
+  }
+  deleteMethodology(id, userId = null) {
+    const r = this.db.prepare('DELETE FROM methodologies WHERE id = ?').run(id);
+    if (r.changes) this.audit({ userId, entity: 'methodology', entityId: id, action: 'delete' });
+    return r.changes > 0;
+  }
+
+  // ----- registers -----
+  listRegisters() {
+    return this.db
+      .prepare(
+        `SELECT r.id, r.name, r.description, r.owner, r.methodology_id, r.created_at, r.updated_at,
+                json_extract(r.methodology, '$.name') AS methodology_name,
+                (SELECT COUNT(*) FROM risks k WHERE k.register_id = r.id) AS risk_count
+         FROM registers r ORDER BY r.updated_at DESC`,
+      )
+      .all();
+  }
+  getRegister(id) {
+    const r = this.db.prepare('SELECT * FROM registers WHERE id = ?').get(id);
+    return r ? { ...r, methodology: parse(r.methodology) } : null;
+  }
+  createRegister({ id, name, description = '', scope = '', owner = '', methodology, userId = null }) {
+    const t = now();
+    this.db
+      .prepare('INSERT INTO registers (id, name, description, scope, owner, methodology_id, methodology, created_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)')
+      .run(id, name, description, scope, owner, methodology.id, JSON.stringify(methodology), userId, t, t);
+    if (userId) this.setMember(id, 'user', userId, 'owner');
+    this.audit({ userId, registerId: id, entity: 'register', entityId: id, action: 'create', summary: name });
+    return this.getRegister(id);
+  }
+  updateRegister(id, fields, userId = null) {
+    const cur = this.getRegister(id);
+    if (!cur) return null;
+    const next = { ...cur, ...fields };
+    this.db
+      .prepare('UPDATE registers SET name = ?, description = ?, scope = ?, owner = ?, summary = ?, updated_at = ? WHERE id = ?')
+      .run(next.name, next.description ?? '', next.scope ?? '', next.owner ?? '', next.summary ?? '', now(), id);
+    this.audit({ userId, registerId: id, entity: 'register', entityId: id, action: 'update', summary: Object.keys(fields).join(', ') });
+    return this.getRegister(id);
+  }
+  deleteRegister(id, userId = null) {
+    const cur = this.getRegister(id);
+    const r = this.db.prepare('DELETE FROM registers WHERE id = ?').run(id);
+    if (r.changes) this.audit({ userId, entity: 'register', entityId: id, action: 'delete', summary: cur?.name });
+    return r.changes > 0;
+  }
+  touchRegister(id) {
+    this.db.prepare('UPDATE registers SET updated_at = ? WHERE id = ?').run(now(), id);
+  }
+
+  // ----- register membership -----
+  listMembers(registerId) {
+    return this.db
+      .prepare(
+        `SELECT m.principal_type, m.principal_id, m.role,
+           CASE m.principal_type WHEN 'user' THEN u.display_name ELSE g.name END AS name,
+           CASE m.principal_type WHEN 'user' THEN u.email ELSE g.description END AS detail
+         FROM register_members m
+         LEFT JOIN users u ON m.principal_type = 'user' AND u.id = m.principal_id
+         LEFT JOIN groups g ON m.principal_type = 'group' AND g.id = m.principal_id
+         WHERE m.register_id = ? ORDER BY m.principal_type DESC, name`,
+      )
+      .all(registerId);
+  }
+  setMember(registerId, type, principalId, role) {
+    this.db
+      .prepare('INSERT INTO register_members (register_id, principal_type, principal_id, role) VALUES (?,?,?,?) ON CONFLICT DO UPDATE SET role = excluded.role')
+      .run(registerId, type, principalId, role);
+  }
+  removeMember(registerId, type, principalId) {
+    return this.db.prepare('DELETE FROM register_members WHERE register_id = ? AND principal_type = ? AND principal_id = ?').run(registerId, type, principalId).changes > 0;
+  }
+  // Every register role that applies to a user, directly or through groups.
+  memberRoles(userId) {
+    return this.db
+      .prepare(
+        `SELECT register_id, role FROM register_members WHERE principal_type = 'user' AND principal_id = ?
+         UNION ALL
+         SELECT m.register_id, m.role FROM register_members m JOIN group_members gm ON gm.group_id = m.principal_id
+         WHERE m.principal_type = 'group' AND gm.user_id = ?`,
+      )
+      .all(userId, userId);
+  }
+  // Users who can see a register (for notifications, mentions and live events).
+  registerUserIds(registerId) {
+    return this.db
+      .prepare(
+        `SELECT principal_id AS id FROM register_members WHERE register_id = ? AND principal_type = 'user'
+         UNION SELECT gm.user_id FROM register_members m JOIN group_members gm ON gm.group_id = m.principal_id
+         WHERE m.register_id = ? AND m.principal_type = 'group'
+         UNION SELECT id FROM users WHERE role IN ('admin', 'auditor') AND disabled = 0`,
+      )
+      .all(registerId, registerId)
+      .map((r) => r.id);
+  }
+
+  // ----- risks -----
+  #risk(r) {
+    if (!r) return null;
+    return {
+      ...r,
+      data: parse(r.data, {}),
+      inherent: parse(r.inherent, {}),
+      residual: parse(r.residual, {}),
+      treatment: parse(r.treatment, {}),
+      inherent_result: parse(r.inherent_result),
+      residual_result: parse(r.residual_result),
+    };
+  }
+  listRisks(registerId) {
+    return this.db
+      .prepare(`SELECT r.*, (SELECT COUNT(*) FROM comments c WHERE c.risk_id = r.id) AS comment_count FROM risks r WHERE register_id = ? ORDER BY ref`)
+      .all(registerId)
+      .map((r) => this.#risk(r));
+  }
+  getRisk(id) {
+    return this.#risk(this.db.prepare('SELECT * FROM risks WHERE id = ?').get(id));
+  }
+  nextRef(registerId) {
+    const r = this.db.prepare('SELECT MAX(CAST(SUBSTR(ref, 3) AS INTEGER)) AS n FROM risks WHERE register_id = ?').get(registerId);
+    return `R-${String((r?.n ?? 0) + 1).padStart(3, '0')}`;
+  }
+  saveRisk(risk, userId = null) {
+    const t = now();
+    const cols = [
+      risk.title,
+      risk.status ?? 'open',
+      risk.owner ?? '',
+      risk.owner_id ?? null,
+      risk.stage ?? '',
+      risk.review_date ?? '',
+      JSON.stringify(risk.data ?? {}),
+      JSON.stringify(risk.inherent ?? {}),
+      JSON.stringify(risk.residual ?? {}),
+      JSON.stringify(risk.treatment ?? {}),
+      risk.inherent_result ? JSON.stringify(risk.inherent_result) : null,
+      risk.residual_result ? JSON.stringify(risk.residual_result) : null,
+    ];
+    const existing = this.getRisk(risk.id);
+    if (existing) {
+      this.db
+        .prepare(
+          `UPDATE risks SET title=?, status=?, owner=?, owner_id=?, stage=?, review_date=?, data=?, inherent=?, residual=?, treatment=?,
+           inherent_result=?, residual_result=?, version = version + 1, updated_by=?, updated_at=? WHERE id=?`,
+        )
+        .run(...cols, userId, t, risk.id);
+      this.audit({ userId, registerId: risk.register_id, entity: 'risk', entityId: risk.id, action: 'update', summary: `${existing.ref} ${risk.title}` });
+    } else {
+      const ref = risk.ref ?? this.nextRef(risk.register_id);
+      this.db
+        .prepare(
+          `INSERT INTO risks (id, register_id, ref, title, status, owner, owner_id, stage, review_date, data, inherent, residual, treatment,
+           inherent_result, residual_result, created_by, updated_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        )
+        .run(risk.id, risk.register_id, ref, ...cols, userId, userId, t, t);
+      this.audit({ userId, registerId: risk.register_id, entity: 'risk', entityId: risk.id, action: 'create', summary: `${ref} ${risk.title}` });
+    }
+    this.touchRegister(risk.register_id);
+    return this.getRisk(risk.id);
+  }
+  deleteRisk(id, userId = null) {
+    const cur = this.getRisk(id);
+    if (!cur) return false;
+    this.db.prepare('DELETE FROM risks WHERE id = ?').run(id);
+    this.audit({ userId, registerId: cur.register_id, entity: 'risk', entityId: id, action: 'delete', summary: `${cur.ref} ${cur.title}` });
+    this.touchRegister(cur.register_id);
+    return true;
+  }
+
+  // ----- users -----
+  countUsers() {
+    return this.db.prepare('SELECT COUNT(*) AS n FROM users').get().n;
+  }
+  getUser(id) {
+    return this.db.prepare('SELECT * FROM users WHERE id = ?').get(id) ?? null;
+  }
+  getUserByUsername(username) {
+    return this.db.prepare('SELECT * FROM users WHERE username = ?').get(username) ?? null;
+  }
+  getUserByExternal(source, externalId) {
+    return this.db.prepare('SELECT * FROM users WHERE source = ? AND external_id = ?').get(source, externalId) ?? null;
+  }
+  getUserByEmail(email) {
+    return email ? this.db.prepare('SELECT * FROM users WHERE email = ?').get(email) ?? null : null;
+  }
+  listUsers() {
+    return this.db
+      .prepare(
+        `SELECT u.id, u.username, u.email, u.display_name, u.source, u.role, u.role_source, u.disabled, u.mfa_enabled, u.created_at, u.last_login,
+           (SELECT group_concat(g.name, ', ') FROM group_members gm JOIN groups g ON g.id = gm.group_id WHERE gm.user_id = u.id) AS groups
+         FROM users u ORDER BY u.display_name COLLATE NOCASE`,
+      )
+      .all();
+  }
+  directory() {
+    return this.db.prepare('SELECT id, username, display_name, email FROM users WHERE disabled = 0 ORDER BY display_name COLLATE NOCASE').all();
+  }
+  createUser(u) {
+    this.db
+      .prepare(
+        `INSERT INTO users (id, username, email, display_name, source, external_id, password_hash, role, role_source, must_change_password, created_at)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+      )
+      .run(u.id, u.username, u.email ?? '', u.display_name, u.source ?? 'local', u.external_id ?? null, u.password_hash ?? null, u.role ?? 'member', u.role_source ?? 'manual', u.must_change_password ? 1 : 0, now());
+    return this.getUser(u.id);
+  }
+  updateUser(id, fields) {
+    const allowed = ['username', 'email', 'display_name', 'password_hash', 'role', 'role_source', 'mfa_secret', 'mfa_enabled', 'disabled', 'must_change_password', 'last_login', 'external_id', 'lang'];
+    const keys = Object.keys(fields).filter((k) => allowed.includes(k));
+    if (!keys.length) return this.getUser(id);
+    this.db.prepare(`UPDATE users SET ${keys.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`).run(...keys.map((k) => fields[k]), id);
+    return this.getUser(id);
+  }
+  deleteUser(id) {
+    return this.db.prepare('DELETE FROM users WHERE id = ?').run(id).changes > 0;
+  }
+  countAdmins() {
+    return this.db.prepare("SELECT COUNT(*) AS n FROM users WHERE role = 'admin' AND disabled = 0").get().n;
+  }
+
+  // ----- groups -----
+  listGroups() {
+    return this.db
+      .prepare('SELECT g.*, (SELECT COUNT(*) FROM group_members m WHERE m.group_id = g.id) AS member_count FROM groups g ORDER BY name COLLATE NOCASE')
+      .all();
+  }
+  getGroup(id) {
+    return this.db.prepare('SELECT * FROM groups WHERE id = ?').get(id) ?? null;
+  }
+  createGroup({ id, name, description = '' }) {
+    this.db.prepare('INSERT INTO groups (id, name, description, created_at) VALUES (?,?,?,?)').run(id, name, description, now());
+    return this.getGroup(id);
+  }
+  updateGroup(id, { name, description }) {
+    this.db.prepare('UPDATE groups SET name = ?, description = ? WHERE id = ?').run(name, description ?? '', id);
+    return this.getGroup(id);
+  }
+  deleteGroup(id) {
+    this.db.prepare("DELETE FROM register_members WHERE principal_type = 'group' AND principal_id = ?").run(id);
+    return this.db.prepare('DELETE FROM groups WHERE id = ?').run(id).changes > 0;
+  }
+  groupMembers(groupId) {
+    return this.db
+      .prepare('SELECT u.id, u.display_name, u.email, gm.source FROM group_members gm JOIN users u ON u.id = gm.user_id WHERE gm.group_id = ? ORDER BY u.display_name')
+      .all(groupId);
+  }
+  userGroupIds(userId) {
+    return this.db.prepare('SELECT group_id FROM group_members WHERE user_id = ?').all(userId).map((r) => r.group_id);
+  }
+  addGroupMember(groupId, userId, source = 'manual') {
+    this.db.prepare('INSERT INTO group_members (group_id, user_id, source) VALUES (?,?,?) ON CONFLICT DO NOTHING').run(groupId, userId, source);
+  }
+  removeGroupMember(groupId, userId) {
+    this.db.prepare('DELETE FROM group_members WHERE group_id = ? AND user_id = ?').run(groupId, userId);
+  }
+  // Replace the memberships a given identity provider manages for a user.
+  syncProviderGroups(userId, source, groupIds) {
+    this.db.prepare('DELETE FROM group_members WHERE user_id = ? AND source = ?').run(userId, source);
+    for (const g of groupIds) this.addGroupMember(g, userId, source);
+  }
+
+  // ----- sessions -----
+  createSession(s) {
+    this.db
+      .prepare('INSERT INTO sessions (token_hash, user_id, created_at, last_seen, expires_at, ip, user_agent, mfa_pending) VALUES (?,?,?,?,?,?,?,?)')
+      .run(s.token_hash, s.user_id, now(), now(), s.expires_at, s.ip ?? '', s.user_agent ?? '', s.mfa_pending ? 1 : 0);
+  }
+  getSession(tokenHash) {
+    return this.db.prepare('SELECT * FROM sessions WHERE token_hash = ?').get(tokenHash) ?? null;
+  }
+  touchSession(tokenHash) {
+    this.db.prepare('UPDATE sessions SET last_seen = ? WHERE token_hash = ?').run(now(), tokenHash);
+  }
+  clearMfaPending(tokenHash) {
+    this.db.prepare('UPDATE sessions SET mfa_pending = 0 WHERE token_hash = ?').run(tokenHash);
+  }
+  deleteSession(tokenHash) {
+    this.db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(tokenHash);
+  }
+  deleteUserSessions(userId, exceptHash = '') {
+    this.db.prepare('DELETE FROM sessions WHERE user_id = ? AND token_hash != ?').run(userId, exceptHash);
+  }
+  purgeSessions() {
+    this.db.prepare('DELETE FROM sessions WHERE expires_at < ?').run(now());
+  }
+
+  // ----- identity providers -----
+  listProviders() {
+    return this.db.prepare('SELECT * FROM identity_providers ORDER BY name').all().map((p) => ({ ...p, enabled: Boolean(p.enabled), config: parse(p.config, {}) }));
+  }
+  getProvider(id) {
+    const p = this.db.prepare('SELECT * FROM identity_providers WHERE id = ?').get(id);
+    return p ? { ...p, enabled: Boolean(p.enabled), config: parse(p.config, {}) } : null;
+  }
+  saveProvider({ id, type, name, enabled, config }) {
+    const t = now();
+    if (this.getProvider(id)) {
+      this.db.prepare('UPDATE identity_providers SET name = ?, enabled = ?, config = ?, updated_at = ? WHERE id = ?').run(name, enabled ? 1 : 0, JSON.stringify(config), t, id);
+    } else {
+      this.db.prepare('INSERT INTO identity_providers (id, type, name, enabled, config, created_at, updated_at) VALUES (?,?,?,?,?,?,?)').run(id, type, name, enabled ? 1 : 0, JSON.stringify(config), t, t);
+    }
+    return this.getProvider(id);
+  }
+  deleteProvider(id) {
+    return this.db.prepare('DELETE FROM identity_providers WHERE id = ?').run(id).changes > 0;
+  }
+
+  // ----- comments -----
+  listComments(registerId, riskId = null) {
+    const sql = `SELECT c.*, u.display_name AS user_name FROM comments c LEFT JOIN users u ON u.id = c.user_id
+      WHERE c.register_id = ? AND ${riskId ? 'c.risk_id = ?' : 'c.risk_id IS NULL'} ORDER BY c.created_at`;
+    return riskId ? this.db.prepare(sql).all(registerId, riskId) : this.db.prepare(sql).all(registerId);
+  }
+  getComment(id) {
+    return this.db.prepare('SELECT * FROM comments WHERE id = ?').get(id) ?? null;
+  }
+  addComment({ id, registerId, riskId, userId, body }) {
+    this.db.prepare('INSERT INTO comments (id, register_id, risk_id, user_id, body, created_at) VALUES (?,?,?,?,?,?)').run(id, registerId, riskId ?? null, userId, body, now());
+    return this.db.prepare('SELECT c.*, u.display_name AS user_name FROM comments c LEFT JOIN users u ON u.id = c.user_id WHERE c.id = ?').get(id);
+  }
+  editComment(id, body) {
+    this.db.prepare('UPDATE comments SET body = ?, edited_at = ? WHERE id = ?').run(body, now(), id);
+  }
+  deleteComment(id) {
+    return this.db.prepare('DELETE FROM comments WHERE id = ?').run(id).changes > 0;
+  }
+
+  // ----- notifications -----
+  // `title` may be a translatable message (a Msg built with L(key, params)); it is shown in each reader's language.
+  notify({ userId, type, title, link = null, actorId = null }) {
+    const i18n = title instanceof Msg ? JSON.stringify({ key: title.key, params: title.params ?? null }) : null;
+    this.db
+      .prepare('INSERT INTO notifications (user_id, type, title, link, actor_id, created_at, title_i18n) VALUES (?,?,?,?,?,?,?)')
+      .run(userId, type, String(title), link, actorId, now(), i18n);
+  }
+  listNotifications(userId, limit = 50, lang = 'en') {
+    return this.db
+      .prepare('SELECT n.*, u.display_name AS actor_name FROM notifications n LEFT JOIN users u ON u.id = n.actor_id WHERE n.user_id = ? ORDER BY n.id DESC LIMIT ?')
+      .all(userId, limit)
+      .map(({ title_i18n, ...n }) => {
+        const m = parse(title_i18n);
+        if (!m?.key) return n;
+        // Nested messages (e.g. a role name) are stored as { key, params } objects.
+        const revive = (x) => (x && typeof x === 'object' && typeof x.key === 'string' ? new Msg(x.key, x.params ? Object.fromEntries(Object.entries(x.params).map(([k, v]) => [k, revive(v)])) : undefined) : x);
+        return { ...n, title: revive(m).in(lang) };
+      });
+  }
+  unreadCount(userId) {
+    return this.db.prepare('SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND read = 0').get(userId).n;
+  }
+  markRead(userId, id = null) {
+    if (id) this.db.prepare('UPDATE notifications SET read = 1 WHERE user_id = ? AND id = ?').run(userId, id);
+    else this.db.prepare('UPDATE notifications SET read = 1 WHERE user_id = ?').run(userId);
+  }
+
+  // ----- settings -----
+  getSetting(key, fallback = null) {
+    const r = this.db.prepare('SELECT value FROM settings WHERE key = ?').get(key);
+    return r ? parse(r.value, fallback) : fallback;
+  }
+  setSetting(key, value, userId = null) {
+    this.db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(key, JSON.stringify(value));
+    this.audit({ userId, entity: 'settings', entityId: key, action: 'update' });
+  }
+
+  // ----- AI log -----
+  logAi(entry) {
+    this.db
+      .prepare('INSERT INTO ai_log (at, user_id, provider, model, purpose, request, response, ok, ms) VALUES (?,?,?,?,?,?,?,?,?)')
+      .run(now(), entry.userId ?? null, entry.provider, entry.model, entry.purpose, entry.request, entry.response, entry.ok ? 1 : 0, entry.ms);
+  }
+  listAiLog(limit = 100) {
+    return this.db.prepare('SELECT l.*, u.display_name AS user_name FROM ai_log l LEFT JOIN users u ON u.id = l.user_id ORDER BY l.id DESC LIMIT ?').all(limit);
+  }
+}
