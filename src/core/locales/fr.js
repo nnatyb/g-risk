@@ -4,6 +4,7 @@ import workspace from './fr/workspace.js';
 import admin from './fr/admin.js';
 import server from './fr/server.js';
 import core from './fr/core.js';
+import assets from './fr/assets.js';
 
-export const parts = { shell, workspace, admin, server, core };
-export default Object.assign({}, core, server, admin, workspace, shell);
+export const parts = { shell, workspace, admin, server, core, assets };
+export default Object.assign({}, core, server, admin, workspace, assets, shell);

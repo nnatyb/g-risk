@@ -24,6 +24,7 @@ export function authRoutes(router, ctx) {
 
   router.get('/api/auth/status', { auth: 'none' }, ({ auth, req }) => ({
     setupRequired: store.countUsers() === 0,
+    setupCodeRequired: store.countUsers() === 0 && ctx.setup.required,
     providers: loginProviders(makeT(ctx.lang(req, auth))),
     localLogin: iam.security().allowLocalLogin,
     user: auth && !auth.session.mfa_pending ? publicUser(auth.user) : null,
@@ -35,6 +36,9 @@ export function authRoutes(router, ctx) {
   router.post('/api/auth/setup', { auth: 'none' }, async ({ body, req, res }) => {
     if (store.countUsers() > 0) throw new HttpError(409, 'Setup has already been completed');
     const b = await body();
+    if (!ctx.setup.check(b.setupCode)) {
+      throw new HttpError(403, 'The setup code is not correct. It is shown in the window where G-Risk started, in its log file, and in setup-code.txt in the data folder.');
+    }
     const username = String(b.username ?? '').trim();
     if (!/^[\w.@-]{3,64}$/.test(username)) throw new HttpError(400, 'Username: 3–64 letters, digits, dots, dashes, underscores or @');
     const problems = passwordProblems(b.password, { username });
@@ -45,6 +49,7 @@ export function authRoutes(router, ctx) {
     });
     if (b.orgName) store.setSetting('branding', { ...store.getSetting('branding', {}), orgName: String(b.orgName).slice(0, 200) }, user.id);
     store.audit({ userId: user.id, entity: 'user', entityId: user.id, action: 'setup', summary: 'First administrator created' });
+    ctx.setup.done();
     const { token } = iam.completeExternalLogin(user, req);
     res.setHeader('set-cookie', iam.sessionCookie(token));
     return { user: publicUser(user) };

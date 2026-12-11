@@ -34,9 +34,9 @@
       { "id": "description", "label": "Risk description", "type": "textarea", "required": true },
       { "id": "threat_source", "label": "Threat source", "type": "text" },
       { "id": "source_type", "label": "Threat source type", "type": "select", "options": ["Adversarial", "Accidental", "Structural", "Environmental"] },
-      { "id": "threat_event", "label": "Threat event", "type": "textarea" },
+      { "id": "threat_event", "fill": "threat", "label": "Threat event", "type": "textarea" },
       { "id": "vulnerability", "label": "Vulnerabilities & predisposing conditions", "type": "textarea" },
-      { "id": "affected_assets", "label": "Affected missions, functions or assets", "type": "text" },
+      { "id": "affected_assets", "fill": "asset", "label": "Affected missions, functions or assets", "type": "text" },
       { "id": "existing_controls", "label": "Existing security controls", "type": "textarea" }
     ],
     "factors": [

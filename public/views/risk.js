@@ -10,6 +10,7 @@ import { assess, sortedLevels } from '/core/engine.js';
 import { formatScore, formatMoney } from '/core/stats.js';
 import { riskTasks, riskMap } from '/core/mindmaps.js';
 import { taskList, mapInto } from '../lib/widgets.js';
+import { fieldFill, suggestImpact } from '/core/assets.js';
 import { mountDiscussion } from '../lib/discussion.js';
 
 const STATUSES = ['open', 'in treatment', 'monitoring', 'accepted', 'closed'];
@@ -27,6 +28,10 @@ export async function renderRisk(view, [registerId, riskId], query) {
     ? { title: '', status: 'open', owner_id: state.user.id, stage: c.process.phases[0]?.id ?? '', data: {}, inherent: {}, residual: {}, treatment: {}, canEdit: can(reg.myRole, 'contributor') }
     : await api.get(`/api/risks/${riskId}`);
   let tab = ['risk', 'map', 'discussion', 'history'].includes(query.tab) ? query.tab : 'risk';
+  // Assets of the linked asset register this risk affects.
+  const ar = reg.assetRegister;
+  const assetById = new Map((ar?.assets ?? []).map((a) => [a.id, a]));
+  let assetIds = (risk.asset_ids ?? (query.asset ? [query.asset] : [])).filter((id) => assetById.has(id));
   let dirty = false;
   let seed = risk.id ?? 'new';
   const editable = risk.canEdit;
@@ -82,6 +87,7 @@ export async function renderRisk(view, [registerId, riskId], query) {
           <label class="field"><span>${t('Process stage')}</span><select name="stage">${c.process.phases.map((p, i) => html`<option value="${p.id}" ${p.id === risk.stage ? 'selected' : ''}>${i + 1}. ${p.name}</option>`)}</select></label>
           <label class="field"><span>${t('Status')}</span><select name="status">${STATUSES.map((s) => html`<option value="${s}" ${s === risk.status ? 'selected' : ''}>${STATUS_LABEL[s] ? t(STATUS_LABEL[s]) : s}</option>`)}</select></label>
         </div>
+        ${ar ? assetPicker() : ''}
         ${c.fields.map(fieldInput)}
         <label class="field" style="max-width:240px"><span>${t('Next review')}</span><input type="date" name="review_date" value="${risk.review_date ?? ''}"></label>
       </section>
@@ -97,6 +103,63 @@ export async function renderRisk(view, [registerId, riskId], query) {
       </section>
       <div id="residual-wrap" class="${showResidual ? '' : 'hidden'}">${assessmentSection('residual', t('Residual risk'), t('Rate the risk expected once the treatment is in place.'))}</div>
     </fieldset></form>`;
+  }
+
+  function assetPicker() {
+    const chosen = assetIds.map((id) => assetById.get(id)).filter(Boolean);
+    return html`<div class="field"><span>${t('Affected assets')}</span>
+      <div class="asset-chips" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
+        ${chosen.length ? chosen.map((a) => html`<span class="tag blue"><a href="#/assets/${ar.id}/a/${a.id}" title="${a.name}">${a.ref}</a> ${a.name}${editable ? html` <button type="button" class="link" data-unasset="${a.id}" aria-label="${t('Remove')}">✕</button>` : ''}</span>`) : html`<span class="muted small">${t('None yet')}</span>`}
+        ${editable ? html`<button type="button" class="btn small" id="pick-assets">${t('Choose…')}</button>` : ''}
+        ${editable && chosen.length ? html`<button type="button" class="btn small" id="fill-assets" title="${t('Fill the description fields and suggest the impact from these assets')}">${t('Fill from assets')}</button>` : ''}
+      </div>
+      <div class="help">${t('From {name}. The impact can be suggested from the assets’ values.', { name: ar.name })}</div></div>`;
+  }
+
+  async function chooseAssets() {
+    const c = ar.config;
+    const typeName = (id) => c.types.find((x) => x.id === id)?.label ?? '';
+    const res = await modal({
+      title: t('Affected assets'),
+      wide: true,
+      body: html`<input type="search" id="as-q" placeholder="${t('Search assets…')}" style="width:100%;margin-bottom:8px">
+        <div style="max-height:380px;overflow:auto">${ar.assets.map((a) => html`<label class="check" data-name="${`${a.ref} ${a.name} ${typeName(a.type)}`.toLowerCase()}"><input type="checkbox" value="${a.id}" ${assetIds.includes(a.id) ? 'checked' : ''}> <div><b>${a.ref}</b> ${a.name} <span class="small muted">· ${typeName(a.type)}${a.effective_criticality ? ` · ${c.scale[a.effective_criticality - 1]?.label}` : ''}${a.status === 'retired' ? ` · ${t('Retired')}` : ''}</span></div></label>`)}</div>`,
+      actions: [{ label: t('Cancel'), value: () => null }, { label: t('Apply'), kind: 'primary', value: (root) => $$('input[type=checkbox]:checked', root).map((x) => x.value) }],
+      onMount(root) {
+        $('#as-q', root).addEventListener('input', (e) => {
+          const q = e.target.value.toLowerCase();
+          for (const l of $$('label[data-name]', root)) l.classList.toggle('hidden', !l.dataset.name.includes(q));
+        });
+      },
+    });
+    if (!res) return;
+    keepEdits();
+    assetIds = res;
+    onEdit();
+    renderTab();
+  }
+
+  // Fill the fields marked for assets (and leave the others), and suggest the inherent impact where not rated.
+  function fillFromAssets() {
+    keepEdits();
+    const chosen = assetIds.map((id) => assetById.get(id)).filter(Boolean);
+    const marked = { ...method, components: { ...c, fields: c.fields.map((f) => ({ ...f, fill: ar.fill?.[f.id] })) } };
+    const data = fieldFill(marked, { assets: chosen, all: ar.assets, supports: ar.supports, typeLabel: (id) => ar.config.types.find((x) => x.id === id)?.label ?? id });
+    let filled = 0;
+    for (const [k, v] of Object.entries(data)) if (!risk.data?.[k]) ((risk.data ??= {})[k] = v), filled++;
+    const impact = suggestImpact(method, chosen.map((a) => a.effective), ar.config);
+    let rated = 0;
+    for (const [k, v] of Object.entries(impact)) if (risk.inherent?.[k] === undefined) ((risk.inherent ??= {})[k] = v), rated++;
+    onEdit();
+    renderTab();
+    toast(filled || rated ? t('Filled from the assets. Check the values before saving.') : t('Nothing to fill: those fields and the impact already have values.'), filled || rated ? 'info' : 'error');
+  }
+
+  // Keep what was typed before the form is drawn again.
+  function keepEdits() {
+    if (!$('#rf')) return;
+    const d = readForm();
+    risk = { ...risk, ...d };
   }
 
   // ---------- read the form ----------
@@ -115,6 +178,7 @@ export async function renderRisk(view, [registerId, riskId], query) {
         else out[which][fid] = Number(el.value);
       }
     }
+    if (ar) out.asset_ids = [...assetIds];
     return out;
   }
 
@@ -216,6 +280,16 @@ export async function renderRisk(view, [registerId, riskId], query) {
         onEdit();
       });
       on(host, 'click', '[data-task]', (e, li) => $(`#sec-${li.dataset.task}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+      $('#pick-assets', host)?.addEventListener('click', chooseAssets);
+      $('#fill-assets', host)?.addEventListener('click', fillFromAssets);
+      $$('[data-unasset]', host).forEach((b) =>
+        b.addEventListener('click', () => {
+          keepEdits();
+          assetIds = assetIds.filter((x) => x !== b.dataset.unasset);
+          onEdit();
+          renderTab();
+        }),
+      );
       updateLive();
     } else if (tab === 'map') {
       mount(host, html`<div class="card" style="padding:12px"><div id="mm"></div></div>`);

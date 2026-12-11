@@ -6,6 +6,7 @@
 
 - **12 methodologies built in:** FAIR, EBIOS Risk Manager, ISO/IEC 27005, OCTAVE-S, OCTAVE Allegro, MEHARI, ISO 31000, NIST SP 800-30, COSO ERM, FMEA, Bow-tie and a lightweight 3×3.
 - **Compose your own:** take the process from one methodology, the factors from another, and the scoring and risk levels from a third. G-Risk checks that the parts fit together and records where each part came from.
+- **Asset registers and the asset-based approach:** create an inventory of what you value, or import it from a spreadsheet (CSV or Excel) or your CMDB export. Value each asset on confidentiality, integrity and availability (or your own criteria); supporting assets inherit the value of the processes and information that rely on them. Then select assets and threats to create draft risks with the methodology's fields and the impact filled in, and see which critical assets no risk covers yet. See [docs/assets.md](docs/assets.md).
 - **Selection guide:** answer six questions to get a ranked recommendation and suggested hybrids, such as EBIOS RM scenarios with FAIR quantification.
 - **Mind maps everywhere:** every methodology, register, risk and the whole portfolio has an interactive mind map showing each activity and its status (done, to do, needs attention, urgent). Click a branch to go there, or export it as SVG or PNG.
 - **Collaboration:**
@@ -51,12 +52,17 @@ To stop G-Risk, close the window or press Ctrl+C. Your data stays in the `data` 
 
 ## Share it with your organization
 
-Install G-Risk once on a server and let everyone use it from their browser. [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) walks through:
+Install G-Risk once on a server and let everyone use it from their browser, in about 30 minutes:
 
-- Running G-Risk as a Windows service, a Linux systemd service or a Docker container.
-- HTTPS, using your own certificate or your existing reverse proxy.
+1. **Guided setup:** double-click `setup.bat` on Windows, or run `node scripts/setup.mjs`. It asks for the server name and how to handle HTTPS, writes the settings, and checks them.
+2. **Install script:** one command runs G-Risk in the background as a Windows service, a Linux systemd service or a Docker container. It opens the firewall port and checks that G-Risk answers.
+3. **First sign-in:** open the address and create the administrator with the one-time setup code the script prints, so nobody else on the network can take over a new installation.
+
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) has the details:
+
+- HTTPS with a temporary certificate made by the setup, your organization's certificate (PEM or .pfx), or your existing reverse proxy.
 - Connecting **Active Directory / LDAP**, **Microsoft 365 (Entra ID)**, **ADFS** or **Keycloak**.
-- Backups and upgrades.
+- Backups, upgrades, troubleshooting and removal.
 
 G-Risk works fully offline on your internal network. One exception: Microsoft 365 / Entra ID sign-in requires browsers and the server to reach `login.microsoftonline.com`. If your Microsoft 365 accounts are synchronized from an on-premises Active Directory, connect that directory over LDAP instead: people use the same username and password, and no internet access is needed.
 

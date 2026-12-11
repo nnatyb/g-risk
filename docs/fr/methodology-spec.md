@@ -39,6 +39,7 @@ Ils décrivent un risque. Chaque champ apparaît dans le formulaire du risque et
 
 - `type` vaut `text`, `textarea`, `select`, `number` ou `date`.
 - Les champs `select` nécessitent aussi `"options": ["A", "B"]`.
+- `fill` (facultatif) permet à G-Risk de remplir le champ quand des risques sont créés à partir d'un registre des actifs : `asset` (noms des actifs du risque), `primaryAsset` (les actifs primaires, retrouvés par les dépendances quand le risque porte sur des actifs supports), `supportingAsset`, `assetType` ou `threat`. Pour un champ `select`, la valeur n'est utilisée que si elle correspond à une option. Voir [assets.md](assets.md).
 
 ## Facteurs (`factors`)
 

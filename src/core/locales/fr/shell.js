@@ -195,4 +195,7 @@ export default {
     "Désactiver l'authentification à deux facteurs ? Votre compte ne sera plus protégé que par votre mot de passe.",
   'Two-factor authentication is off': "L'authentification à deux facteurs est désactivée",
   'Other sessions signed out': 'Autres sessions déconnectées',
+  'Setup code': "Code d'installation",
+  'This server is shared, so only the person who installed it can create the administrator. The code is shown in the window where G-Risk started, in its log file, and in setup-code.txt in the data folder.':
+    "Ce serveur est partagé : seule la personne qui l'a installé peut créer l'administrateur. Le code est affiché dans la fenêtre où G-Risk a démarré, dans son fichier journal et dans setup-code.txt dans le dossier de données.",
 };

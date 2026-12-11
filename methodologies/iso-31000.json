@@ -32,7 +32,7 @@
       { "id": "description", "label": "Risk description", "type": "textarea", "required": true, "help": "What could happen, and why it matters to objectives." },
       { "id": "objectives_affected", "label": "Objectives affected", "type": "text" },
       { "id": "source", "label": "Risk source", "type": "text", "help": "Element that alone or in combination could give rise to risk." },
-      { "id": "event", "label": "Event", "type": "text", "help": "Occurrence or change of a particular set of circumstances." },
+      { "id": "event", "fill": "threat", "label": "Event", "type": "text", "help": "Occurrence or change of a particular set of circumstances." },
       { "id": "cause", "label": "Causes", "type": "textarea" },
       { "id": "consequence", "label": "Consequences", "type": "textarea" },
       { "id": "existing_controls", "label": "Existing controls", "type": "textarea" }

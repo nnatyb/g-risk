@@ -296,6 +296,17 @@ export async function renderReport({ register, risks, branding: brandIn, options
   <table class="grid"><tr><th style="width:9%">${esc(t('Ref'))}</th><th style="width:24%">${esc(t('Risk'))}</th><th style="width:16%">${esc(t('Decision'))}</th><th>${esc(t('Actions'))}</th><th style="width:13%">${esc(t('Owner'))}</th><th style="width:11%">${esc(t('Due'))}</th></tr>
   ${risks.filter((r) => r.treatment?.option || r.treatment?.plan).map((r) => `<tr><td>${esc(r.ref)}</td><td>${esc(r.title)}</td><td>${esc(treatments[r.treatment.option] ?? r.treatment.option ?? '')}</td><td>${nl2br(r.treatment.plan ?? '')}</td><td>${esc(r.treatment.owner || r.owner)}</td><td>${esc(r.treatment.due ? t.date(r.treatment.due) : '')}</td></tr>`).join('') || `<tr><td colspan="6" class="muted">${esc(t('No treatment decisions recorded.'))}</td></tr>`}</table>`;
 
+  // Assets in scope, when the register works from an asset register.
+  const ax = options.assets;
+  const assetById = new Map((ax?.assets ?? []).map((a) => [a.id, a]));
+  const riskAssets = (r) => (r.asset_ids ?? []).map((id) => assetById.get(id)).filter(Boolean);
+  const assetSection = ax
+    ? `<h3>${esc(t('2.1 Assets'))}</h3>
+  <p>${esc(t('This register works from the asset register "{name}". {covered} of its {total} assets in use are covered by at least one risk.', { name: ax.name, covered: ax.covered, total: ax.total }))}</p>
+  <table class="grid"><tr><th style="width:10%">${esc(t('Ref'))}</th><th>${esc(t('Asset'))}</th><th style="width:22%">${esc(t('Type'))}</th><th style="width:16%">${esc(t('Criticality'))}</th><th style="width:10%">${esc(t('Risks'))}</th></tr>
+  ${ax.assets.filter((a) => a.status !== 'retired').map((a) => `<tr><td>${esc(a.ref)}</td><td>${esc(a.name)}</td><td>${esc(a.typeLabel)}</td><td>${esc(a.criticalityLabel)}</td><td>${risks.filter((r) => r.asset_ids?.includes(a.id)).length || `<span class="muted">0</span>`}</td></tr>`).join('')}</table>`
+    : '';
+
   const registerSection = `
   <h2 class="pagebreak">${esc(t('7. Risk register'))}</h2>
   ${risks.map((r) => `
@@ -303,6 +314,7 @@ export async function renderReport({ register, risks, branding: brandIn, options
     <h4>${esc(r.ref)} — ${esc(r.title)}</h4>
     <table>
       <tr><td class="k">${esc(t('Status'))}</td><td>${esc(STATUS_LABEL[r.status] ? t(STATUS_LABEL[r.status]) : r.status)}${r.stage ? ` · ${esc(t('Phase: {phase}', { phase: phases[r.stage] ?? r.stage }))}` : ''}</td></tr>
+      ${riskAssets(r).length ? `<tr><td class="k">${esc(t('Assets'))}</td><td>${riskAssets(r).map((a) => esc(`${a.ref} ${a.name}`)).join(', ')}</td></tr>` : ''}
       <tr><td class="k">${esc(t('Owner'))}</td><td>${esc(r.owner) || '<span class="muted">—</span>'}${r.review_date ? ` · ${esc(t('Next review: {date}', { date: t.date(r.review_date) }))}` : ''}</td></tr>
       ${c.fields.filter((f) => r.data?.[f.id]).map((f) => `<tr><td class="k">${esc(f.label)}</td><td>${fieldValue(f, r.data[f.id])}</td></tr>`).join('')}
       <tr><td class="k">${esc(t('Inherent risk'))}</td><td>${assessmentLine(method, resultOf(r, 'inherent'), t)}</td></tr>
@@ -348,6 +360,7 @@ ${summary.split(/\n{2,}/).map((p) => `<p>${nl2br(p)}</p>`).join('')}
 <h2>${esc(t('2. Scope & context'))}</h2>
 <p>${nl2br(register.scope || register.description || t('Not specified.'))}</p>
 ${register.scope && register.description ? `<p>${nl2br(register.description)}</p>` : ''}
+${assetSection}
 
 ${methodSection}
 ${profileSection}

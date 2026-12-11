@@ -148,6 +148,44 @@ CREATE TABLE IF NOT EXISTS audit (
   entity TEXT, entity_id TEXT, action TEXT, summary TEXT
 );
 CREATE INDEX IF NOT EXISTS audit_register ON audit(register_id, id);
+
+-- Asset registers are rows of "registers" with kind = 'asset' (they share sharing, discussion and activity).
+CREATE TABLE IF NOT EXISTS assets (
+  id TEXT PRIMARY KEY,
+  register_id TEXT NOT NULL REFERENCES registers(id) ON DELETE CASCADE,
+  ref TEXT NOT NULL,
+  name TEXT NOT NULL,
+  type TEXT NOT NULL DEFAULT '',
+  category TEXT NOT NULL DEFAULT 'supporting',
+  description TEXT DEFAULT '',
+  owner TEXT DEFAULT '',
+  owner_id TEXT,
+  custodian TEXT DEFAULT '',
+  location TEXT DEFAULT '',
+  classification TEXT DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'active',
+  tags TEXT DEFAULT '',
+  valuation TEXT NOT NULL DEFAULT '{}',
+  data TEXT NOT NULL DEFAULT '{}',
+  version INTEGER NOT NULL DEFAULT 1,
+  created_by TEXT,
+  updated_by TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS assets_register ON assets(register_id);
+-- "asset_id relies on supported_by", e.g. a payment process relies on the payments application.
+CREATE TABLE IF NOT EXISTS asset_supports (
+  asset_id TEXT NOT NULL REFERENCES assets(id) ON DELETE CASCADE,
+  supported_by TEXT NOT NULL REFERENCES assets(id) ON DELETE CASCADE,
+  PRIMARY KEY (asset_id, supported_by)
+);
+CREATE TABLE IF NOT EXISTS risk_assets (
+  risk_id TEXT NOT NULL REFERENCES risks(id) ON DELETE CASCADE,
+  asset_id TEXT NOT NULL REFERENCES assets(id) ON DELETE CASCADE,
+  PRIMARY KEY (risk_id, asset_id)
+);
+CREATE INDEX IF NOT EXISTS risk_assets_asset ON risk_assets(asset_id);
 `;
 
 export function openDatabase(dataDir) {
@@ -164,6 +202,10 @@ function migrate(db) {
   const has = (table, col) => db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === col);
   if (!has('users', 'lang')) db.exec('ALTER TABLE users ADD COLUMN lang TEXT');
   if (!has('notifications', 'title_i18n')) db.exec('ALTER TABLE notifications ADD COLUMN title_i18n TEXT');
+  // Asset registers (kind = 'asset'), their settings, and the asset register a risk register works from.
+  if (!has('registers', 'kind')) db.exec("ALTER TABLE registers ADD COLUMN kind TEXT NOT NULL DEFAULT 'risk'");
+  if (!has('registers', 'config')) db.exec("ALTER TABLE registers ADD COLUMN config TEXT NOT NULL DEFAULT '{}'");
+  if (!has('registers', 'asset_register_id')) db.exec('ALTER TABLE registers ADD COLUMN asset_register_id TEXT');
 }
 
 export const now = () => new Date().toISOString();
@@ -233,27 +275,30 @@ export class Store {
   }
 
   // ----- registers -----
-  listRegisters() {
+  // kind: 'risk' (risk registers) or 'asset' (asset registers).
+  listRegisters(kind = 'risk') {
     return this.db
       .prepare(
-        `SELECT r.id, r.name, r.description, r.owner, r.methodology_id, r.created_at, r.updated_at,
+        `SELECT r.id, r.name, r.description, r.owner, r.methodology_id, r.asset_register_id, r.created_at, r.updated_at,
                 json_extract(r.methodology, '$.name') AS methodology_name,
-                (SELECT COUNT(*) FROM risks k WHERE k.register_id = r.id) AS risk_count
-         FROM registers r ORDER BY r.updated_at DESC`,
+                (SELECT COUNT(*) FROM risks k WHERE k.register_id = r.id) AS risk_count,
+                (SELECT COUNT(*) FROM assets a WHERE a.register_id = r.id) AS asset_count,
+                (SELECT COUNT(*) FROM registers x WHERE x.asset_register_id = r.id) AS linked_count
+         FROM registers r WHERE r.kind = ? ORDER BY r.updated_at DESC`,
       )
-      .all();
+      .all(kind);
   }
   getRegister(id) {
     const r = this.db.prepare('SELECT * FROM registers WHERE id = ?').get(id);
-    return r ? { ...r, methodology: parse(r.methodology) } : null;
+    return r ? { ...r, methodology: parse(r.methodology), config: parse(r.config, {}) } : null;
   }
-  createRegister({ id, name, description = '', scope = '', owner = '', methodology, userId = null }) {
+  createRegister({ id, name, description = '', scope = '', owner = '', methodology = null, kind = 'risk', config = {}, assetRegisterId = null, userId = null }) {
     const t = now();
     this.db
-      .prepare('INSERT INTO registers (id, name, description, scope, owner, methodology_id, methodology, created_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)')
-      .run(id, name, description, scope, owner, methodology.id, JSON.stringify(methodology), userId, t, t);
+      .prepare('INSERT INTO registers (id, name, description, scope, owner, methodology_id, methodology, kind, config, asset_register_id, created_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)')
+      .run(id, name, description, scope, owner, methodology?.id ?? '', JSON.stringify(methodology ?? {}), kind, JSON.stringify(config ?? {}), assetRegisterId, userId, t, t);
     if (userId) this.setMember(id, 'user', userId, 'owner');
-    this.audit({ userId, registerId: id, entity: 'register', entityId: id, action: 'create', summary: name });
+    this.audit({ userId, registerId: id, entity: kind === 'asset' ? 'asset-register' : 'register', entityId: id, action: 'create', summary: name });
     return this.getRegister(id);
   }
   updateRegister(id, fields, userId = null) {
@@ -261,16 +306,24 @@ export class Store {
     if (!cur) return null;
     const next = { ...cur, ...fields };
     this.db
-      .prepare('UPDATE registers SET name = ?, description = ?, scope = ?, owner = ?, summary = ?, updated_at = ? WHERE id = ?')
-      .run(next.name, next.description ?? '', next.scope ?? '', next.owner ?? '', next.summary ?? '', now(), id);
-    this.audit({ userId, registerId: id, entity: 'register', entityId: id, action: 'update', summary: Object.keys(fields).join(', ') });
+      .prepare('UPDATE registers SET name = ?, description = ?, scope = ?, owner = ?, summary = ?, config = ?, asset_register_id = ?, updated_at = ? WHERE id = ?')
+      .run(next.name, next.description ?? '', next.scope ?? '', next.owner ?? '', next.summary ?? '', JSON.stringify(next.config ?? {}), next.asset_register_id ?? null, now(), id);
+    this.audit({ userId, registerId: id, entity: cur.kind === 'asset' ? 'asset-register' : 'register', entityId: id, action: 'update', summary: Object.keys(fields).join(', ') });
     return this.getRegister(id);
   }
   deleteRegister(id, userId = null) {
     const cur = this.getRegister(id);
     const r = this.db.prepare('DELETE FROM registers WHERE id = ?').run(id);
-    if (r.changes) this.audit({ userId, entity: 'register', entityId: id, action: 'delete', summary: cur?.name });
+    if (r.changes) {
+      // Risk registers that worked from this asset register keep their risks, without the asset links.
+      if (cur?.kind === 'asset') this.db.prepare('UPDATE registers SET asset_register_id = NULL WHERE asset_register_id = ?').run(id);
+      this.audit({ userId, entity: cur?.kind === 'asset' ? 'asset-register' : 'register', entityId: id, action: 'delete', summary: cur?.name });
+    }
     return r.changes > 0;
+  }
+  // Risk registers that work from an asset register.
+  linkedRiskRegisters(assetRegisterId) {
+    return this.db.prepare("SELECT id, name, methodology_id, json_extract(methodology, '$.name') AS methodology_name FROM registers WHERE kind = 'risk' AND asset_register_id = ? ORDER BY name").all(assetRegisterId);
   }
   touchRegister(id) {
     this.db.prepare('UPDATE registers SET updated_at = ? WHERE id = ?').run(now(), id);
@@ -327,6 +380,7 @@ export class Store {
     if (!r) return null;
     return {
       ...r,
+      asset_ids: this.db.prepare('SELECT asset_id FROM risk_assets WHERE risk_id = ?').all(r.id).map((x) => x.asset_id),
       data: parse(r.data, {}),
       inherent: parse(r.inherent, {}),
       residual: parse(r.residual, {}),
@@ -383,8 +437,78 @@ export class Store {
         .run(risk.id, risk.register_id, ref, ...cols, userId, userId, t, t);
       this.audit({ userId, registerId: risk.register_id, entity: 'risk', entityId: risk.id, action: 'create', summary: `${ref} ${risk.title}` });
     }
+    if (Array.isArray(risk.asset_ids)) this.setRiskAssets(risk.id, risk.asset_ids);
     this.touchRegister(risk.register_id);
     return this.getRisk(risk.id);
+  }
+  setRiskAssets(riskId, assetIds) {
+    this.db.prepare('DELETE FROM risk_assets WHERE risk_id = ?').run(riskId);
+    const ins = this.db.prepare('INSERT OR IGNORE INTO risk_assets (risk_id, asset_id) VALUES (?, ?)');
+    for (const a of assetIds) ins.run(riskId, a);
+  }
+
+  // ----- assets -----
+  #asset(a) {
+    if (!a) return null;
+    return { ...a, valuation: parse(a.valuation, {}), data: parse(a.data, {}) };
+  }
+  listAssets(registerId) {
+    return this.db.prepare('SELECT * FROM assets WHERE register_id = ? ORDER BY ref').all(registerId).map((a) => this.#asset(a));
+  }
+  getAsset(id) {
+    return this.#asset(this.db.prepare('SELECT * FROM assets WHERE id = ?').get(id));
+  }
+  listSupports(registerId) {
+    return this.db.prepare('SELECT s.asset_id, s.supported_by FROM asset_supports s JOIN assets a ON a.id = s.asset_id WHERE a.register_id = ?').all(registerId);
+  }
+  setSupports(assetId, supportedBy) {
+    this.db.prepare('DELETE FROM asset_supports WHERE asset_id = ?').run(assetId);
+    const ins = this.db.prepare('INSERT OR IGNORE INTO asset_supports (asset_id, supported_by) VALUES (?, ?)');
+    for (const s of supportedBy) if (s !== assetId) ins.run(assetId, s);
+  }
+  nextAssetRef(registerId) {
+    const r = this.db.prepare("SELECT MAX(CAST(SUBSTR(ref, 3) AS INTEGER)) AS n FROM assets WHERE register_id = ? AND ref GLOB 'A-[0-9]*'").get(registerId);
+    return `A-${String((r?.n ?? 0) + 1).padStart(3, '0')}`;
+  }
+  saveAsset(a, userId = null, { audit = true } = {}) {
+    const t = now();
+    const cols = [a.name, a.type ?? '', a.category ?? 'supporting', a.description ?? '', a.owner ?? '', a.owner_id ?? null, a.custodian ?? '', a.location ?? '', a.classification ?? '', a.status ?? 'active', a.tags ?? '', JSON.stringify(a.valuation ?? {}), JSON.stringify(a.data ?? {})];
+    const existing = this.getAsset(a.id);
+    if (existing) {
+      this.db
+        .prepare(
+          `UPDATE assets SET name=?, type=?, category=?, description=?, owner=?, owner_id=?, custodian=?, location=?, classification=?, status=?, tags=?, valuation=?, data=?,
+           ref = ?, version = version + 1, updated_by = ?, updated_at = ? WHERE id = ?`,
+        )
+        .run(...cols, a.ref || existing.ref, userId, t, a.id);
+      if (audit) this.audit({ userId, registerId: a.register_id, entity: 'asset', entityId: a.id, action: 'update', summary: `${a.ref || existing.ref} ${a.name}` });
+    } else {
+      const ref = a.ref || this.nextAssetRef(a.register_id);
+      this.db
+        .prepare(
+          `INSERT INTO assets (id, register_id, ref, name, type, category, description, owner, owner_id, custodian, location, classification, status, tags, valuation, data,
+           created_by, updated_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        )
+        .run(a.id, a.register_id, ref, ...cols, userId, userId, t, t);
+      if (audit) this.audit({ userId, registerId: a.register_id, entity: 'asset', entityId: a.id, action: 'create', summary: `${ref} ${a.name}` });
+    }
+    if (Array.isArray(a.supported_by)) this.setSupports(a.id, a.supported_by);
+    this.touchRegister(a.register_id);
+    return this.getAsset(a.id);
+  }
+  deleteAsset(id, userId = null) {
+    const cur = this.getAsset(id);
+    if (!cur) return false;
+    this.db.prepare('DELETE FROM assets WHERE id = ?').run(id);
+    this.audit({ userId, registerId: cur.register_id, entity: 'asset', entityId: id, action: 'delete', summary: `${cur.ref} ${cur.name}` });
+    this.touchRegister(cur.register_id);
+    return true;
+  }
+  // Risks linked to the assets of an asset register: [{ asset_id, risk_id, register_id }].
+  assetRiskLinks(assetRegisterId) {
+    return this.db
+      .prepare('SELECT ra.asset_id, ra.risk_id, r.register_id FROM risk_assets ra JOIN assets a ON a.id = ra.asset_id JOIN risks r ON r.id = ra.risk_id WHERE a.register_id = ?')
+      .all(assetRegisterId);
   }
   deleteRisk(id, userId = null) {
     const cur = this.getRisk(id);

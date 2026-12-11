@@ -10,6 +10,8 @@
   },
   "scripts": {
     "start": "node --env-file-if-exists=g-risk.env server.js",
+    "setup": "node scripts/setup.mjs",
+    "check": "node scripts/setup.mjs --check",
     "test": "node --test test/"
   }
 }

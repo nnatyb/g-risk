@@ -3,6 +3,7 @@ import { localize } from '../core/i18n.js';
 import crypto from 'node:crypto';
 import { assess } from '../core/engine.js';
 import { HttpError } from './http.js';
+import { normalizeAssetConfig, effectiveValuations, criticality } from '../core/assets.js';
 
 export const STATUSES = ['open', 'in treatment', 'monitoring', 'accepted', 'closed'];
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -50,6 +51,13 @@ export function cleanRisk(store, body, existing, register) {
   const tOwnerId = t.owner_id || null;
   if (tOwnerId && !store.getUser(tOwnerId)) throw new HttpError(400, 'Unknown action owner');
   const reviewDate = body.review_date !== undefined ? body.review_date : existing?.review_date ?? '';
+  // Assets the risk affects: only assets of the register's asset register; unchanged when not sent.
+  let assetIds;
+  if (Array.isArray(body.asset_ids)) {
+    const allowed = register.asset_register_id ? new Set(store.listAssets(register.asset_register_id).map((a) => a.id)) : new Set();
+    assetIds = [...new Set(body.asset_ids.map(String))];
+    if (assetIds.some((id) => !allowed.has(id))) throw new HttpError(400, 'Choose assets from the asset register linked to this risk register');
+  }
   return {
     id: existing?.id ?? crypto.randomUUID(),
     register_id: register.id,
@@ -60,6 +68,7 @@ export function cleanRisk(store, body, existing, register) {
     owner: userName(ownerId) ?? String(body.owner ?? existing?.owner ?? '').slice(0, 200),
     stage: String(body.stage ?? existing?.stage ?? '').slice(0, 100),
     review_date: DATE_RE.test(reviewDate ?? '') ? reviewDate : '',
+    asset_ids: assetIds,
     data,
     inherent: cleanInputs(method, body.inherent ?? existing?.inherent),
     residual: cleanInputs(method, body.residual ?? existing?.residual),
@@ -95,3 +104,36 @@ export class Notifier {
 export function mentionedUserIds(text) {
   return [...String(text).matchAll(/@\[[^\]]{1,120}\]\(([0-9a-f-]{36})\)/g)].map((m) => m[1]);
 }
+
+// ---------- assets ----------
+/**
+ * An asset register's assets with their computed values: own criticality, and the effective valuation and
+ * criticality inherited from the assets that rely on them.
+ */
+export function assetRegisterView(store, assetRegisterId) {
+  const reg = store.getRegister(assetRegisterId);
+  if (!reg || reg.kind !== 'asset') return null;
+  const config = normalizeAssetConfig(reg.config);
+  const assets = store.listAssets(reg.id);
+  const supports = store.listSupports(reg.id);
+  const eff = effectiveValuations(assets, supports, config);
+  return {
+    reg,
+    config,
+    supports,
+    assets: assets.map((a) => {
+      const e = eff.get(a.id);
+      return {
+        ...a,
+        supported_by: supports.filter((s) => s.asset_id === a.id).map((s) => s.supported_by),
+        criticality: criticality(a.valuation, config),
+        effective: e.valuation,
+        inherited: e.inheritedFrom,
+        effective_criticality: criticality(e.valuation, config),
+      };
+    }),
+  };
+}
+
+// The few asset properties a risk register shows.
+export const assetSummary = (a) => ({ id: a.id, ref: a.ref, name: a.name, type: a.type, category: a.category, status: a.status, criticality: a.criticality, effective_criticality: a.effective_criticality, effective: a.effective });

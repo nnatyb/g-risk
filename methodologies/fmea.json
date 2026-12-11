@@ -29,9 +29,9 @@
       ]
     },
     "fields": [
-      { "id": "item", "label": "Item / process step", "type": "text", "required": true },
+      { "id": "item", "fill": "asset", "label": "Item / process step", "type": "text", "required": true },
       { "id": "function", "label": "Function / requirement", "type": "text" },
-      { "id": "failure_mode", "label": "Failure mode", "type": "text", "required": true },
+      { "id": "failure_mode", "fill": "threat", "label": "Failure mode", "type": "text", "required": true },
       { "id": "effect", "label": "Effect of failure", "type": "textarea" },
       { "id": "cause", "label": "Cause of failure", "type": "textarea" },
       { "id": "prevention_controls", "label": "Current prevention controls", "type": "textarea" },

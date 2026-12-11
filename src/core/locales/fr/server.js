@@ -315,4 +315,6 @@ export default {
   'Role': 'Rôle',
   'Signature & date': 'Signature et date',
   'Generated with G-Risk (open source)': 'Généré avec G-Risk (open source)',
+  'The setup code is not correct. It is shown in the window where G-Risk started, in its log file, and in setup-code.txt in the data folder.':
+    "Le code d'installation est incorrect. Il est affiché dans la fenêtre où G-Risk a démarré, dans son fichier journal et dans setup-code.txt dans le dossier de données.",
 };

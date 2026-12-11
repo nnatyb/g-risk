@@ -1,0 +1,11 @@
+# Keep data, certificates and settings out of the Docker build.
+.git
+data
+certs
+g-risk.env
+g-risk.env.bak
+.env
+node_modules
+test
+docs
+.claude

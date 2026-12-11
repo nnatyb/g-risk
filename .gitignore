@@ -7,3 +7,7 @@ certs/
 node_modules/
 .DS_Store
 Thumbs.db
+
+# Written by scripts/setup.mjs
+.env
+g-risk.env.bak

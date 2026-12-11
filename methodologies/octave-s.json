@@ -28,7 +28,7 @@
     },
     "fields": [
       { "id": "description", "label": "Risk description", "type": "textarea", "required": true },
-      { "id": "critical_asset", "label": "Critical asset", "type": "text", "required": true },
+      { "id": "critical_asset", "fill": "asset", "label": "Critical asset", "type": "text", "required": true },
       { "id": "asset_category", "label": "Asset category", "type": "select", "options": ["Information", "Systems", "Applications", "People"] },
       { "id": "access_path", "label": "Access path", "type": "select", "options": ["Network", "Physical", "Other problems (system, natural, third party)"] },
       { "id": "actor", "label": "Actor", "type": "select", "options": ["Inside", "Outside", "Not applicable"] },

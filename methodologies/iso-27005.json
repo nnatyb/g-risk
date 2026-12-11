@@ -32,8 +32,8 @@
     "fields": [
       { "id": "description", "label": "Risk description", "type": "textarea", "required": true },
       { "id": "approach", "label": "Identification approach", "type": "select", "options": ["Asset-based", "Event-based"] },
-      { "id": "asset", "label": "Asset", "type": "text", "help": "Primary (information, processes) or supporting (hardware, software, people, sites) asset." },
-      { "id": "threat", "label": "Threat / risk source", "type": "text" },
+      { "id": "asset", "fill": "asset", "label": "Asset", "type": "text", "help": "Primary (information, processes) or supporting (hardware, software, people, sites) asset." },
+      { "id": "threat", "fill": "threat", "label": "Threat / risk source", "type": "text" },
       { "id": "vulnerability", "label": "Vulnerability", "type": "textarea" },
       { "id": "existing_controls", "label": "Existing controls", "type": "textarea" },
       { "id": "control_reference", "label": "ISO/IEC 27001 Annex A controls", "type": "text", "help": "e.g. 5.15, 8.7, 8.13" }

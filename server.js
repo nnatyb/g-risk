@@ -6,6 +6,7 @@ import https from 'node:https';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import crypto from 'node:crypto';
 
 import { openDatabase, Store } from './src/server/db.js';
 import { Router, HttpError, send, readJson, writeResult, SECURITY_HEADERS } from './src/server/http.js';
@@ -23,6 +24,7 @@ import { workspaceRoutes } from './src/server/routes/workspace.js';
 import { collabRoutes } from './src/server/routes/collab.js';
 import { methodologyRoutes } from './src/server/routes/methodologies.js';
 import { systemRoutes } from './src/server/routes/system.js';
+import { assetRoutes } from './src/server/routes/assets.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
@@ -35,21 +37,80 @@ if (major < 22 || (major === 22 && minor < 13)) {
 
 // ---------- configuration ----------
 const env = process.env;
+
+// When G-Risk runs in the background (Windows scheduled task), nobody sees the console: GRISK_LOG copies
+// everything it prints to a file. The file is renamed to .old once it passes 10 MB.
+if (env.GRISK_LOG) {
+  const logFile = path.resolve(ROOT, env.GRISK_LOG);
+  try {
+    fs.mkdirSync(path.dirname(logFile), { recursive: true });
+    if (fs.existsSync(logFile) && fs.statSync(logFile).size > 10 * 1024 * 1024) fs.renameSync(logFile, logFile + '.old');
+    for (const level of ['log', 'warn', 'error']) {
+      const original = console[level].bind(console);
+      console[level] = (...args) => {
+        original(...args);
+        const text = args.map((a) => (a instanceof Error ? a.stack : typeof a === 'string' ? a : JSON.stringify(a))).join(' ');
+        try {
+          fs.appendFileSync(logFile, `${new Date().toISOString()} ${text}\n`);
+        } catch {
+          /* the log must never stop G-Risk */
+        }
+      };
+    }
+  } catch (e) {
+    console.error(`  ! Cannot write the log file ${logFile}: ${e.message}`);
+  }
+}
+
 const tlsCert = env.GRISK_TLS_CERT;
 const tlsKey = env.GRISK_TLS_KEY;
+const tlsPfx = env.GRISK_TLS_PFX; // alternative: one .pfx/.p12 file, as Windows certificate tools export it
 const config = {
   port: Number(env.GRISK_PORT || env.PORT || 4380),
   host: env.GRISK_HOST || '127.0.0.1',
   dataDir: path.resolve(ROOT, env.GRISK_DATA || 'data'),
   publicUrl: (env.GRISK_PUBLIC_URL || '').replace(/\/+$/, ''),
-  https: Boolean(tlsCert && tlsKey),
+  https: Boolean((tlsCert && tlsKey) || tlsPfx),
   allowedHosts: (env.GRISK_ALLOWED_HOSTS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean),
   trustProxy: env.GRISK_TRUST_PROXY === '1',
 };
+const LOOPBACK = ['127.0.0.1', 'localhost', '::1'];
+// Other computers can reach G-Risk directly (shared mode) or through a reverse proxy.
+config.exposed = !LOOPBACK.includes(config.host) || config.trustProxy;
 config.listenUrl = `${config.https ? 'https' : 'http'}://${['0.0.0.0', '::'].includes(config.host) ? 'localhost' : config.host}:${config.port}`;
 
 // ---------- application context ----------
-const store = new Store(openDatabase(config.dataDir));
+let store;
+try {
+  store = new Store(openDatabase(config.dataDir));
+} catch (e) {
+  console.error(`\n  G-Risk cannot open its data folder ${config.dataDir}: ${e.message}`);
+  console.error('  Check that the folder exists and that the account running G-Risk may write to it.\n');
+  process.exit(1);
+}
+
+// First sign-in on a shared server: whoever opens the page first would become administrator, so the
+// first administrator must type a one-time setup code that only the person installing G-Risk can read
+// (server window, log file, or data/setup-code.txt). Not needed when G-Risk only answers on this computer.
+const setupCodeFile = path.join(config.dataDir, 'setup-code.txt');
+function prepareSetupCode() {
+  if (store.countUsers() > 0 || !config.exposed) {
+    fs.rmSync(setupCodeFile, { force: true });
+    return null;
+  }
+  try {
+    const existing = fs.readFileSync(setupCodeFile, 'utf8').trim();
+    if (/^[A-Z0-9]{4}(-[A-Z0-9]{4}){2}$/.test(existing)) return existing;
+  } catch {
+    /* no code yet */
+  }
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O or 1/I to misread
+  const raw = Array.from(crypto.randomBytes(12), (b) => alphabet[b % alphabet.length]).join('');
+  const code = raw.match(/.{4}/g).join('-');
+  fs.writeFileSync(setupCodeFile, code + '\n', { mode: 0o600 });
+  return code;
+}
+let setupCode = prepareSetupCode();
 const events = new EventHub();
 const iam = new Iam(store, { secureCookies: config.https || config.publicUrl.startsWith('https://') });
 
@@ -94,6 +155,23 @@ const orgDefaultLang = () => store.getSetting('branding', DEFAULT_BRANDING)?.def
 
 const ctx = {
   pkg: PKG,
+  setup: {
+    get required() {
+      return Boolean(setupCode);
+    },
+    // Constant-time comparison; spaces, dashes and letter case do not matter.
+    check(input) {
+      if (!setupCode) return true;
+      const norm = (x) => String(x ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+      const a = Buffer.from(norm(input).padEnd(12, '#').slice(0, 64));
+      const b = Buffer.from(norm(setupCode).padEnd(12, '#'));
+      return a.length === b.length && crypto.timingSafeEqual(a, b);
+    },
+    done() {
+      setupCode = null;
+      fs.rmSync(setupCodeFile, { force: true });
+    },
+  },
   catalog,
   /**
    * Language of a request: the one the page is showing (X-GRisk-Lang header, or the grisk_lang cookie for
@@ -148,8 +226,10 @@ const ctx = {
     return `${proto}://${req.headers.host}`;
   },
   // Load a register the signed-in user can access with at least `needed` role.
-  registerAccess(auth, registerId, needed) {
-    const reg = store.getRegister(registerId);
+  // kind: 'risk' (default), 'asset', or 'any' for features both kinds share (sharing, discussion, activity).
+  registerAccess(auth, registerId, needed, kind = 'risk') {
+    const found = store.getRegister(registerId);
+    const reg = found && (kind === 'any' || found.kind === kind) ? found : null;
     const role = reg ? iam.registerRole(auth.user, reg.id) : null;
     if (!reg || !role) throw new HttpError(404, 'Register not found, or it has not been shared with you');
     if (!iam.atLeast(role, needed)) {
@@ -166,6 +246,7 @@ workspaceRoutes(router, ctx);
 collabRoutes(router, ctx);
 methodologyRoutes(router, ctx);
 systemRoutes(router, ctx);
+assetRoutes(router, ctx);
 
 // ---------- request guard ----------
 // Refuse requests addressed to unexpected host names (DNS rebinding) and cross-site writes (CSRF):
@@ -277,14 +358,38 @@ async function handle(req, res) {
   }
 }
 
-const server = config.https
-  ? https.createServer({ cert: fs.readFileSync(path.resolve(ROOT, tlsCert)), key: fs.readFileSync(path.resolve(ROOT, tlsKey)) }, handle)
-  : http.createServer(handle);
+function tlsOptions() {
+  const read = (file, what) => {
+    const p = path.resolve(ROOT, file);
+    try {
+      return fs.readFileSync(p);
+    } catch (e) {
+      console.error(`\n  G-Risk cannot read the HTTPS ${what} ${p}: ${e.code === 'ENOENT' ? 'the file does not exist' : e.message}.`);
+      console.error('  Check GRISK_TLS_CERT and GRISK_TLS_KEY (or GRISK_TLS_PFX) in g-risk.env, or run the setup again: node scripts/setup.mjs\n');
+      process.exit(1);
+    }
+  };
+  const options = tlsPfx
+    ? { pfx: read(tlsPfx, 'certificate file'), passphrase: env.GRISK_TLS_PFX_PASSWORD ?? '' }
+    : { cert: read(tlsCert, 'certificate'), key: read(tlsKey, 'private key') };
+  try {
+    https.createServer(options).close();
+  } catch (e) {
+    console.error(`\n  The HTTPS certificate and private key cannot be used together: ${e.message}.`);
+    console.error('  Make sure GRISK_TLS_KEY is the key of the certificate in GRISK_TLS_CERT, in PEM format, or that GRISK_TLS_PFX_PASSWORD is the password of the .pfx file.\n');
+    process.exit(1);
+  }
+  return options;
+}
+
+const server = config.https ? https.createServer(tlsOptions(), handle) : http.createServer(handle);
 
 setInterval(() => store.purgeSessions(), 3600_000).unref();
 
 server.on('error', (e) => {
-  if (e.code === 'EADDRINUSE') console.error(`\n  Port ${config.port} is already in use. Set GRISK_PORT to another number in g-risk.env.\n`);
+  if (e.code === 'EADDRINUSE') console.error(`\n  Port ${config.port} is already in use, perhaps by another copy of G-Risk or a web server. Stop it, or set GRISK_PORT to another number in g-risk.env.\n`);
+  else if (e.code === 'EACCES') console.error(`\n  This account may not use port ${config.port}. Ports below 1024 need extra rights on Linux and macOS: see "Port 443" in docs/DEPLOYMENT.md, or use a port such as 4380.\n`);
+  else if (e.code === 'EADDRNOTAVAIL') console.error(`\n  This computer has no network address ${config.host}. Set GRISK_HOST to 0.0.0.0 (all addresses) or 127.0.0.1 (this computer only) in g-risk.env.\n`);
   else console.error(e);
   process.exit(1);
 });
@@ -295,8 +400,12 @@ server.listen(config.port, config.host, () => {
   console.log(`  Open ${url} in your browser.`);
   console.log(`  Data folder: ${config.dataDir}`);
   console.log(`  ${ctx.builtins.length} built-in methodologies loaded. Press Ctrl+C to stop.`);
-  if (store.countUsers() === 0) console.log('  First run: the browser will ask you to create the administrator account.');
-  if (!['127.0.0.1', 'localhost', '::1'].includes(config.host)) {
+  if (setupCode) {
+    console.log('  First run: open the address above and create the administrator account.');
+    console.log(`  The page asks for this one-time setup code: ${setupCode}`);
+    console.log(`  (also saved in ${setupCodeFile} until the administrator is created)`);
+  } else if (store.countUsers() === 0) console.log('  First run: the browser will ask you to create the administrator account.');
+  if (!LOOPBACK.includes(config.host)) {
     console.log(`  Shared mode: reachable from other computers on your network${config.https ? ' over HTTPS' : ''}.`);
     if (!config.https && !config.publicUrl.startsWith('https://')) console.warn('  ! Without HTTPS, passwords cross the network unencrypted. Set GRISK_TLS_CERT and GRISK_TLS_KEY, or put G-Risk behind an HTTPS reverse proxy.');
   }

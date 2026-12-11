@@ -5,10 +5,11 @@ import path from 'node:path';
 import os from 'node:os';
 import { HttpError, rawResponse } from '../http.js';
 import { validateMethodology } from '../../core/validate.js';
+import { normalizeAssetConfig } from '../../core/assets.js';
 import { registerStats, topRisks, currentResult, resultOf, formatScore } from '../../core/stats.js';
 import { renderReport, sanitizeBranding, DEFAULT_BRANDING } from '../report.js';
 import { PROVIDERS, DEFAULT_AI, TASKS, publicAiSettings, buildRequest, runTask } from '../ai.js';
-import { cleanRisk, scoreRisk } from '../services.js';
+import { cleanRisk, scoreRisk, assetRegisterView } from '../services.js';
 
 function csvCell(v) {
   let s = String(v ?? '');
@@ -16,7 +17,7 @@ function csvCell(v) {
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
-function registerCsv(reg, risks, t) {
+function registerCsv(reg, risks, t, assets = null) {
   const m = reg.methodology;
   const c = m.components;
   const phases = Object.fromEntries(c.process.phases.map((p) => [p.id, p.name]));
@@ -29,6 +30,7 @@ function registerCsv(reg, risks, t) {
   };
   const header = [
     t('Ref'), t('Title'), t('Status'), t('Owner'), t('Process phase'), t('Next review'),
+    ...(assets ? [t('Assets')] : []),
     ...c.fields.map((f) => f.label),
     ...c.factors.map((f) => t('Inherent: {factor}', { factor: f.label })), t('Inherent score'), t('Inherent level'),
     t('Treatment'), t('Treatment plan'), t('Action owner'), t('Due'), t('Cost'),
@@ -39,6 +41,7 @@ function registerCsv(reg, risks, t) {
     const rs = resultOf(r, 'residual');
     return [
       r.ref, r.title, r.status, r.owner, phases[r.stage] ?? r.stage, r.review_date,
+      ...(assets ? [(r.asset_ids ?? []).map((id) => assets.get(id)).filter(Boolean).map((a) => `${a.ref} ${a.name}`).join('; ')] : []),
       ...c.fields.map((f) => r.data?.[f.id] ?? ''),
       ...c.factors.map((f) => fv(ih, f)), ih ? formatScore(m, ih, t) : '', ih?.band?.label ?? '',
       treatments[r.treatment?.option] ?? '', r.treatment?.plan ?? '', r.treatment?.owner ?? '', r.treatment?.due ?? '', r.treatment?.cost ?? '',
@@ -190,7 +193,8 @@ export function systemRoutes(router, ctx) {
     if (url.searchParams.get('format') === 'json') {
       return rawResponse(JSON.stringify({ generator: `G-Risk ${ctx.pkg.version}`, exportedAt: new Date().toISOString(), register: reg, risks }, null, 2), 'application/json', { file: `${fileSafe(reg.name)}.json` });
     }
-    return rawResponse(registerCsv(reg, risks, makeT(lang)), 'text/csv; charset=utf-8', { file: `${fileSafe(reg.name)}.csv` });
+    const view = reg.asset_register_id ? assetRegisterView(store, reg.asset_register_id) : null;
+    return rawResponse(registerCsv(reg, risks, makeT(lang), view ? new Map(view.assets.map((a) => [a.id, a])) : null), 'text/csv; charset=utf-8', { file: `${fileSafe(reg.name)}.csv` });
   });
 
   router.get('/api/registers/:id/report', async ({ req, params, auth, url }) => {
@@ -200,6 +204,17 @@ export function systemRoutes(router, ctx) {
     const download = url.searchParams.get('download') === '1';
     const base = `/api/registers/${reg.id}/report`;
     const q = `lang=${lang}${url.searchParams.get('maps') === '0' ? '&maps=0' : ''}`;
+    const view = reg.asset_register_id ? assetRegisterView(store, reg.asset_register_id) : null;
+    const t = makeT(lang);
+    const used = new Set(risks.flatMap((r) => r.asset_ids ?? []));
+    const assets = view
+      ? {
+          name: view.reg.name,
+          total: view.assets.filter((a) => a.status !== 'retired').length,
+          covered: view.assets.filter((a) => a.status !== 'retired' && used.has(a.id)).length,
+          assets: view.assets.map((a) => ({ id: a.id, ref: a.ref, name: a.name, status: a.status, typeLabel: t(view.config.types.find((x) => x.id === a.type)?.label ?? a.type), criticalityLabel: a.effective_criticality ? t(view.config.scale[a.effective_criticality - 1]?.label) : '—' })),
+        }
+      : null;
     const html = await renderReport({
       register: reg,
       risks,
@@ -207,6 +222,7 @@ export function systemRoutes(router, ctx) {
       options: {
         preparedFor: auth.user.display_name,
         includeMaps: url.searchParams.get('maps') !== '0',
+        assets,
         lang,
         toolbar: !download && format === 'html' ? { doc: `${base}?format=doc&download=1&${q}`, html: `${base}?format=html&download=1&${q}` } : null,
       },
@@ -223,14 +239,17 @@ export function systemRoutes(router, ctx) {
   // ----- backup & restore (administrators) -----
   router.get('/api/backup', A, ({ auth }) => {
     const registers = store.listRegisters().map((r) => store.getRegister(r.id));
+    const comments = (id) => store.db.prepare('SELECT * FROM comments WHERE register_id = ?').all(id);
+    const assetRegisters = store.listRegisters('asset').map((r) => store.getRegister(r.id));
     const backup = {
       generator: `G-Risk ${ctx.pkg.version}`,
       createdAt: new Date().toISOString(),
-      note: 'Contains registers, risks, comments, custom methodologies, groups, sharing and branding. User passwords, sessions and secrets are not included.',
+      note: 'Contains asset registers and assets, risk registers, risks, comments, custom methodologies, groups, sharing and branding. User passwords, sessions and secrets are not included.',
       methodologies: store.listMethodologies(),
       groups: store.listGroups().map((g) => ({ ...g, members: store.groupMembers(g.id).map((m) => m.id) })),
       users: store.listUsers().map(({ id, username, email, display_name, source, role }) => ({ id, username, email, display_name, source, role })),
-      registers: registers.map((r) => ({ ...r, risks: store.listRisks(r.id), members: store.listMembers(r.id), comments: store.db.prepare('SELECT * FROM comments WHERE register_id = ?').all(r.id) })),
+      assetRegisters: assetRegisters.map((r) => ({ ...r, assets: store.listAssets(r.id), supports: store.listSupports(r.id), members: store.listMembers(r.id), comments: comments(r.id) })),
+      registers: registers.map((r) => ({ ...r, risks: store.listRisks(r.id), members: store.listMembers(r.id), comments: comments(r.id) })),
       settings: { branding: store.getSetting('branding', DEFAULT_BRANDING) },
     };
     store.audit({ userId: auth.user.id, entity: 'system', entityId: 'backup', action: 'backup' });
@@ -240,7 +259,19 @@ export function systemRoutes(router, ctx) {
   router.post('/api/restore', { auth: 'admin', limit: 200_000_000 }, async ({ auth, body }) => {
     const b = await body();
     if (!Array.isArray(b.registers) || !Array.isArray(b.methodologies)) throw new HttpError(400, 'This is not a G-Risk backup file');
-    const counts = { methodologies: 0, registers: 0, risks: 0, comments: 0 };
+    const counts = { methodologies: 0, assetRegisters: 0, assets: 0, registers: 0, risks: 0, comments: 0 };
+    const known = (id) => (id && store.getUser(id) ? id : null);
+    const restoreShared = (reg) => {
+      for (const m of reg.members ?? []) {
+        const exists = m.principal_type === 'user' ? store.getUser(m.principal_id) : store.getGroup(m.principal_id);
+        if (exists) store.setMember(reg.id, m.principal_type, m.principal_id, m.role);
+      }
+      for (const c of reg.comments ?? []) {
+        if (!store.getUser(c.user_id)) continue;
+        store.db.prepare('INSERT OR IGNORE INTO comments (id, register_id, risk_id, user_id, body, created_at, edited_at) VALUES (?,?,?,?,?,?,?)').run(c.id, reg.id, c.risk_id && store.getRisk(c.risk_id) ? c.risk_id : null, c.user_id, String(c.body).slice(0, 10000), c.created_at, c.edited_at ?? null);
+        counts.comments++;
+      }
+    };
     try {
       store.tx(() => {
         for (const doc of b.methodologies) {
@@ -249,30 +280,39 @@ export function systemRoutes(router, ctx) {
             counts.methodologies++;
           }
         }
+        // Asset registers first: risk registers and risks link to them.
+        for (const ar of Array.isArray(b.assetRegisters) ? b.assetRegisters : []) {
+          if (!ar?.id || !ar.name) continue;
+          if (store.getRegister(ar.id)) store.deleteRegister(ar.id, auth.user.id);
+          store.createRegister({ id: ar.id, kind: 'asset', name: String(ar.name).slice(0, 200), description: ar.description ?? '', owner: ar.owner ?? '', config: normalizeAssetConfig(ar.config), userId: auth.user.id });
+          counts.assetRegisters++;
+          const ids = new Set();
+          for (const a of ar.assets ?? []) {
+            if (!a?.id || !a.name || store.getAsset(a.id)) continue;
+            store.saveAsset({ ...a, register_id: ar.id, owner_id: known(a.owner_id), supported_by: undefined }, auth.user.id, { audit: false });
+            ids.add(a.id);
+            counts.assets++;
+          }
+          for (const s of ar.supports ?? []) if (ids.has(s.asset_id) && ids.has(s.supported_by)) store.db.prepare('INSERT OR IGNORE INTO asset_supports (asset_id, supported_by) VALUES (?, ?)').run(s.asset_id, s.supported_by);
+          restoreShared(ar);
+        }
         for (const reg of b.registers) {
           if (!reg?.id || !reg.methodology || !validateMethodology(reg.methodology).valid) continue;
           if (store.getRegister(reg.id)) store.deleteRegister(reg.id, auth.user.id);
-          store.createRegister({ ...reg, methodology: reg.methodology, userId: auth.user.id });
+          const assetRegisterId = reg.asset_register_id && store.getRegister(reg.asset_register_id)?.kind === 'asset' ? reg.asset_register_id : null;
+          store.createRegister({ id: reg.id, name: reg.name, description: reg.description ?? '', scope: reg.scope ?? '', owner: reg.owner ?? '', methodology: reg.methodology, assetRegisterId, userId: auth.user.id });
           store.updateRegister(reg.id, { summary: reg.summary ?? '' }, auth.user.id);
-          for (const m of reg.members ?? []) {
-            const exists = m.principal_type === 'user' ? store.getUser(m.principal_id) : store.getGroup(m.principal_id);
-            if (exists) store.setMember(reg.id, m.principal_type, m.principal_id, m.role);
-          }
           counts.registers++;
           const fresh = store.getRegister(reg.id);
           for (const risk of reg.risks ?? []) {
-            const known = (id) => (id && store.getUser(id) ? id : null);
-            const input = { ...risk, owner_id: known(risk.owner_id), treatment: { ...(risk.treatment ?? {}), owner_id: known(risk.treatment?.owner_id) } };
+            const assetIds = (risk.asset_ids ?? []).filter((id) => assetRegisterId && store.getAsset(id)?.register_id === assetRegisterId);
+            const input = { ...risk, asset_ids: assetIds, owner_id: known(risk.owner_id), treatment: { ...(risk.treatment ?? {}), owner_id: known(risk.treatment?.owner_id) } };
             const clean = cleanRisk(store, input, { ...input, id: risk.id }, fresh);
             clean.ref = risk.ref;
             store.saveRisk(scoreRisk(fresh.methodology, clean), auth.user.id);
             counts.risks++;
           }
-          for (const c of reg.comments ?? []) {
-            if (!store.getUser(c.user_id)) continue;
-            store.db.prepare('INSERT OR IGNORE INTO comments (id, register_id, risk_id, user_id, body, created_at, edited_at) VALUES (?,?,?,?,?,?,?)').run(c.id, reg.id, c.risk_id && store.getRisk(c.risk_id) ? c.risk_id : null, c.user_id, String(c.body).slice(0, 10000), c.created_at, c.edited_at ?? null);
-            counts.comments++;
-          }
+          restoreShared(reg);
         }
         if (b.settings?.branding) store.setSetting('branding', sanitizeBranding(b.settings.branding), auth.user.id);
       });

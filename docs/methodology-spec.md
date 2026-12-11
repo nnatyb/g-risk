@@ -37,6 +37,7 @@ These describe a risk. Each field is shown in the risk form and in the reports.
 
 - `type` is one of `text`, `textarea`, `select`, `number`, `date`.
 - `select` fields also need `"options": ["A", "B"]`.
+- `fill` (optional) lets G-Risk fill the field when risks are created from an asset register: `asset` (names of the risk's assets), `primaryAsset` (the primary assets, found through dependencies when the risk is on supporting assets), `supportingAsset`, `assetType` or `threat`. For a `select` field, the value is used only if it matches an option. See [assets.md](assets.md).
 
 ## Factors
 

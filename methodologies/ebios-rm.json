@@ -28,9 +28,9 @@
     },
     "fields": [
       { "id": "description", "label": "Risk description", "type": "textarea", "required": true },
-      { "id": "business_value", "label": "Business value", "type": "text", "help": "Process or information essential to the mission." },
-      { "id": "supporting_assets", "label": "Supporting assets", "type": "text" },
-      { "id": "feared_event", "label": "Feared event", "type": "textarea", "help": "e.g. leak of customer data, unavailability of the payment service." },
+      { "id": "business_value", "fill": "primaryAsset", "label": "Business value", "type": "text", "help": "Process or information essential to the mission." },
+      { "id": "supporting_assets", "fill": "supportingAsset", "label": "Supporting assets", "type": "text" },
+      { "id": "feared_event", "fill": "threat", "label": "Feared event", "type": "textarea", "help": "e.g. leak of customer data, unavailability of the payment service." },
       { "id": "risk_origin", "label": "Risk origin (RO)", "type": "select", "options": ["State-sponsored", "Organized crime", "Terrorist", "Activist", "Specialized outfit (mercenary)", "Amateur", "Avenger", "Pathological attacker", "Competitor", "Malicious insider", "Other"] },
       { "id": "target_objective", "label": "Target objective (TO)", "type": "text", "help": "What the risk origin wants to achieve, e.g. espionage, lucrative gain, sabotage." },
       { "id": "ecosystem_path", "label": "Ecosystem attack path", "type": "textarea", "help": "Stakeholders (suppliers, partners, clients) used as a route to the target." },

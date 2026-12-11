@@ -28,7 +28,7 @@
     },
     "fields": [
       { "id": "description", "label": "Loss scenario", "type": "textarea", "required": true, "help": "Who could do what to which asset, with what effect." },
-      { "id": "asset", "label": "Asset at risk", "type": "text" },
+      { "id": "asset", "fill": "asset", "label": "Asset at risk", "type": "text" },
       { "id": "threat_community", "label": "Threat community", "type": "text", "help": "e.g. cyber criminals, privileged insiders, system failure." },
       { "id": "threat_type", "label": "Threat type", "type": "select", "options": ["Malicious", "Error", "Failure", "Natural"] },
       { "id": "effect", "label": "Effect", "type": "select", "options": ["Confidentiality", "Integrity", "Availability"] },

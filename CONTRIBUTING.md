@@ -16,7 +16,8 @@ Thank you for helping. A few principles keep G-Risk easy to deploy and to trust.
 | `public/` | The browser application: plain ES modules, no build step. |
 | `methodologies/` | Built-in methodologies. See `docs/methodology-spec.md`. |
 | `test/` | `node:test` suites: core engine, identity (with mock LDAP and OIDC servers), end-to-end API. |
-| `deploy/` | Service definitions for Windows and Linux. |
+| `deploy/` | Install scripts for a Windows or Linux service, and the systemd unit. |
+| `scripts/` | Guided setup (`setup.mjs`) and the translation check. |
 
 ## Translations
 

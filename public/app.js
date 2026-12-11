@@ -4,6 +4,7 @@ import { html, raw, mount, $, on, toast } from './lib/dom.js';
 import { state, emitLive, onLive, parseHash, go, clearScoped, avatar, timeAgo, announcePath, getDirectory } from './lib/shell.js';
 import { renderDashboard } from './views/dashboard.js';
 import { renderRegisters, renderRegister } from './views/registers.js';
+import { renderAssetRegisters, renderAssetRegister, renderAsset } from './views/assets.js';
 import { renderRisk } from './views/risk.js';
 import { renderLibrary, renderMethodology, renderGuide, renderComposer } from './views/methodologies.js';
 import { renderAdmin } from './views/admin.js';
@@ -19,6 +20,9 @@ const ROUTES = [
   [/^\/registers$/, renderRegisters],
   [/^\/registers\/([\w-]+)$/, renderRegister],
   [/^\/registers\/([\w-]+)\/risks\/(new|[\w-]+)$/, renderRisk],
+  [/^\/assets$/, renderAssetRegisters],
+  [/^\/assets\/([\w-]+)$/, renderAssetRegister],
+  [/^\/assets\/([\w-]+)\/a\/([\w-]+)$/, renderAsset],
   [/^\/methodologies$/, renderLibrary],
   [/^\/methodologies\/([\w-]+)$/, renderMethodology],
   [/^\/guide$/, renderGuide],
@@ -41,7 +45,7 @@ async function boot() {
     langReady = true;
   }
   applyBranding(branding);
-  if (status.setupRequired) return setupScreen(branding);
+  if (status.setupRequired) return setupScreen(branding, status.setupCodeRequired);
   if (status.mfaPending) return mfaScreen(branding);
   if (!status.user) return loginScreen(status, branding);
   state.me = await api.get('/api/me');
@@ -134,13 +138,14 @@ function mfaScreen(b) {
   });
 }
 
-function setupScreen(b) {
+function setupScreen(b, needCode) {
   bare(html`<div class="auth"><div class="auth-box wide">
     ${authLogo(b)}
     <h2>${t('Welcome to G-Risk')}</h2>
     <p class="muted">${t("Create the administrator account. You can add colleagues, groups and your organization's sign-in (Active Directory, LDAP, Microsoft 365, ADFS, Keycloak…) afterwards.")}</p>
     <div id="setup-err"></div>
     <form id="setup">
+      ${needCode ? html`<label class="field"><span>${t('Setup code')}</span><input type="text" name="setupCode" required autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX" style="font-family:var(--mono, monospace);letter-spacing:.08em"><div class="help">${t('This server is shared, so only the person who installed it can create the administrator. The code is shown in the window where G-Risk started, in its log file, and in setup-code.txt in the data folder.')}</div></label>` : ''}
       <label class="field"><span>${t('Organization name')}</span><input type="text" name="orgName" placeholder="${t('Acme Ltd')}" value="${b.orgName ?? ''}"><div class="help">${t('Shown on the sign-in page and on reports. You can change it later.')}</div></label>
       <div class="grid2">
         <label class="field"><span>${t('Your name')}</span><input type="text" name="displayName" required autocomplete="name"></label>
@@ -241,6 +246,7 @@ function renderSidebar(b) {
     <div class="nav-label">${t('Workspace')}</div>
     <ul class="nav">
       ${item('#/', '⌂', t('Home'))}
+      ${item('#/assets', '◫', t('Asset registers'))}
       ${item('#/registers', '▤', t('Risk registers'))}
     </ul>
     <div class="nav-label">${t('Methodologies')}</div>

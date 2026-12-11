@@ -30,7 +30,7 @@
     },
     "fields": [
       { "id": "hazard", "label": "Hazard", "type": "text", "required": true },
-      { "id": "top_event", "label": "Top event", "type": "text", "required": true },
+      { "id": "top_event", "fill": "threat", "label": "Top event", "type": "text", "required": true },
       { "id": "threats", "label": "Threats (causes)", "type": "textarea" },
       { "id": "preventive_barriers", "label": "Preventive barriers", "type": "textarea" },
       { "id": "consequences", "label": "Consequences", "type": "textarea" },

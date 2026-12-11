@@ -6,6 +6,7 @@
 
 - **12 méthodologies intégrées :** FAIR, EBIOS Risk Manager, ISO/IEC 27005, OCTAVE-S, OCTAVE Allegro, MEHARI, ISO 31000, NIST SP 800-30, COSO ERM, AMDEC (FMEA), Bow-tie et une grille 3×3 simplifiée.
 - **Composez la vôtre :** prenez le processus d'une méthodologie, les facteurs d'une autre, et la cotation et les niveaux de risque d'une troisième. G-Risk vérifie que les éléments sont compatibles entre eux et consigne l'origine de chacun.
+- **Registres des actifs et approche par les actifs :** créez l'inventaire de ce qui a de la valeur pour vous, ou importez-le depuis un tableur (CSV ou Excel) ou un export de votre CMDB. Valorisez chaque actif en confidentialité, intégrité et disponibilité (ou selon vos propres critères) ; les actifs supports héritent de la valeur des processus et informations qui en dépendent. Sélectionnez ensuite des actifs et des menaces pour créer des brouillons de risques dont les champs de la méthodologie et l'impact sont déjà remplis, et voyez quels actifs critiques ne sont encore couverts par aucun risque. Voir [docs/fr/assets.md](docs/fr/assets.md).
 - **Guide de sélection :** répondez à six questions pour obtenir une recommandation classée et des hybrides suggérés, par exemple des scénarios EBIOS RM avec une quantification FAIR.
 - **Des cartes mentales partout :** chaque méthodologie, chaque registre, chaque risque et l'ensemble du portefeuille disposent d'une carte mentale interactive présentant chaque activité et son statut (terminée, à faire, à surveiller, urgente). Cliquez sur une branche pour y accéder, ou exportez la carte en SVG ou en PNG.
 - **Collaboration :**
@@ -53,12 +54,17 @@ Pour arrêter G-Risk, fermez la fenêtre ou appuyez sur Ctrl+C. Vos données res
 
 ## Le partager avec votre organisation
 
-Installez G-Risk une seule fois sur un serveur et laissez chacun l'utiliser depuis son navigateur. Le document [docs/fr/DEPLOYMENT.md](docs/fr/DEPLOYMENT.md) vous guide pour :
+Installez G-Risk une seule fois sur un serveur et laissez chacun l'utiliser depuis son navigateur, en 30 minutes environ :
 
-- Exécuter G-Risk comme service Windows, service systemd Linux ou conteneur Docker.
-- Activer HTTPS, avec votre propre certificat ou votre proxy inverse existant.
-- Connecter **Active Directory / LDAP**, **Microsoft 365 (Entra ID)**, **ADFS** ou **Keycloak**.
-- Gérer les sauvegardes et les mises à niveau.
+1. **Installation guidée :** double-cliquez sur `setup.bat` sous Windows, ou exécutez `node scripts/setup.mjs`. Elle demande le nom du serveur et la façon de gérer HTTPS, écrit les paramètres et les vérifie.
+2. **Script d'installation :** une seule commande exécute G-Risk en arrière-plan comme service Windows, service systemd Linux ou conteneur Docker. Il ouvre le port dans le pare-feu et vérifie que G-Risk répond.
+3. **Première connexion :** ouvrez l'adresse et créez l'administrateur avec le code d'installation à usage unique affiché par le script, afin que personne d'autre sur le réseau ne puisse s'approprier une nouvelle installation.
+
+Le document [docs/fr/DEPLOYMENT.md](docs/fr/DEPLOYMENT.md) donne les détails :
+
+- HTTPS avec un certificat temporaire créé par l'installation, le certificat de votre organisation (PEM ou .pfx), ou votre proxy inverse existant.
+- La connexion à **Active Directory / LDAP**, **Microsoft 365 (Entra ID)**, **ADFS** ou **Keycloak**.
+- Les sauvegardes, les mises à niveau, le dépannage et la désinstallation.
 
 G-Risk fonctionne entièrement hors ligne sur votre réseau interne. Une exception : la connexion Microsoft 365 / Entra ID exige que les navigateurs et le serveur puissent joindre `login.microsoftonline.com`. Si vos comptes Microsoft 365 sont synchronisés depuis un Active Directory local, connectez plutôt cet annuaire en LDAP : les utilisateurs gardent le même identifiant et le même mot de passe, et aucun accès à Internet n'est nécessaire.
 

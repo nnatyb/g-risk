@@ -1,18 +1,26 @@
-# docker compose up -d   →  G-Risk at http://<this-server>:4380
+# G-Risk in Docker. First run "node scripts/setup.mjs" (choose Docker), then:
+#   docker compose up -d --build        start, and restart automatically with Docker
+#   docker compose logs g-risk          messages, including the one-time setup code
+#   docker compose down                 stop (your data stays in the g-risk-data volume)
 services:
   g-risk:
     build: .
     image: g-risk:local
     restart: unless-stopped
     ports:
-      - "4380:4380"
+      # The port people use on this server (set by the setup in .env), forwarded to G-Risk inside the container.
+      - "${GRISK_PUBLISHED_PORT:-4380}:4380"
+    env_file:
+      - path: g-risk.env
+        required: false
+    environment:
+      # Fixed inside the container, whatever g-risk.env says.
+      GRISK_HOST: "0.0.0.0"
+      GRISK_PORT: "4380"
+      GRISK_DATA: /data
+      GRISK_LOG: ""
     volumes:
       - g-risk-data:/data
-      # - ./certs:/certs:ro            # for built-in HTTPS
-    environment:
-      GRISK_PUBLIC_URL: "http://localhost:4380"   # the address people use, e.g. https://grisk.corp.local
-      # GRISK_ALLOWED_HOSTS: "grisk,grisk.corp.local"
-      # GRISK_TLS_CERT: /certs/grisk.crt
-      # GRISK_TLS_KEY: /certs/grisk.key
+      - ./certs:/app/certs:ro
 volumes:
   g-risk-data:

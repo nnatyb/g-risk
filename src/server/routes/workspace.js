@@ -4,7 +4,8 @@ import { HttpError } from '../http.js';
 import { L, makeT } from '../../core/i18n.js';
 import { REGISTER_ROLES } from '../iam/iam.js';
 import { registerStats } from '../../core/stats.js';
-import { cleanRisk, scoreRisk, mentionedUserIds } from '../services.js';
+import { cleanRisk, scoreRisk, mentionedUserIds, assetRegisterView, assetSummary } from '../services.js';
+import { THREATS, suggestImpact, fieldFill } from '../../core/assets.js';
 
 export function workspaceRoutes(router, ctx) {
   const { store, iam, events, notifier } = ctx;
@@ -18,7 +19,7 @@ export function workspaceRoutes(router, ctx) {
     return store
       .listRegisters()
       .filter((r) => !ids || ids.has(r.id))
-      .map((r) => ({ ...r, methodology_name: ctx.catalog[lang]?.[r.methodology_id]?.name || r.methodology_name, myRole: iam.registerRole(auth.user, r.id) }));
+      .map((r) => ({ ...r, methodology_name: ctx.catalog[lang]?.[r.methodology_id]?.name || r.methodology_name, asset_register_name: r.asset_register_id ? store.getRegister(r.asset_register_id)?.name ?? null : null, myRole: iam.registerRole(auth.user, r.id) }));
   });
 
   router.post('/api/registers', async ({ auth, body }) => {
@@ -27,7 +28,9 @@ export function workspaceRoutes(router, ctx) {
     if (!String(b.name ?? '').trim()) throw new HttpError(400, 'A register name is required');
     const m = ctx.findMethodology(b.methodologyId);
     if (!m) throw new HttpError(400, 'Choose a methodology');
+    const assetRegisterId = linkableAssetRegister(auth, b.assetRegisterId);
     return store.createRegister({
+      assetRegisterId,
       id: crypto.randomUUID(),
       name: String(b.name).trim().slice(0, 200),
       description: String(b.description ?? '').slice(0, 5000),
@@ -38,12 +41,40 @@ export function workspaceRoutes(router, ctx) {
     });
   });
 
+  // An asset register a risk register may work from: '' or null unlinks; otherwise the person must be able to read it.
+  function linkableAssetRegister(auth, id) {
+    if (!id) return null;
+    ctx.registerAccess(auth, String(id), 'viewer', 'asset');
+    return String(id);
+  }
+
+  // The linked asset register as risk register members see it: every asset's summary, the dependencies and settings.
+  function assetContext(reg) {
+    const view = reg.asset_register_id ? assetRegisterView(store, reg.asset_register_id) : null;
+    if (!view) return null;
+    // Which methodology fields assets and threats can fill (fields keep the marks of the built-in they come from).
+    const fill = {};
+    for (const f of reg.methodology.components.fields) {
+      const kind = f.fill ?? builtinFill()[f.id];
+      if (kind) fill[f.id] = kind;
+    }
+    return { id: view.reg.id, name: view.reg.name, config: view.config, assets: view.assets.map(assetSummary), supports: view.supports, fill };
+  }
+  let fillCache = null;
+  function builtinFill() {
+    if (!fillCache) {
+      fillCache = {};
+      for (const bi of ctx.builtins) for (const f of bi.components.fields) if (f.fill && !fillCache[f.id]) fillCache[f.id] = f.fill;
+    }
+    return fillCache;
+  }
+
   router.get('/api/registers/:id', ({ req, params, auth }) => {
     const { reg, role } = ctx.registerAccess(auth, params.id, 'viewer');
     const lang = ctx.lang(req, auth);
     const local = ctx.localizeRegister(reg, lang);
     const risks = store.listRisks(reg.id).map((r) => ctx.localizeRisk(r, local.methodology));
-    return { ...local, risks, stats: registerStats(local.methodology, risks, makeT(lang)), myRole: role, members: store.listMembers(reg.id) };
+    return { ...local, risks, stats: registerStats(local.methodology, risks, makeT(lang)), myRole: role, members: store.listMembers(reg.id), assetRegister: assetContext(reg) };
   });
 
   router.put('/api/registers/:id', async ({ params, auth, body }) => {
@@ -51,6 +82,11 @@ export function workspaceRoutes(router, ctx) {
     const b = await body();
     const fields = {};
     for (const k of ['name', 'description', 'scope', 'owner', 'summary']) if (typeof b[k] === 'string') fields[k] = b[k].slice(0, 20000);
+    if (b.assetRegisterId !== undefined) {
+      fields.asset_register_id = linkableAssetRegister(auth, b.assetRegisterId);
+      // Links to assets of the previous asset register no longer apply.
+      if (fields.asset_register_id !== reg.asset_register_id) store.db.prepare('DELETE FROM risk_assets WHERE risk_id IN (SELECT id FROM risks WHERE register_id = ?)').run(reg.id);
+    }
     const out = store.updateRegister(reg.id, fields, auth.user.id);
     publishRegister(reg.id, 'register', { by: auth.user.display_name });
     return out;
@@ -63,18 +99,18 @@ export function workspaceRoutes(router, ctx) {
   });
 
   router.get('/api/registers/:id/activity', ({ params, auth }) => {
-    const { reg } = ctx.registerAccess(auth, params.id, 'viewer');
+    const { reg } = ctx.registerAccess(auth, params.id, 'viewer', 'any');
     return store.listAudit({ registerId: reg.id, limit: 200 });
   });
 
   // ----- sharing -----
   router.get('/api/registers/:id/members', ({ params, auth }) => {
-    const { reg } = ctx.registerAccess(auth, params.id, 'viewer');
+    const { reg } = ctx.registerAccess(auth, params.id, 'viewer', 'any');
     return store.listMembers(reg.id);
   });
 
   router.put('/api/registers/:id/members', async ({ params, auth, body }) => {
-    const { reg } = ctx.registerAccess(auth, params.id, 'owner');
+    const { reg } = ctx.registerAccess(auth, params.id, 'owner', 'any');
     const b = await body();
     if (!['user', 'group'].includes(b.type) || !REGISTER_ROLES[b.role]) throw new HttpError(400, 'Choose a person or group and a role');
     const target = b.type === 'user' ? store.getUser(b.id) : store.getGroup(b.id);
@@ -83,12 +119,12 @@ export function workspaceRoutes(router, ctx) {
     const name = target.display_name ?? target.name;
     store.audit({ userId: auth.user.id, registerId: reg.id, entity: 'member', entityId: b.id, action: 'share', summary: `${name} as ${b.role}` });
     const recipients = b.type === 'user' ? [b.id] : store.groupMembers(b.id).map((u) => u.id);
-    notifier.send(recipients, { type: 'share', title: L('{name} gave you {role} access to "{register}"', { name: auth.user.display_name, role: L(REGISTER_ROLES[b.role].label.toLowerCase()), register: reg.name }), link: `#/registers/${reg.id}`, actorId: auth.user.id });
+    notifier.send(recipients, { type: 'share', title: L('{name} gave you {role} access to "{register}"', { name: auth.user.display_name, role: L(REGISTER_ROLES[b.role].label.toLowerCase()), register: reg.name }), link: reg.kind === 'asset' ? `#/assets/${reg.id}` : `#/registers/${reg.id}`, actorId: auth.user.id });
     return store.listMembers(reg.id);
   });
 
   router.del('/api/registers/:id/members/:type/:principal', ({ params, auth }) => {
-    const { reg } = ctx.registerAccess(auth, params.id, 'owner');
+    const { reg } = ctx.registerAccess(auth, params.id, 'owner', 'any');
     const owners = store.listMembers(reg.id).filter((m) => m.role === 'owner');
     if (owners.length === 1 && owners[0].principal_id === params.principal) throw new HttpError(400, 'A register needs at least one owner');
     store.removeMember(reg.id, params.type, params.principal);
@@ -154,14 +190,73 @@ export function workspaceRoutes(router, ctx) {
     return { ok: true };
   });
 
+  // ----- asset-based assessment -----
+  // For each chosen asset and threat, a draft risk: fields filled from the assets and the threat, and the
+  // inherent impact suggested from the assets' (effective) values. Pairs already analyzed are skipped.
+  router.post('/api/registers/:id/assess-assets', async ({ req, params, auth, body }) => {
+    const { reg } = ctx.registerAccess(auth, params.id, 'contributor');
+    const view = reg.asset_register_id ? assetRegisterView(store, reg.asset_register_id) : null;
+    if (!view) throw new HttpError(400, 'Link this risk register to an asset register first (Settings tab)');
+    const b = await body();
+    const t = makeT(ctx.lang(req, auth));
+    const chosen = view.assets.filter((a) => (b.asset_ids ?? []).includes(a.id));
+    if (!chosen.length) throw new HttpError(400, 'Choose at least one asset');
+    const threats = [
+      ...THREATS.filter((x) => (b.threats ?? []).includes(x.id)).map((x) => ({ label: t(x.label), criteria: x.criteria, types: x.types })),
+      ...(b.custom_threats ?? []).map((x) => String(x ?? '').trim().slice(0, 200)).filter(Boolean).map((label) => ({ label, criteria: null, types: null })),
+    ];
+    if (!threats.length) throw new HttpError(400, 'Choose at least one threat');
+    const groups = b.mode === 'threat' ? [chosen] : chosen.map((a) => [a]);
+    // One risk per asset and threat: by default, each asset only meets the catalog threats that fit its type
+    // (assets of a type of your own, and your own threats, meet all of them).
+    const catalogTypes = new Set(THREATS.flatMap((x) => x.types));
+    const fits = (group, th) => b.mode === 'threat' || b.relevant_only === false || !th.types || !catalogTypes.has(group[0].type) || th.types.includes(group[0].type);
+    if (groups.reduce((n, g) => n + threats.filter((th) => fits(g, th)).length, 0) > 500) throw new HttpError(400, 'That would create more than 500 risks. Choose fewer assets or threats.');
+    const method = reg.methodology;
+    // Which fields to fill: the register's copy of the methodology, completed from the built-ins for registers
+    // created before fields were marked.
+    const fillOf = builtinFill();
+    const fillMethod = { ...method, components: { ...method.components, fields: method.components.fields.map((f) => ({ ...f, fill: f.fill ?? fillOf[f.id] })) } };
+    const phases = method.components.process.phases;
+    const stage = (phases.find((p) => /ident|risk-id|scenario|threat|analy/i.test(p.id)) ?? phases[1] ?? phases[0])?.id ?? '';
+    const typeLabel = (id) => t(view.config.types.find((x) => x.id === id)?.label ?? id);
+    const existing = store.listRisks(reg.id);
+    const key = (title, ids) => `${title.toLowerCase()}|${[...ids].sort().join(',')}`;
+    const seen = new Set(existing.map((r) => key(r.title, r.asset_ids)));
+    const created = [];
+    let skipped = 0;
+    store.tx(() => {
+      for (const group of groups) {
+        const names = group.map((a) => a.name).join(', ');
+        for (const th of threats) {
+          if (!fits(group, th)) continue;
+          const title = t('{threat} – {assets}', { threat: th.label, assets: names }).slice(0, 300);
+          const ids = group.map((a) => a.id);
+          if (seen.has(key(title, ids))) {
+            skipped++;
+            continue;
+          }
+          seen.add(key(title, ids));
+          const data = fieldFill(fillMethod, { assets: group, all: view.assets, supports: view.supports, threat: th.label, typeLabel });
+          const inherent = b.prefill === false ? {} : suggestImpact(method, group.map((a) => a.effective), view.config, th.criteria);
+          const owner = group.length === 1 && group[0].owner_id ? group[0].owner_id : null;
+          const risk = cleanRisk(store, { title, data, inherent, stage, owner_id: owner, asset_ids: ids }, null, reg);
+          created.push(store.saveRisk(scoreRisk(method, risk), auth.user.id));
+        }
+      }
+    });
+    if (created.length) publishRegister(reg.id, 'risk', { action: 'created', by: auth.user.display_name, byId: auth.user.id });
+    return { created: created.length, skipped, risks: created.map((r) => r.id) };
+  });
+
   // ----- comments (on a risk, or on the register when riskId is omitted) -----
   router.get('/api/registers/:id/comments', ({ params, auth, url }) => {
-    const { reg } = ctx.registerAccess(auth, params.id, 'viewer');
+    const { reg } = ctx.registerAccess(auth, params.id, 'viewer', 'any');
     return store.listComments(reg.id, url.searchParams.get('riskId'));
   });
 
   router.post('/api/registers/:id/comments', async ({ params, auth, body }) => {
-    const { reg } = ctx.registerAccess(auth, params.id, 'viewer');
+    const { reg } = ctx.registerAccess(auth, params.id, 'viewer', 'any');
     const b = await body();
     const text = String(b.body ?? '').trim();
     if (!text) throw new HttpError(400, 'Write a comment first');
@@ -173,7 +268,7 @@ export function workspaceRoutes(router, ctx) {
     }
     const c = store.addComment({ id: crypto.randomUUID(), registerId: reg.id, riskId: risk?.id, userId: auth.user.id, body: text });
     store.audit({ userId: auth.user.id, registerId: reg.id, entity: 'comment', entityId: risk?.id ?? reg.id, action: 'comment', summary: risk ? `${risk.ref} ${risk.title}` : reg.name });
-    const link = risk ? `#/registers/${reg.id}/risks/${risk.id}?tab=discussion` : `#/registers/${reg.id}?view=discussion`;
+    const link = risk ? `#/registers/${reg.id}/risks/${risk.id}?tab=discussion` : reg.kind === 'asset' ? `#/assets/${reg.id}?view=discussion` : `#/registers/${reg.id}?view=discussion`;
     const allowed = new Set(store.registerUserIds(reg.id));
     const mentioned = mentionedUserIds(text).filter((id) => allowed.has(id));
     notifier.send(mentioned, { type: 'mention', title: risk ? L('{name} mentioned you on {ref} "{title}"', { name: auth.user.display_name, ref: risk.ref, title: risk.title }) : L('{name} mentioned you on "{register}"', { name: auth.user.display_name, register: reg.name }), link, actorId: auth.user.id });
@@ -188,7 +283,7 @@ export function workspaceRoutes(router, ctx) {
   router.put('/api/comments/:id', async ({ params, auth, body }) => {
     const c = store.getComment(params.id);
     if (!c) throw new HttpError(404, 'Comment not found');
-    ctx.registerAccess(auth, c.register_id, 'viewer');
+    ctx.registerAccess(auth, c.register_id, 'viewer', 'any');
     if (c.user_id !== auth.user.id) throw new HttpError(403, 'You can only edit your own comments');
     const text = String((await body()).body ?? '').trim();
     if (!text) throw new HttpError(400, 'A comment cannot be empty');
@@ -200,7 +295,7 @@ export function workspaceRoutes(router, ctx) {
   router.del('/api/comments/:id', ({ params, auth }) => {
     const c = store.getComment(params.id);
     if (!c) throw new HttpError(404, 'Comment not found');
-    const { role } = ctx.registerAccess(auth, c.register_id, 'viewer');
+    const { role } = ctx.registerAccess(auth, c.register_id, 'viewer', 'any');
     if (c.user_id !== auth.user.id && !iam.atLeast(role, 'owner')) throw new HttpError(403, 'You can only delete your own comments');
     store.deleteComment(c.id);
     publishRegister(c.register_id, 'comment', { riskId: c.risk_id, by: auth.user.display_name, byId: auth.user.id });

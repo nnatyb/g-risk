@@ -30,10 +30,10 @@
       ]
     },
     "fields": [
-      { "id": "asset", "label": "Information asset", "type": "text", "required": true },
+      { "id": "asset", "fill": "asset", "label": "Information asset", "type": "text", "required": true },
       { "id": "security_requirements", "label": "Security requirements", "type": "textarea", "help": "Confidentiality, integrity and availability requirements of the asset." },
       { "id": "container", "label": "Container", "type": "select", "options": ["Technical", "Physical", "People"] },
-      { "id": "area_of_concern", "label": "Area of concern", "type": "textarea" },
+      { "id": "area_of_concern", "fill": "threat", "label": "Area of concern", "type": "textarea" },
       { "id": "actor", "label": "Actor", "type": "text" },
       { "id": "means", "label": "Means", "type": "text" },
       { "id": "motive", "label": "Motive", "type": "select", "options": ["Deliberate", "Accidental", "Not applicable"] },
