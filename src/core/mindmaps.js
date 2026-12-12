@@ -112,16 +112,36 @@ export function registerMap(reg, risks, t = EN) {
   const bands = bandsOf(m);
   const node = (r) => ({ id: `r-${r.id}`, label: `${r.ref} ${short(r.title, 36)}`, href: riskHref(reg, r), note: currentResult(r)?.band?.label ?? t('Not assessed') });
 
-  const allTasks = risks.map((r) => ({ r, tasks: riskTasks(r, m, t) }));
-  const group = (id, label, taskId, statuses) => {
-    const hits = allTasks.filter(({ tasks }) => tasks.some((task) => task.id === taskId && statuses.includes(task.status)));
-    const worst = hits.some(({ tasks }) => tasks.some((task) => task.id === taskId && task.status === 'alert')) ? 'alert' : statuses.includes('warn') ? 'warn' : 'todo';
+  // An empty register has no work yet: the map only says how to start.
+  if (!risks.length) {
+    return {
+      id: 'reg',
+      label: reg.name,
+      note: reg.description,
+      children: [{ id: 'start', label: t('Add a risk to start'), note: t('Tasks appear here as risks are added and handled.'), href: `#/registers/${reg.id}/risks/new` }],
+    };
+  }
+
+  // Each step of risk handling lists the risks it applies to, with their own status. Steps that apply to no
+  // risk yet (such as planning actions before any treatment decision) are left out. Only these per-risk
+  // tasks count in the progress; the other branches are views of the same risks and stay out of it.
+  const allTasks = risks.filter((r) => r.status !== 'closed').map((r) => ({ r, tasks: riskTasks(r, m, t) }));
+  const rank = { alert: 0, warn: 1, todo: 2, done: 3 };
+  const group = (id, label, taskId) => {
+    const rows = allTasks
+      .map(({ r, tasks }) => ({ r, task: tasks.find((task) => task.id === taskId) }))
+      .filter((x) => x.task)
+      .sort((a, b) => rank[a.task.status] - rank[b.task.status] || String(a.r.ref).localeCompare(String(b.r.ref)));
+    if (!rows.length) return null;
+    const open = rows.filter((x) => x.task.status !== 'done');
+    const worst = open.length ? open[0].task.status : 'done';
     return {
       id: `t-${id}`,
-      label: hits.length ? `${label} (${hits.length})` : t('{label}: all done', { label }),
-      status: hits.length ? worst : 'done',
-      collapsed: hits.length > 6,
-      children: hits.map(({ r, tasks }) => ({ ...node(r), id: `t-${id}-${r.id}`, status: tasks.find((task) => task.id === taskId).status, note: tasks.find((task) => task.id === taskId).note || undefined })),
+      label: open.length ? t('{label}: {open} of {n} to do', { label, open: open.length, n: rows.length }) : t.n(rows.length, '{label}: done for the risk', '{label}: done for all {n} risks', { label }),
+      status: worst,
+      count: false,
+      collapsed: !open.length || rows.length > 6,
+      children: rows.map(({ r, task }) => ({ ...node(r), id: `t-${id}-${r.id}`, status: task.status, note: task.note || undefined })),
     };
   };
 
@@ -149,23 +169,24 @@ export function registerMap(reg, risks, t = EN) {
   const ownerLabel = (owner) => (owner === UNASSIGNED ? t('Unassigned') : owner);
   const treatLabels = Object.fromEntries(c.treatment.options.map((o) => [o.id, o.label]));
 
-  return {
+  const uncounted = (n) => ({ ...n, count: false, children: n.children?.map(uncounted) });
+  const tree = {
     id: 'reg',
     label: reg.name,
     note: reg.description,
     children: [
       {
         id: 'tasks',
-        label: t('Open tasks'),
+        label: t('Risk handling tasks'),
         children: [
-          group('describe', t('Complete risk descriptions'), 'describe', ['warn']),
-          group('owner', t('Assign owners'), 'owner', ['warn']),
-          group('inherent', t('Assess inherent risk'), 'inherent', ['todo']),
-          group('treatment', t('Decide treatment'), 'treatment', ['todo', 'alert']),
-          group('plan', t('Plan treatment actions'), 'plan', ['todo', 'alert']),
-          group('residual', t('Assess residual risk'), 'residual', ['todo']),
-          group('review', t('Reviews to schedule or overdue'), 'review', ['todo', 'alert']),
-        ],
+          group('describe', t('Describe the risks'), 'describe'),
+          group('owner', t('Assign owners'), 'owner'),
+          group('inherent', t('Assess inherent risk'), 'inherent'),
+          group('treatment', t('Decide treatment'), 'treatment'),
+          group('plan', t('Plan treatment actions'), 'plan'),
+          group('residual', t('Assess residual risk'), 'residual'),
+          group('review', t('Schedule reviews'), 'review'),
+        ].filter(Boolean),
       },
       process,
       {
@@ -177,38 +198,59 @@ export function registerMap(reg, risks, t = EN) {
             .reverse()
             .map((b) => {
               const here = risks.filter((r) => currentResult(r)?.band?.id === b.id);
-              return { id: `lv-${b.id}`, label: `${b.label} (${here.length})`, color: b.color, note: b.action, collapsed: here.length > 6, children: here.map(node) };
-            }),
+              return here.length ? { id: `lv-${b.id}`, label: `${b.label} (${here.length})`, color: b.color, note: b.action, collapsed: here.length > 6, children: here.map(node) } : null;
+            })
+            .filter(Boolean),
           ...(risks.some((r) => !currentResult(r)) ? [{ id: 'lv-none', label: t('Not assessed ({n})', { n: risks.filter((r) => !currentResult(r)).length }), status: 'todo', collapsed: true, children: risks.filter((r) => !currentResult(r)).map(node) }] : []),
         ],
       },
-      {
-        id: 'treat',
-        label: t('Treatment actions'),
-        children: Object.entries(owners).map(([owner, rs]) => ({
-          id: `ow-${ownerId(owner)}`,
-          label: `${ownerLabel(owner)} (${rs.length})`,
-          collapsed: rs.length > 6,
-          children: rs.map((r) => ({
-            ...node(r),
-            id: `ow-${ownerId(owner)}-${r.id}`,
-            label: t('{ref} {option}: {title}', { ref: String(r.ref), option: treatLabels[r.treatment.option] ?? r.treatment.option, title: short(r.title, 28) }),
-            status: r.treatment.due && r.treatment.due < today0 && r.status !== 'closed' ? 'alert' : r.treatment.plan ? 'done' : 'todo',
-            note: [r.treatment.plan, r.treatment.due ? t('Due {date}', { date: day(t, r.treatment.due) }) : ''].filter(Boolean).join(' — '),
-          })),
-        })),
-      },
-      {
-        id: 'monitor',
-        label: t('Monitoring & review'),
-        children: [
-          ...reviews.map((r) => ({ ...node(r), id: `rv-${r.id}`, label: `${day(t, r.review_date)} · ${r.ref} ${short(r.title, 26)}`, status: r.review_date < today0 ? 'alert' : 'info' })),
-          ...(c.monitoring?.practices ?? []).map((p, i) => ({ id: `mp-${i}`, label: short(p, 44), note: p })),
-        ],
-      },
+      ...(Object.keys(owners).length
+        ? [
+            {
+              id: 'treat',
+              label: t('Treatment'),
+              children: Object.entries(owners).map(([owner, rs]) => ({
+                id: `ow-${ownerId(owner)}`,
+                label: `${ownerLabel(owner)} (${rs.length})`,
+                collapsed: rs.length > 6,
+                children: rs.map((r) => {
+                  const acts = (r.treatment.actions ?? []).filter((a) => a.status !== 'cancelled');
+                  const late = (a) => a.status !== 'done' && a.due && a.due < today0;
+                  const overdue = (r.treatment.due && r.treatment.due < today0 && r.status !== 'closed') || acts.some(late);
+                  return {
+                    ...node(r),
+                    id: `ow-${ownerId(owner)}-${r.id}`,
+                    label: t('{ref} {option}: {title}', { ref: String(r.ref), option: treatLabels[r.treatment.option] ?? r.treatment.option, title: short(r.title, 28) }),
+                    status: overdue ? 'alert' : acts.length ? (acts.every((a) => a.status === 'done') ? 'done' : 'todo') : r.treatment.plan ? 'done' : 'todo',
+                    note: [r.treatment.plan, r.treatment.due ? t('Due {date}', { date: day(t, r.treatment.due) }) : ''].filter(Boolean).join(' — '),
+                    collapsed: acts.length > 6,
+                    children: acts.map((a) => ({
+                      id: `ow-${ownerId(owner)}-${r.id}-a-${a.id}`,
+                      label: short(a.title, 40),
+                      href: riskHref(reg, r),
+                      status: late(a) ? 'alert' : a.status === 'done' ? 'done' : 'todo',
+                      note: [a.owner, a.due ? t('Due {date}', { date: day(t, a.due) }) : ''].filter(Boolean).join(' · ') || undefined,
+                    })),
+                  };
+                }),
+              })),
+            },
+          ]
+        : []),
+      ...(reviews.length
+        ? [
+            {
+              id: 'monitor',
+              label: t('Monitoring & review'),
+              children: reviews.map((r) => ({ ...node(r), id: `rv-${r.id}`, label: `${day(t, r.review_date)} · ${r.ref} ${short(r.title, 26)}`, status: r.review_date < today0 ? 'alert' : 'info' })),
+            },
+          ]
+        : []),
       { id: 'method', label: t('Method: {name}', { name: short(m.name, 30) }), href: `#/methodologies/${m.id}`, collapsed: true, children: methodologyMap(m, { t }).children.map((n) => prefixIds(n, 'mm-')) },
     ],
   };
+  tree.children = tree.children.map((n) => (n.id === 'tasks' ? n : uncounted(n)));
+  return tree;
 }
 
 // ---------- single risk ----------

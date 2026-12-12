@@ -131,7 +131,7 @@ export async function renderRegister(view, [id], query) {
   function shell() {
     setCrumbs([{ label: t('Risk registers'), href: '#/registers' }, { label: reg.name }]);
     const s = registerStats(method, reg.risks, t);
-    const openTasks = reg.risks.flatMap((r) => riskTasks(r, method, t)).filter((task) => task.status !== 'done').length;
+    const openTasks = reg.risks.filter((r) => r.status !== 'closed').flatMap((r) => riskTasks(r, method, t)).filter((task) => task.status !== 'done').length;
     mount(view, html`
       <div class="page-head">
         <div><h1>${reg.name}</h1><p>${reg.description || html`<span class="muted">${t('No description')}</span>`}</p>
@@ -384,17 +384,39 @@ export async function renderRegister(view, [id], query) {
   }
 
   // ----- mind map & tasks -----
+  // The open tasks of the risks still being handled; closed risks have none.
+  function drawTaskList(el) {
+    if (!el) return;
+    const open = reg.risks.filter((r) => r.status !== 'closed');
+    const all = open.map((r) => ({ r, tasks: riskTasks(r, method, t).filter((task) => task.status !== 'done') })).filter((x) => x.tasks.length);
+    mount(
+      el,
+      all.length
+        ? html`<ul class="tasks">${all.slice(0, 40).map(({ r, tasks }) => html`<li><span class="st ${tasks.some((task) => task.status === 'alert') ? 'alert' : tasks.some((task) => task.status === 'warn') ? 'warn' : 'todo'}">${tasks.some((task) => task.status !== 'todo') ? '!' : ''}</span><div><a href="#/registers/${reg.id}/risks/${r.id}"><b>${r.ref}</b> ${r.title}</a><span class="note">${tasks.map((task) => task.label + (task.note ? ` (${task.note})` : '')).join(' · ')}</span></div></li>`)}</ul>`
+        : open.length
+          ? html`<p class="muted">${t.n(open.length, 'The open risk has no task left.', 'The {n} open risks have no task left.')}</p>`
+          : html`<p class="muted">${t('All risks are closed.')}</p>`,
+    );
+  }
+
   function map(host) {
-    const all = reg.risks.map((r) => ({ r, tasks: riskTasks(r, method, t).filter((task) => task.status !== 'done') })).filter((x) => x.tasks.length);
+    if (!reg.risks.length) {
+      mount(host, html`<div class="card empty-map">
+        <h2>${t('No tasks yet')}</h2>
+        <p class="muted">${t('This register has no risks yet, so there is nothing to do. Add risks and their handling tasks appear here, from description and assessment to treatment and review, as the work moves on.')}</p>
+        ${can(role, 'contributor')
+          ? html`<div class="actions"><button class="btn" id="identify4">${t('✦ Identify risks')}</button><a class="btn primary" href="#/registers/${reg.id}/risks/new">${t('+ Add risk')}</a></div>`
+          : html`<p class="muted small">${t('Ask a contributor to add the first risks.')}</p>`}
+      </div>`);
+      $('#identify4', host)?.addEventListener('click', identify);
+      host._map = null;
+      return;
+    }
     mount(host, html`<div class="split">
       <div class="card" style="padding:12px"><div id="mm"></div></div>
-      <div class="card sticky"><h2>${t('Open tasks')}</h2>
-        ${all.length
-          ? html`<ul class="tasks">${all.slice(0, 40).map(({ r, tasks }) => html`<li><span class="st ${tasks.some((task) => task.status === 'alert') ? 'alert' : tasks.some((task) => task.status === 'warn') ? 'warn' : 'todo'}">${tasks.some((task) => task.status !== 'todo') ? '!' : ''}</span><div><a href="#/registers/${reg.id}/risks/${r.id}"><b>${r.ref}</b> ${r.title}</a><span class="note">${tasks.map((task) => task.label + (task.note ? ` (${task.note})` : '')).join(' · ')}</span></div></li>`)}</ul>`
-          : html`<p class="muted">${t('Every task in this register is done.')}</p>`}
-      </div></div>`);
-    const w = mapInto($('#mm', host), registerMap(reg, reg.risks, t), { title: reg.name, key: `reg-${reg.id}`, height: 620 });
-    host._map = w;
+      <div class="card sticky"><h2>${t('Open tasks')}</h2><div id="task-list"></div></div></div>`);
+    drawTaskList($('#task-list', host));
+    host._map = mapInto($('#mm', host), registerMap(reg, reg.risks, t), { title: reg.name, key: `reg-${reg.id}`, height: 620 });
   }
 
   // ----- discussion -----
@@ -519,8 +541,10 @@ export async function renderRegister(view, [id], query) {
       const msg = { created: N_('{name} created {ref}'), updated: N_('{name} updated {ref}'), deleted: N_('{name} deleted {ref}') }[d.action];
       toast(msg ? t(msg, { name: d.by, ref }) : t('{name} {action} {ref}', { name: d.by, action: d.action, ref }), 'info');
     }
-    if (tab === 'map' && $('#tab')?._map) $('#tab')._map.update(registerMap(reg, reg.risks, t));
-    else if (['overview', 'risks'].includes(tab)) renderTab();
+    if (tab === 'map' && $('#tab')?._map && reg.risks.length) {
+      $('#tab')._map.update(registerMap(reg, reg.risks, t));
+      drawTaskList($('#task-list'));
+    } else if (['overview', 'risks', 'map'].includes(tab)) renderTab();
   };
   liveScoped('risk', refresh);
   liveScoped('register', refresh);

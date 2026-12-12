@@ -298,7 +298,7 @@ export async function renderReport({ register, risks, branding: brandIn, options
   <table class="grid"><tr><th colspan="3">${esc(t('Residual risk (after treatment)'))}</th></tr>${distRow('residual')}</table>
   ${heatInherent || heatResidual ? `<h3>${esc(t('4.2 Heat maps'))}</h3>${heatInherent}${heatResidual}` : ''}
   ${coverageHtml}
-  ${options.includeMaps ? `<h3>${esc(t('4.3 Process & open tasks map'))}</h3><p class="small muted">${esc(t('Every activity in the process with its status: ✓ done, ○ to do, ! needs attention or overdue.'))}</p><div class="map">${mapSvg(registerMap(register, risks, t), t)}</div>` : ''}`;
+  ${options.includeMaps && risks.length ? `<h3>${esc(t('4.3 Process & open tasks map'))}</h3><p class="small muted">${esc(t('Every activity in the process with its status: ✓ done, ○ to do, ! needs attention or overdue.'))}</p><div class="map">${mapSvg(registerMap(register, risks, t), t)}</div>` : ''}`;
 
   const topSection = `
   <h2>${esc(t('5. Top risks'))}</h2>

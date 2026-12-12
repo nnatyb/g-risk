@@ -207,7 +207,7 @@ export function defaultCollapsed(root) {
 export function statusSummary(root) {
   const counts = { done: 0, todo: 0, warn: 0, alert: 0 };
   const walk = (n) => {
-    if (counts[n.status] !== undefined) counts[n.status]++;
+    if (counts[n.status] !== undefined && n.count !== false) counts[n.status]++;
     (n.children ?? []).forEach(walk);
   };
   walk(root);

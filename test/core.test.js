@@ -5,7 +5,7 @@ import { assess, heatmapGrid } from '../src/core/engine.js';
 import { validateMethodology } from '../src/core/validate.js';
 import { composeMethodology, forkMethodology, takeSlot } from '../src/core/compose.js';
 import { recommend } from '../src/core/recommend.js';
-import { renderMindMapSvg, layoutMindMap } from '../src/core/mindmap.js';
+import { renderMindMapSvg, layoutMindMap, statusSummary } from '../src/core/mindmap.js';
 import { methodologyMap, registerMap, riskTasks } from '../src/core/mindmaps.js';
 
 const lib = fs.readdirSync('methodologies').filter((f) => f.endsWith('.json')).map((f) => JSON.parse(fs.readFileSync(`methodologies/${f}`, 'utf8')));
@@ -93,4 +93,29 @@ test('mind maps lay out without overlaps and carry task status', () => {
   const risk = { id: 'r', ref: 'R-001', title: 'x', data: {}, inherent: {}, treatment: {}, status: 'open' };
   assert.ok(riskTasks(risk, m).some((t) => t.status !== 'done'));
   assert.match(renderMindMapSvg(registerMap(reg, [risk])), /^<svg/);
+});
+
+test('register map: tasks only follow real risks and their stage of handling', () => {
+  const m = JSON.parse(fs.readFileSync(new URL('../methodologies/iso-27005.json', import.meta.url), 'utf8'));
+  const reg = { id: 'g', name: 'R', methodology: m };
+  const sum = (tree) => statusSummary(tree);
+  // No risks: no task at all, only a prompt to add one.
+  const empty = registerMap(reg, []);
+  assert.deepEqual(empty.children.map((n) => n.id), ['start']);
+  assert.deepEqual(sum(empty), { done: 0, todo: 0, warn: 0, alert: 0 });
+  // A new risk: its own tasks, none of the treatment follow-up steps yet, nothing counted twice.
+  const fresh = { id: 'r1', ref: 'R-001', title: 'x', data: {}, inherent: {}, treatment: {}, status: 'open' };
+  let tree = registerMap(reg, [fresh]);
+  const steps = (tr) => tr.children.find((n) => n.id === 'tasks').children.map((n) => n.id);
+  assert.deepEqual(steps(tree), ['t-describe', 't-owner', 't-inherent', 't-treatment', 't-review']);
+  const s1 = sum(tree);
+  assert.equal(s1.done + s1.todo + s1.warn + s1.alert, riskTasks(fresh, m).length, 'one counted task per risk task');
+  assert.ok(!tree.children.some((n) => n.id === 'treat' || n.id === 'monitor'), 'no treatment or review branch before any decision or date');
+  // Once treated, the follow-up steps appear with the actions.
+  const treated = { ...fresh, treatment: { option: 'modify', actions: [{ id: 'a1', title: 'Backups', status: 'done' }] } };
+  tree = registerMap(reg, [treated]);
+  assert.ok(steps(tree).includes('t-plan') && steps(tree).includes('t-residual'));
+  assert.equal(tree.children.find((n) => n.id === 'treat').children[0].children[0].children[0].status, 'done');
+  // Closed risks have no open tasks.
+  assert.deepEqual(steps(registerMap(reg, [{ ...fresh, status: 'closed' }])), []);
 });

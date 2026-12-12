@@ -392,3 +392,5 @@ ol.steps li { margin-bottom: 6px; }
 .sample-group { border-top: 1px solid var(--line); padding: 6px 0; }
 .sample-group summary { cursor: pointer; }
 @media (max-width: 760px) { .wz-cols { grid-template-columns: 1fr; height: auto; } .wz-left { flex-direction: row; flex-wrap: wrap; border-right: 0; } }
+.empty-map { max-width: 640px; margin: 24px auto; text-align: center; padding: 32px 28px; }
+.empty-map .actions { justify-content: center; margin-top: 16px; }
