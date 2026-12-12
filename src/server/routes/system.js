@@ -1,5 +1,6 @@
 // System information, branding, AI, exports, reports, backup and restore.
-import { makeT, normalizeLang, L } from '../../core/i18n.js';
+import { makeT, normalizeLang, L, N_ } from '../../core/i18n.js';
+import { categoryById } from '../../core/kb/index.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -10,6 +11,8 @@ import { registerStats, topRisks, currentResult, resultOf, formatScore } from '.
 import { renderReport, sanitizeBranding, DEFAULT_BRANDING } from '../report.js';
 import { PROVIDERS, DEFAULT_AI, TASKS, publicAiSettings, buildRequest, runTask } from '../ai.js';
 import { cleanRisk, scoreRisk, assetRegisterView } from '../services.js';
+
+const ACTION_STATUS_LABEL = { planned: N_('Planned'), 'in progress': N_('In progress'), done: N_('Done'), cancelled: N_('Cancelled') };
 
 function csvCell(v) {
   let s = String(v ?? '');
@@ -29,22 +32,22 @@ function registerCsv(reg, risks, t, assets = null) {
     return Number.isInteger(v) ? v : v.toFixed(2);
   };
   const header = [
-    t('Ref'), t('Title'), t('Status'), t('Owner'), t('Process phase'), t('Next review'),
+    t('Ref'), t('Title'), t('Category'), t('Status'), t('Owner'), t('Process phase'), t('Next review'),
     ...(assets ? [t('Assets')] : []),
     ...c.fields.map((f) => f.label),
     ...c.factors.map((f) => t('Inherent: {factor}', { factor: f.label })), t('Inherent score'), t('Inherent level'),
-    t('Treatment'), t('Treatment plan'), t('Action owner'), t('Due'), t('Cost'),
+    t('Treatment'), t('Treatment plan'), t('Treatment actions'), t('Action owner'), t('Due'), t('Cost'),
     ...c.factors.map((f) => t('Residual: {factor}', { factor: f.label })), t('Residual score'), t('Residual level'),
   ];
   const rows = risks.map((r) => {
     const ih = resultOf(r, 'inherent');
     const rs = resultOf(r, 'residual');
     return [
-      r.ref, r.title, r.status, r.owner, phases[r.stage] ?? r.stage, r.review_date,
+      r.ref, r.title, r.meta?.category ? t(categoryById.get(r.meta.category)?.label ?? '') : '', r.status, r.owner, phases[r.stage] ?? r.stage, r.review_date,
       ...(assets ? [(r.asset_ids ?? []).map((id) => assets.get(id)).filter(Boolean).map((a) => `${a.ref} ${a.name}`).join('; ')] : []),
       ...c.fields.map((f) => r.data?.[f.id] ?? ''),
       ...c.factors.map((f) => fv(ih, f)), ih ? formatScore(m, ih, t) : '', ih?.band?.label ?? '',
-      treatments[r.treatment?.option] ?? '', r.treatment?.plan ?? '', r.treatment?.owner ?? '', r.treatment?.due ?? '', r.treatment?.cost ?? '',
+      treatments[r.treatment?.option] ?? '', r.treatment?.plan ?? '', (r.treatment?.actions ?? []).filter((a) => a.status !== 'cancelled').map((a) => `${a.title} (${t(ACTION_STATUS_LABEL[a.status] ?? a.status)}${a.owner ? `, ${a.owner}` : ''}${a.due ? `, ${a.due}` : ''})`).join('; '), r.treatment?.owner ?? '', r.treatment?.due ?? '', r.treatment?.cost ?? '',
       ...c.factors.map((f) => fv(rs, f)), rs ? formatScore(m, rs, t) : '', rs?.band?.label ?? '',
     ];
   });
@@ -300,13 +303,13 @@ export function systemRoutes(router, ctx) {
           if (!reg?.id || !reg.methodology || !validateMethodology(reg.methodology).valid) continue;
           if (store.getRegister(reg.id)) store.deleteRegister(reg.id, auth.user.id);
           const assetRegisterId = reg.asset_register_id && store.getRegister(reg.asset_register_id)?.kind === 'asset' ? reg.asset_register_id : null;
-          store.createRegister({ id: reg.id, name: reg.name, description: reg.description ?? '', scope: reg.scope ?? '', owner: reg.owner ?? '', methodology: reg.methodology, assetRegisterId, userId: auth.user.id });
+          store.createRegister({ id: reg.id, name: reg.name, description: reg.description ?? '', scope: reg.scope ?? '', owner: reg.owner ?? '', methodology: reg.methodology, config: reg.config ?? {}, assetRegisterId, userId: auth.user.id });
           store.updateRegister(reg.id, { summary: reg.summary ?? '' }, auth.user.id);
           counts.registers++;
           const fresh = store.getRegister(reg.id);
           for (const risk of reg.risks ?? []) {
             const assetIds = (risk.asset_ids ?? []).filter((id) => assetRegisterId && store.getAsset(id)?.register_id === assetRegisterId);
-            const input = { ...risk, asset_ids: assetIds, owner_id: known(risk.owner_id), treatment: { ...(risk.treatment ?? {}), owner_id: known(risk.treatment?.owner_id) } };
+            const input = { ...risk, asset_ids: assetIds, owner_id: known(risk.owner_id), treatment: { ...(risk.treatment ?? {}), owner_id: known(risk.treatment?.owner_id), actions: (risk.treatment?.actions ?? []).map((a) => ({ ...a, owner_id: known(a.owner_id) })) } };
             const clean = cleanRisk(store, input, { ...input, id: risk.id }, fresh);
             clean.ref = risk.ref;
             store.saveRisk(scoreRisk(fresh.methodology, clean), auth.user.id);

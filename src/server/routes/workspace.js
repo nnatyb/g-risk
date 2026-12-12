@@ -6,6 +6,11 @@ import { REGISTER_ROLES } from '../iam/iam.js';
 import { registerStats } from '../../core/stats.js';
 import { cleanRisk, scoreRisk, mentionedUserIds, assetRegisterView, assetSummary } from '../services.js';
 import { THREATS, suggestImpact, fieldFill } from '../../core/assets.js';
+import { DOMAINS, scenarioById, riskFromScenario, similar } from '../../core/kb/index.js';
+
+const DOMAIN_IDS = new Set(DOMAINS.map((d) => d.id));
+// Domains of activity of a risk register: they rank the library scenarios and control proposals.
+const cleanDomains = (list) => (Array.isArray(list) ? [...new Set(list.map(String).filter((d) => DOMAIN_IDS.has(d)))].slice(0, 5) : []);
 
 export function workspaceRoutes(router, ctx) {
   const { store, iam, events, notifier } = ctx;
@@ -37,6 +42,7 @@ export function workspaceRoutes(router, ctx) {
       scope: String(b.scope ?? '').slice(0, 5000),
       owner: String(b.owner ?? auth.user.display_name).slice(0, 200),
       methodology: m,
+      config: { domains: cleanDomains(b.domains) },
       userId: auth.user.id,
     });
   });
@@ -82,6 +88,7 @@ export function workspaceRoutes(router, ctx) {
     const b = await body();
     const fields = {};
     for (const k of ['name', 'description', 'scope', 'owner', 'summary']) if (typeof b[k] === 'string') fields[k] = b[k].slice(0, 20000);
+    if (b.domains !== undefined) fields.config = { ...(reg.config ?? {}), domains: cleanDomains(b.domains) };
     if (b.assetRegisterId !== undefined) {
       fields.asset_register_id = linkableAssetRegister(auth, b.assetRegisterId);
       // Links to assets of the previous asset register no longer apply.
@@ -244,6 +251,37 @@ export function workspaceRoutes(router, ctx) {
           created.push(store.saveRisk(scoreRisk(method, risk), auth.user.id));
         }
       }
+    });
+    if (created.length) publishRegister(reg.id, 'risk', { action: 'created', by: auth.user.display_name, byId: auth.user.id });
+    return { created: created.length, skipped, risks: created.map((r) => r.id) };
+  });
+
+  // ----- risk library: new draft risks from library scenarios -----
+  router.post('/api/registers/:id/from-library', async ({ req, params, auth, body }) => {
+    const { reg } = ctx.registerAccess(auth, params.id, 'contributor');
+    const b = await body();
+    const t = makeT(ctx.lang(req, auth));
+    const ids = [...new Set((b.scenario_ids ?? []).map(String))];
+    const chosen = ids.map((id) => scenarioById.get(id)).filter(Boolean);
+    if (!chosen.length) throw new HttpError(400, 'Choose at least one scenario');
+    if (chosen.length > 300) throw new HttpError(400, 'Choose at most 300 scenarios at a time');
+    const custom = (b.custom ?? []).map((x) => ({ title: String(x?.title ?? '').trim().slice(0, 300), category: String(x?.category ?? '') })).filter((x) => x.title).slice(0, 100);
+    const method = reg.methodology;
+    const phases = method.components.process.phases;
+    const stage = (phases.find((p) => /ident|risk-id|scenario|threat|analy/i.test(p.id)) ?? phases[1] ?? phases[0])?.id ?? '';
+    const existing = store.listRisks(reg.id);
+    const created = [];
+    let skipped = 0;
+    store.tx(() => {
+      const make = (draft) => {
+        if (existing.some((r) => (draft.meta?.scenario && r.meta?.scenario === draft.meta.scenario) || similar(r.title, draft.title))) return skipped++;
+        const risk = cleanRisk(store, { ...draft, stage, owner_id: b.owner_id || null }, null, reg);
+        const saved = store.saveRisk(scoreRisk(method, risk), auth.user.id);
+        existing.push(saved);
+        created.push(saved);
+      };
+      for (const s of chosen) make(riskFromScenario(method, s, { t, ratings: b.ratings !== false }));
+      for (const c of custom) make({ title: c.title, data: {}, inherent: {}, meta: { category: c.category } });
     });
     if (created.length) publishRegister(reg.id, 'risk', { action: 'created', by: auth.user.display_name, byId: auth.user.id });
     return { created: created.length, skipped, risks: created.map((r) => r.id) };

@@ -37,7 +37,16 @@ export function riskTasks(risk, method, t = EN) {
   tasks.push({ id: 'treatment', label: t('Decide treatment'), status: risk.treatment?.option ? 'done' : above ? 'alert' : ih ? 'todo' : 'todo', note: above && !risk.treatment?.option ? t('Above risk appetite') : '' });
   if (risk.treatment?.option) {
     const overdue = risk.treatment.due && risk.treatment.due < today() && risk.status !== 'closed';
-    tasks.push({ id: 'plan', label: t('Plan treatment actions'), status: risk.treatment.plan ? (overdue ? 'alert' : 'done') : 'todo', note: overdue ? t('Due {date}', { date: day(t, risk.treatment.due) }) : '' });
+    const acts = (risk.treatment.actions ?? []).filter((a) => a.status !== 'cancelled');
+    const lateActs = acts.filter((a) => a.status !== 'done' && a.due && a.due < today());
+    const planned = risk.treatment.plan || acts.length;
+    const late = overdue || lateActs.length;
+    tasks.push({
+      id: 'plan',
+      label: t('Plan treatment actions'),
+      status: planned ? (late ? 'alert' : 'done') : 'todo',
+      note: lateActs.length ? t.n(lateActs.length, '{n} action overdue', '{n} actions overdue') : overdue ? t('Due {date}', { date: day(t, risk.treatment.due) }) : acts.length ? t('{done} of {n} done', { done: acts.filter((a) => a.status === 'done').length, n: acts.length }) : '',
+    });
     tasks.push({ id: 'residual', label: t('Assess residual risk'), status: resultOf(risk, 'residual') ? 'done' : 'todo' });
   }
   const overdueReview = risk.review_date && risk.review_date < today() && risk.status !== 'closed';

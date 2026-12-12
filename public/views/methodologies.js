@@ -11,6 +11,8 @@ import { SLOTS, emptyMethodology, forkMethodology, takeSlot, addItem, removeItem
 import { methodologyMap } from '/core/mindmaps.js';
 import { mapInto, heatmap } from '../lib/widgets.js';
 import { newRegisterModal } from './registers.js';
+import { CATEGORIES, scenariosForMethod, scenarioById } from '/core/kb/index.js';
+import { showScenario } from '../lib/kb-ui.js';
 
 const MODEL_LABEL = { product: N_('Likelihood × impact (product)'), weighted_sum: N_('Weighted sum'), matrix: N_('Lookup matrix'), fair: N_('Monte Carlo simulation (FAIR)') };
 const UNIT_LABEL = { currency: N_('currency'), per_year: N_('per year'), probability: N_('probability') };
@@ -39,6 +41,19 @@ export async function renderLibrary(view) {
 }
 
 // ---------- detail ----------
+// Sample risks of a methodology: its documented examples first, then the library scenarios of the categories
+// it is designed for, grouped by category.
+function sampleRisks(m) {
+  const list = scenariosForMethod(m);
+  if (!list.length) return '';
+  const own = list.filter((s) => s.methods?.includes(m.id));
+  const groups = CATEGORIES.map((c) => ({ c, items: list.filter((s) => s.cat === c.id) })).filter((g) => g.items.length);
+  return html`<div class="card" id="samples"><div class="card-head"><h2>${t('Sample risks')}</h2><a class="btn btn-sm" href="#/library?view=scenarios&method=${m.id}">${t('Open in the risk library')}</a></div>
+    <p class="muted small" style="margin-top:-4px">${own.length ? t('{own} classic examples of this methodology and {n} more scenarios from the categories it covers. Use them to identify risks in a register.', { own: own.length, n: list.length - own.length }) : t('{n} scenarios from the categories this methodology covers. Use them to identify risks in a register.', { n: list.length })}</p>
+    ${groups.map((g) => html`<details class="sample-group" ${g.items.some((s) => own.includes(s)) ? 'open' : ''}><summary><b>${g.c.icon} ${t(g.c.label)}</b> <span class="muted small">${g.items.length}</span></summary>
+      <ul class="plain">${g.items.map((s) => html`<li><a href="#" data-scn="${s.id}">${t(s.title)}</a>${own.includes(s) ? html` <span class="tag green">${t('Method example')}</span>` : ''}</li>`)}</ul></details>`)}</div>`;
+}
+
 export async function renderMethodology(view, [id]) {
   const lib = await getLibrary();
   const m = lib.find((x) => x.id === id) ?? (await api.get(`/api/methodologies/${id}`));
@@ -78,7 +93,13 @@ export async function renderMethodology(view, [id]) {
         <div class="card"><h2>${t('Treatment options')}</h2><ul>${c.treatment.options.map((o) => html`<li><b>${o.label}</b> <span class="small muted">${o.description ?? ''}</span></li>`)}</ul>
           <h3>${t('Monitoring')}</h3><ul>${(c.monitoring.practices ?? []).map((p) => html`<li>${p}</li>`)}</ul></div>
       </div>
-    </div>`);
+    </div>
+    ${sampleRisks(m)}`);
+  // Bound on the fresh card, so listeners do not pile up across visits.
+  on($('#samples') ?? document.createElement('div'), 'click', '[data-scn]', (e, a) => {
+    e.preventDefault();
+    showScenario(scenarioById.get(a.dataset.scn));
+  });
   mapInto($('#mm'), methodologyMap(m, { provenance: custom, library: lib, t }), { title: m.name, key: `m-${m.id}`, height: 460 });
   $('#use')?.addEventListener('click', () => newRegisterModal(m.id));
   $('#del')?.addEventListener('click', async () => {

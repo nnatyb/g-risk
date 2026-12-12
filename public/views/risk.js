@@ -12,6 +12,12 @@ import { riskTasks, riskMap } from '/core/mindmaps.js';
 import { taskList, mapInto } from '../lib/widgets.js';
 import { fieldFill, suggestImpact } from '/core/assets.js';
 import { mountDiscussion } from '../lib/discussion.js';
+import { scenarioById, controlById, matchScenarios, rankScenarios, riskFromScenario, scenarioRatings, suggestControls, actionFor, estimateResidual, riskAdvice, suggestOption, strategyOfOption, CONTROL_TYPES, STRATEGIES, EFFORT, CONTROL_TYPE_HELP } from '/core/kb/index.js';
+import { categorySelect, catTag, scenarioDetail, controlDetail, showScenario } from '../lib/kb-ui.js';
+
+const ACTION_STATUSES = ['planned', 'in progress', 'done', 'cancelled'];
+const ACTION_STATUS_LABEL = { planned: N_('Planned'), 'in progress': N_('In progress'), done: N_('Done'), cancelled: N_('Cancelled') };
+const ADVICE_ICON = { alert: '!', warn: '!', todo: '○', tip: '✦' };
 
 const STATUSES = ['open', 'in treatment', 'monitoring', 'accepted', 'closed'];
 const STATUS_LABEL = { open: N_('Open'), 'in treatment': N_('In treatment'), monitoring: N_('Monitoring'), accepted: N_('Accepted'), closed: N_('Closed') };
@@ -34,6 +40,16 @@ export async function renderRisk(view, [registerId, riskId], query) {
   let assetIds = (risk.asset_ids ?? (query.asset ? [query.asset] : [])).filter((id) => assetById.has(id));
   let dirty = false;
   let seed = risk.id ?? 'new';
+  const domains = reg.config?.domains ?? [];
+  // A new risk can start from a library scenario (#/registers/:id/risks/new?scenario=…).
+  if (isNew && scenarioById.has(query.scenario)) {
+    const d = riskFromScenario(method, scenarioById.get(query.scenario), { t });
+    risk = { ...risk, ...d };
+  }
+  risk.meta ??= {};
+  risk.treatment ??= {};
+  let actions = (risk.treatment.actions ?? []).map((a) => ({ ...a }));
+  let showAllSuggestions = false;
   const editable = risk.canEdit;
 
   // ---------- form rendering ----------
@@ -87,6 +103,11 @@ export async function renderRisk(view, [registerId, riskId], query) {
           <label class="field"><span>${t('Process stage')}</span><select name="stage">${c.process.phases.map((p, i) => html`<option value="${p.id}" ${p.id === risk.stage ? 'selected' : ''}>${i + 1}. ${p.name}</option>`)}</select></label>
           <label class="field"><span>${t('Status')}</span><select name="status">${STATUSES.map((s) => html`<option value="${s}" ${s === risk.status ? 'selected' : ''}>${STATUS_LABEL[s] ? t(STATUS_LABEL[s]) : s}</option>`)}</select></label>
         </div>
+        <div class="grid2" style="align-items:end">
+          <label class="field"><span>${t('Category')}</span>${categorySelect('meta.category', risk.meta?.category)}</label>
+          <div class="field">${editable ? html`<button type="button" class="btn" id="from-lib" title="${t('Find a sample scenario that matches this risk and reuse its details')}">${t('📚 From the risk library…')}</button>` : ''}</div>
+        </div>
+        ${scenarioById.has(risk.meta?.scenario) ? html`<div class="lib-origin small">${t('Based on the library scenario')} <a href="#" id="show-scn">“${t(scenarioById.get(risk.meta.scenario).title)}”</a>${editable ? html` · <button type="button" class="link" id="unlink-scn">${t('Unlink')}</button>` : ''}</div>` : ''}
         ${ar ? assetPicker() : ''}
         ${c.fields.map(fieldInput)}
         <label class="field" style="max-width:240px"><span>${t('Next review')}</span><input type="date" name="review_date" value="${risk.review_date ?? ''}"></label>
@@ -94,14 +115,17 @@ export async function renderRisk(view, [registerId, riskId], query) {
       ${assessmentSection('inherent', t('Inherent risk'), t('Rate the risk as it stands, considering existing controls as your methodology prescribes.'))}
       <section class="card" id="sec-treatment"><h2>${t('Treatment')}</h2>
         <label class="field"><span>${t('Decision')}</span><select name="treatment.option"><option value="">${t('Not decided')}</option>${c.treatment.options.map((o) => html`<option value="${o.id}" ${o.id === risk.treatment?.option ? 'selected' : ''}>${o.label}</option>`)}</select><div class="help t-help"></div></label>
-        <label class="field"><span>${t('Treatment plan / actions')}</span><textarea name="treatment.plan" rows="4">${risk.treatment?.plan ?? ''}</textarea></label>
+        <div class="field"><span>${t('Treatment actions')}</span><div id="actions"></div></div>
+        <div id="suggest"></div>
+        <label class="field"><span>${t('Notes on the plan')}</span><textarea name="treatment.plan" rows="3" placeholder="${t('Context, priorities, budget, dependencies…')}">${risk.treatment?.plan ?? ''}</textarea></label>
         <div class="grid3">
-          <label class="field"><span>${t('Action owner')}</span><select name="treatment.owner_id"><option value="">—</option>${users.map((u) => html`<option value="${u.id}" ${u.id === risk.treatment?.owner_id ? 'selected' : ''}>${u.display_name}</option>`)}</select></label>
+          <label class="field"><span>${t('Treatment owner')}</span><select name="treatment.owner_id"><option value="">—</option>${users.map((u) => html`<option value="${u.id}" ${u.id === risk.treatment?.owner_id ? 'selected' : ''}>${u.display_name}</option>`)}</select></label>
           <label class="field"><span>${t('Due date')}</span><input type="date" name="treatment.due" value="${risk.treatment?.due ?? ''}"></label>
           <label class="field"><span>${t('Estimated cost')}</span><input type="text" name="treatment.cost" value="${risk.treatment?.cost ?? ''}"></label>
         </div>
       </section>
-      <div id="residual-wrap" class="${showResidual ? '' : 'hidden'}">${assessmentSection('residual', t('Residual risk'), t('Rate the risk expected once the treatment is in place.'))}</div>
+      <div id="residual-wrap" class="${showResidual ? '' : 'hidden'}">${assessmentSection('residual', t('Residual risk'), t('Rate the risk expected once the treatment is in place.'))}
+        ${editable ? html`<div class="actions" style="margin:-8px 0 16px"><button type="button" class="btn btn-sm" id="est-res" title="${t('Lower the inherent ratings by the effect of the planned actions. Review the result.')}">${t('Estimate from the actions')}</button></div>` : ''}</div>
     </fieldset></form>`;
   }
 
@@ -170,6 +194,7 @@ export async function renderRisk(view, [registerId, riskId], query) {
       if (!el.name || (el.type === 'radio' && !el.checked)) continue;
       const parts = el.name.split('.');
       if (parts.length === 1) out[el.name] = el.value;
+      else if (parts[0] === 'meta') (out.meta ??= { ...risk.meta })[parts[1]] = el.value;
       else if (parts[0] === 'data' || parts[0] === 'treatment') out[parts[0]][parts[1]] = el.value;
       else {
         const [which, fid, sub] = parts;
@@ -179,6 +204,13 @@ export async function renderRisk(view, [registerId, riskId], query) {
       }
     }
     if (ar) out.asset_ids = [...assetIds];
+    for (const el of $$('[data-act]', f)) {
+      const a = actions[Number(el.dataset.act)];
+      if (a) a[el.dataset.k] = el.value || (el.dataset.k === 'owner_id' ? null : '');
+    }
+    out.treatment.actions = actions.map((a) => ({ ...a }));
+    out.meta = { ...risk.meta, ...(out.meta ?? {}) };
+    if (!out.meta.category) delete out.meta.category;
     return out;
   }
 
@@ -208,6 +240,160 @@ export async function renderRisk(view, [registerId, riskId], query) {
   }
 
   let scoreTimer = null;
+  let lastOption;
+
+  // ---------- assistant ----------
+  function drawAdvice(d) {
+    const host = $('#advice');
+    if (!host) return;
+    const items = riskAdvice(d, method, { t, risks: reg.risks, domains, hasAssets: Boolean(ar) });
+    const steps = { identify: t('Identification'), inherent: t('Assessment'), treatment: t('Treatment'), residual: t('Residual risk'), monitor: t('Monitoring') };
+    mount(host, items.length
+      ? html`<ul class="advice">${items.map((a, i) => html`<li class="adv-${a.level}"><span class="adv-ico">${ADVICE_ICON[a.level]}</span><div><div class="small muted">${steps[a.step]}</div><div>${a.text}</div>${a.act && editable ? html`<button type="button" class="link small" data-advice="${i}">${adviceLabel(a.act)}</button>` : ''}</div></li>`)}</ul>`
+      : html`<p class="small muted">${t('Nothing to point out: this risk is complete and up to date.')}</p>`);
+    host._items = items;
+  }
+  function adviceLabel(act) {
+    return { scenario: t('Use this scenario'), category: t('Set this category'), ratings: t('Use typical ratings'), controls: t('See proposed controls'), residual: t('Estimate it'), review: t('Set the date'), link: t('Open it') }[act.kind] ?? t('Do it');
+  }
+  function runAdvice(act) {
+    if (act.kind === 'scenario') return applyScenario(scenarioById.get(act.id), { ratings: false });
+    if (act.kind === 'category') {
+      $('#rf')['meta.category'].value = act.id;
+      return onEdit();
+    }
+    if (act.kind === 'ratings') return useRatings();
+    if (act.kind === 'controls') {
+      showAllSuggestions = true;
+      drawSuggestions(currentDraft());
+      return $('#suggest')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    if (act.kind === 'residual') return estimate();
+    if (act.kind === 'review') {
+      $('#rf').review_date.value = act.date;
+      return onEdit();
+    }
+    if (act.kind === 'link') return go(`#/registers/${reg.id}/risks/${act.id}`);
+  }
+
+  // ---------- library ----------
+  function applyScenario(sc, { ratings = false } = {}) {
+    if (!sc) return;
+    keepEdits();
+    const d = riskFromScenario(method, sc, { t, ratings });
+    let filled = 0;
+    if (!risk.title?.trim()) (risk.title = d.title), filled++;
+    for (const [k, v] of Object.entries(d.data)) if (!String(risk.data?.[k] ?? '').trim()) ((risk.data ??= {})[k] = v), filled++;
+    for (const [k, v] of Object.entries(d.inherent)) if (risk.inherent?.[k] === undefined) ((risk.inherent ??= {})[k] = v), filled++;
+    risk.meta = { ...risk.meta, scenario: sc.id, category: risk.meta?.category || sc.cat, ...(sc.source ? { source: sc.source } : {}) };
+    onEdit();
+    renderTab();
+    toast(filled ? t('Filled the empty fields from the scenario. Proposed controls are in the Treatment section.') : t('Linked to the scenario. Its proposed controls are in the Treatment section.'), 'info');
+  }
+
+  async function fromLibrary() {
+    keepEdits();
+    const text = `${risk.title ?? ''} ${Object.values(risk.data ?? {}).join(' ')}`.trim();
+    const matched = text ? matchScenarios(text, { t, limit: 8, min: 0.12 }).map((m) => m.scenario) : [];
+    const ranked = rankScenarios({ domains, categories: risk.meta?.category ? [risk.meta.category] : [], method, risks: [], t }).map((x) => x.scenario);
+    let list = [...new Set([...matched, ...ranked])].slice(0, 40);
+    const body = (items) => html`<div class="scn-pick" style="max-height:420px;overflow:auto">${items.map((sc, i) => html`<label class="scn-row"><input type="radio" name="scn" value="${sc.id}" ${i === 0 ? 'checked' : ''}><div style="flex:1"><div><b>${t(sc.title)}</b> ${catTag(sc.cat)}${matched.includes(sc) ? html`<span class="tag green">${t('Matches your text')}</span>` : ''}</div><div class="small muted">${t(sc.description)}</div></div><button type="button" class="link small" data-more="${sc.id}">${t('Details')}</button></label>`)}</div>`;
+    const res = await modal({
+      title: t('From the risk library'),
+      wide: true,
+      body: html`<input type="search" id="lib-q" placeholder="${t('Search the library…')}" style="width:100%;margin-bottom:8px" value="">
+        <div id="lib-list">${body(list)}</div>
+        <label class="check" style="margin-top:8px"><input type="checkbox" id="lib-rate" ${Object.keys(risk.inherent ?? {}).length ? '' : 'checked'}> ${t('Use typical ratings as a starting point')}</label>
+        <p class="help">${t('Only empty fields are filled. The scenario’s proposed controls appear in the Treatment section.')}</p>`,
+      actions: [{ label: t('Cancel'), value: () => null }, { label: t('Use this scenario'), kind: 'primary', value: (root) => ({ id: $('input[name=scn]:checked', root)?.value, ratings: $('#lib-rate', root).checked }) }],
+      onMount(root) {
+        $('#lib-q', root).addEventListener('input', (e) => {
+          const q = e.target.value.trim();
+          list = q ? matchScenarios(q, { t, limit: 40, min: 0.12 }).map((m) => m.scenario) : [...new Set([...matched, ...ranked])].slice(0, 40);
+          mount($('#lib-list', root), list.length ? body(list) : html`<p class="muted">${t('No library scenario matches.')}</p>`);
+        });
+        on(root, 'click', '[data-more]', (e, b) => {
+          e.preventDefault();
+          const sc = scenarioById.get(b.dataset.more);
+          modal({ title: t(sc.title), wide: true, body: scenarioDetail(sc), actions: [{ label: t('Close'), value: () => null }] });
+        });
+      },
+    });
+    if (res?.id) applyScenario(scenarioById.get(res.id), { ratings: res.ratings });
+  }
+
+  function useRatings() {
+    const sc = scenarioById.get(risk.meta?.scenario);
+    if (!sc) return;
+    keepEdits();
+    risk.inherent = { ...scenarioRatings(method, sc), ...risk.inherent };
+    onEdit();
+    renderTab();
+    toast(t('Typical ratings applied. Adjust them to your situation.'), 'info');
+  }
+
+  function estimate() {
+    keepEdits();
+    if (!Object.keys(risk.inherent ?? {}).length) return toast(t('Rate the inherent risk first.'), 'error');
+    if (!actions.some((a) => a.status !== 'cancelled')) return toast(t('Add treatment actions first.'), 'error');
+    risk.residual = estimateResidual(method, risk.inherent, actions);
+    onEdit();
+    renderTab();
+    $('#sec-residual')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    toast(t('Residual risk estimated from the planned actions. Review each rating.'), 'info');
+  }
+
+  // ---------- treatment actions ----------
+  function drawActions() {
+    const host = $('#actions');
+    if (!host) return;
+    const users = dir.users;
+    const today = new Date().toISOString().slice(0, 10);
+    mount(host, html`${actions.length
+        ? html`<table class="data actions-table"><thead><tr><th>${t('Action')}</th><th>${t('Owner')}</th><th>${t('Due')}</th><th>${t('Status')}</th><th></th></tr></thead><tbody>${actions.map((a, i) => {
+            const ctl = controlById.get(a.control);
+            const late = a.due && a.due < today && !['done', 'cancelled'].includes(a.status);
+            return html`<tr class="${a.status === 'cancelled' ? 'muted' : ''}">
+              <td><input type="text" data-act="${i}" data-k="title" value="${a.title}" aria-label="${t('Action')}">
+                <div class="small muted">${ctl ? html`<a href="#" data-ctl="${ctl.id}">${t('Control: {name}', { name: t(ctl.name) })}</a> · ` : ''}${a.type ? t(CONTROL_TYPES[a.type] ?? a.type) : ''}${a.strategy ? ` · ${t(STRATEGIES[a.strategy === 'reduce' ? 'likelihood' : a.strategy] ?? '')}` : ''}</div></td>
+              <td><select data-act="${i}" data-k="owner_id" aria-label="${t('Owner')}"><option value="">—</option>${users.map((u) => html`<option value="${u.id}" ${u.id === a.owner_id ? 'selected' : ''}>${u.display_name}</option>`)}</select></td>
+              <td><input type="date" data-act="${i}" data-k="due" value="${a.due ?? ''}" class="${late ? 'late' : ''}" aria-label="${t('Due')}"></td>
+              <td><select data-act="${i}" data-k="status" aria-label="${t('Status')}">${ACTION_STATUSES.map((st) => html`<option value="${st}" ${st === a.status ? 'selected' : ''}>${t(ACTION_STATUS_LABEL[st])}</option>`)}</select></td>
+              <td>${editable ? html`<button type="button" class="link" data-rm-act="${i}" aria-label="${t('Remove')}">✕</button>` : ''}</td></tr>`;
+          })}</tbody></table>`
+        : html`<p class="small muted" style="margin:4px 0">${t('No actions yet. Add proposed controls below, or your own action.')}</p>`}
+      ${editable ? html`<button type="button" class="btn btn-sm" id="add-act">${t('+ Own action')}</button>` : ''}
+      ${actions.length ? html`<span class="small muted" style="margin-left:8px">${t('{done} of {n} done', { done: actions.filter((a) => a.status === 'done').length, n: actions.filter((a) => a.status !== 'cancelled').length })}</span>` : ''}`);
+  }
+
+  function drawSuggestions(d) {
+    const host = $('#suggest');
+    if (!host || !editable) return;
+    const list = suggestControls(d, method, { domains, t, limit: 12 });
+    const strategy = strategyOfOption(d.treatment.option);
+    if (!list.length || strategy === 'accept' || strategy === 'pursue') return mount(host, '');
+    const shown = showAllSuggestions ? list : list.slice(0, 4);
+    mount(host, html`<div class="suggest-box"><div class="card-head" style="margin-bottom:4px"><h3>${t('Proposed controls')}</h3><span class="small muted">${t('From the library, ranked for this risk')}</span></div>
+      ${shown.map(({ control: ctl, reasons }) => html`<div class="sug-row"><div style="flex:1"><div><b>${t(ctl.name)}</b> <span class="tag" title="${t(CONTROL_TYPE_HELP[ctl.type] ?? '')}">${t(CONTROL_TYPES[ctl.type] ?? ctl.type)}</span><span class="tag">${t(EFFORT[ctl.effort] ?? '')}</span></div>
+          <div class="small muted">${t(ctl.description)}</div>${reasons.length ? html`<div class="small why">${reasons.slice(0, 2).join(' · ')}</div>` : ''}</div>
+        <div class="sug-btns"><button type="button" class="link small" data-ctl="${ctl.id}">${t('Details')}</button><button type="button" class="btn btn-sm" data-add-ctl="${ctl.id}">${t('Add')}</button></div></div>`)}
+      ${list.length > shown.length ? html`<button type="button" class="link small" id="more-sug">${t.n(list.length - shown.length, 'Show {n} more', 'Show {n} more')}</button>` : ''}</div>`);
+  }
+
+  function addControl(id) {
+    keepEdits();
+    const ctl = controlById.get(id);
+    const d = currentDraft();
+    actions.push(actionFor(ctl, d.treatment.option, t, { owner_id: d.treatment.owner_id || null, due: d.treatment.due || '' }));
+    // Pick the treatment decision from the actions when none was taken yet.
+    if (!d.treatment.option) {
+      const opt = suggestOption(method, actions);
+      if (opt) risk.treatment = { ...risk.treatment, option: opt };
+    }
+    onEdit();
+    renderTab();
+    $('#actions')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
   function updateLive() {
     clearTimeout(scoreTimer);
     scoreTimer = setTimeout(() => {
@@ -228,6 +414,11 @@ export async function renderRisk(view, [registerId, riskId], query) {
       const tasks = riskTasks(d, method, t).map((task) => ({ ...task, target: { describe: 'identify', owner: 'identify', inherent: 'inherent', treatment: 'treatment', plan: 'treatment', residual: 'residual', review: 'identify' }[task.id] }));
       const host = $('#tasks');
       if (host) mount(host, taskList(tasks, { onClick: true }));
+      drawAdvice(d);
+      if (lastOption !== d.treatment.option) {
+        lastOption = d.treatment.option;
+        drawSuggestions(d);
+      }
       const help = c.treatment.options.find((o) => o.id === d.treatment.option)?.description;
       const th = $('.t-help');
       if (th) th.textContent = help ?? '';
@@ -260,13 +451,16 @@ export async function renderRisk(view, [registerId, riskId], query) {
 
   function renderTab() {
     $$('.tabs a').forEach((a) => a.classList.toggle('active', a.dataset.tab === tab));
-    const host = $('#tab');
+    // A fresh container each time, so delegated listeners do not pile up.
+    const host = document.createElement('div');
+    $('#tab').replaceChildren(host);
     if (tab === 'risk') {
       mount(host, html`<div class="split"><div>${formHtml()}</div>
         <aside class="sticky">
           <div class="card"><h3>${t('Current level')}</h3>
             <div class="result-box"><div class="small muted">${t('Inherent')}</div><div data-result="inherent"></div></div>
             <div class="result-box" style="margin-top:8px"><div class="small muted">${t('Residual')}</div><div data-result="residual"></div></div></div>
+          <div class="card assistant"><h3>✦ ${t('Assistant')}</h3><div id="advice"></div></div>
           <div class="card"><h3>${t('Tasks for this risk')}</h3><div id="tasks"></div></div>
           <div class="card"><h3>${t('Process')}</h3><ul class="tasks">${c.process.phases.map((p, i) => {
             const at = c.process.phases.findIndex((x) => x.id === risk.stage);
@@ -281,6 +475,46 @@ export async function renderRisk(view, [registerId, riskId], query) {
       });
       on(host, 'click', '[data-task]', (e, li) => $(`#sec-${li.dataset.task}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
       $('#pick-assets', host)?.addEventListener('click', chooseAssets);
+      $('#from-lib', host)?.addEventListener('click', fromLibrary);
+      $('#show-scn', host)?.addEventListener('click', (e) => {
+        e.preventDefault();
+        showScenario(scenarioById.get(risk.meta.scenario), { addable: false });
+      });
+      $('#unlink-scn', host)?.addEventListener('click', () => {
+        keepEdits();
+        const { scenario, ...rest } = risk.meta;
+        risk.meta = rest;
+        onEdit();
+        renderTab();
+      });
+      $('#est-res', host)?.addEventListener('click', estimate);
+      on(host, 'click', '[data-advice]', (e, b) => runAdvice($('#advice')._items[Number(b.dataset.advice)].act));
+      on(host, 'click', '[data-ctl]', (e, b) => {
+        e.preventDefault();
+        modal({ title: t(controlById.get(b.dataset.ctl).name), wide: true, body: controlDetail(controlById.get(b.dataset.ctl)), actions: [{ label: t('Close'), value: () => null }] });
+      });
+      on(host, 'click', '[data-add-ctl]', (e, b) => addControl(b.dataset.addCtl));
+      on(host, 'click', '#more-sug', () => {
+        showAllSuggestions = true;
+        drawSuggestions(currentDraft());
+      });
+      on(host, 'click', '#add-act', () => {
+        keepEdits();
+        const d = currentDraft();
+        actions.push({ id: Math.random().toString(36).slice(2, 10), control: '', title: '', type: '', strategy: '', owner_id: d.treatment.owner_id || null, due: d.treatment.due || '', status: 'planned', note: '' });
+        onEdit();
+        drawActions();
+        $$('[data-k=title]', host).at(-1)?.focus();
+      });
+      on(host, 'click', '[data-rm-act]', (e, b) => {
+        keepEdits();
+        actions.splice(Number(b.dataset.rmAct), 1);
+        onEdit();
+        drawActions();
+        drawSuggestions(currentDraft());
+      });
+      drawActions();
+      lastOption = undefined;
       $('#fill-assets', host)?.addEventListener('click', fillFromAssets);
       $$('[data-unasset]', host).forEach((b) =>
         b.addEventListener('click', () => {

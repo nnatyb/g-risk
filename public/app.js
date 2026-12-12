@@ -8,6 +8,7 @@ import { renderAssetRegisters, renderAssetRegister, renderAsset } from './views/
 import { renderRisk } from './views/risk.js';
 import { renderLibrary, renderMethodology, renderGuide, renderComposer } from './views/methodologies.js';
 import { renderAdmin } from './views/admin.js';
+import { renderLibrary as renderRiskLibrary } from './views/library.js';
 import { renderAccount, mfaEnrollBox, passwordBox } from './views/account.js';
 import { N_ } from '/core/i18n.js';
 import { t, setLang, getLang, storedLang, initialLang, onLangChange, hasUnsaved, langSwitchHtml } from './lib/i18n.js';
@@ -23,6 +24,7 @@ const ROUTES = [
   [/^\/assets$/, renderAssetRegisters],
   [/^\/assets\/([\w-]+)$/, renderAssetRegister],
   [/^\/assets\/([\w-]+)\/a\/([\w-]+)$/, renderAsset],
+  [/^\/library$/, renderRiskLibrary],
   [/^\/methodologies$/, renderLibrary],
   [/^\/methodologies\/([\w-]+)$/, renderMethodology],
   [/^\/guide$/, renderGuide],
@@ -248,6 +250,7 @@ function renderSidebar(b) {
       ${item('#/', '⌂', t('Home'))}
       ${item('#/assets', '◫', t('Asset registers'))}
       ${item('#/registers', '▤', t('Risk registers'))}
+      ${item('#/library', '⌘', t('Risk library'))}
     </ul>
     <div class="nav-label">${t('Methodologies')}</div>
     <ul class="nav">

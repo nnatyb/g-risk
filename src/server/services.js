@@ -4,6 +4,14 @@ import crypto from 'node:crypto';
 import { assess } from '../core/engine.js';
 import { HttpError } from './http.js';
 import { normalizeAssetConfig, effectiveValuations, criticality } from '../core/assets.js';
+import { CATEGORIES, RISK_SOURCES, CONTROL_TYPES, STRATEGIES, CONTROLS, SCENARIOS } from '../core/kb/index.js';
+
+const CATEGORY_IDS = new Set(CATEGORIES.map((c) => c.id));
+const SOURCE_IDS = new Set(RISK_SOURCES.map((c) => c.id));
+const CONTROL_IDS = new Set(CONTROLS.map((c) => c.id));
+const SCENARIO_IDS = new Set(SCENARIOS.map((c) => c.id));
+const CONTROL_TYPE_IDS = new Set(Object.keys(CONTROL_TYPES));
+const STRATEGY_IDS = new Set(Object.keys(STRATEGIES));
 
 export const STATUSES = ['open', 'in treatment', 'monitoring', 'accepted', 'closed'];
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -79,8 +87,45 @@ export function cleanRisk(store, body, existing, register) {
       owner: userName(tOwnerId) ?? String(t.owner ?? '').slice(0, 200),
       due: DATE_RE.test(t.due ?? '') ? t.due : '',
       cost: String(t.cost ?? '').slice(0, 100),
+      actions: cleanActions(store, t.actions),
     },
+    meta: cleanMeta(body.meta ?? existing?.meta),
   };
+}
+
+export const ACTION_STATUSES = ['planned', 'in progress', 'done', 'cancelled'];
+
+// Treatment actions: the controls chosen to treat the risk, each with an owner, a due date and a status.
+function cleanActions(store, list) {
+  if (!Array.isArray(list)) return [];
+  if (list.length > 100) throw new HttpError(400, 'A risk can have at most 100 treatment actions');
+  return list
+    .map((a) => {
+      const ownerId = a?.owner_id || null;
+      if (ownerId && !store.getUser(ownerId)) throw new HttpError(400, 'Unknown action owner');
+      return {
+        id: /^[\w-]{1,40}$/.test(a?.id ?? '') ? a.id : crypto.randomUUID().slice(0, 8),
+        control: CONTROL_IDS.has(a?.control) ? a.control : '',
+        title: String(a?.title ?? '').trim().slice(0, 300),
+        type: CONTROL_TYPE_IDS.has(a?.type) ? a.type : '',
+        strategy: STRATEGY_IDS.has(a?.strategy) ? a.strategy : '',
+        owner_id: ownerId,
+        owner: ownerId ? store.getUser(ownerId)?.display_name ?? '' : '',
+        due: DATE_RE.test(a?.due ?? '') ? a.due : '',
+        status: ACTION_STATUSES.includes(a?.status) ? a.status : 'planned',
+        note: String(a?.note ?? '').slice(0, 2000),
+      };
+    })
+    .filter((a) => a.title);
+}
+
+// Category, library scenario and risk source of a risk.
+function cleanMeta(m) {
+  const out = {};
+  if (CATEGORY_IDS.has(m?.category)) out.category = m.category;
+  if (SCENARIO_IDS.has(m?.scenario)) out.scenario = m.scenario;
+  if (SOURCE_IDS.has(m?.source)) out.source = m.source;
+  return out;
 }
 
 export class Notifier {

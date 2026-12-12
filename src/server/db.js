@@ -206,6 +206,8 @@ function migrate(db) {
   if (!has('registers', 'kind')) db.exec("ALTER TABLE registers ADD COLUMN kind TEXT NOT NULL DEFAULT 'risk'");
   if (!has('registers', 'config')) db.exec("ALTER TABLE registers ADD COLUMN config TEXT NOT NULL DEFAULT '{}'");
   if (!has('registers', 'asset_register_id')) db.exec('ALTER TABLE registers ADD COLUMN asset_register_id TEXT');
+  // Risk category, the library scenario it came from and its risk source.
+  if (!has('risks', 'meta')) db.exec("ALTER TABLE risks ADD COLUMN meta TEXT NOT NULL DEFAULT '{}'");
 }
 
 export const now = () => new Date().toISOString();
@@ -385,6 +387,7 @@ export class Store {
       inherent: parse(r.inherent, {}),
       residual: parse(r.residual, {}),
       treatment: parse(r.treatment, {}),
+      meta: parse(r.meta, {}),
       inherent_result: parse(r.inherent_result),
       residual_result: parse(r.residual_result),
     };
@@ -415,6 +418,7 @@ export class Store {
       JSON.stringify(risk.inherent ?? {}),
       JSON.stringify(risk.residual ?? {}),
       JSON.stringify(risk.treatment ?? {}),
+      JSON.stringify(risk.meta ?? {}),
       risk.inherent_result ? JSON.stringify(risk.inherent_result) : null,
       risk.residual_result ? JSON.stringify(risk.residual_result) : null,
     ];
@@ -422,7 +426,7 @@ export class Store {
     if (existing) {
       this.db
         .prepare(
-          `UPDATE risks SET title=?, status=?, owner=?, owner_id=?, stage=?, review_date=?, data=?, inherent=?, residual=?, treatment=?,
+          `UPDATE risks SET title=?, status=?, owner=?, owner_id=?, stage=?, review_date=?, data=?, inherent=?, residual=?, treatment=?, meta=?,
            inherent_result=?, residual_result=?, version = version + 1, updated_by=?, updated_at=? WHERE id=?`,
         )
         .run(...cols, userId, t, risk.id);
@@ -431,8 +435,8 @@ export class Store {
       const ref = risk.ref ?? this.nextRef(risk.register_id);
       this.db
         .prepare(
-          `INSERT INTO risks (id, register_id, ref, title, status, owner, owner_id, stage, review_date, data, inherent, residual, treatment,
-           inherent_result, residual_result, created_by, updated_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+          `INSERT INTO risks (id, register_id, ref, title, status, owner, owner_id, stage, review_date, data, inherent, residual, treatment, meta,
+           inherent_result, residual_result, created_by, updated_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
         )
         .run(risk.id, risk.register_id, ref, ...cols, userId, userId, t, t);
       this.audit({ userId, registerId: risk.register_id, entity: 'risk', entityId: risk.id, action: 'create', summary: `${ref} ${risk.title}` });

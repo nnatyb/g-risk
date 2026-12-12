@@ -7,6 +7,9 @@ import { heatmapAxes, heatmapGrid, sortedLevels, scoringFactors, SCORING_MODELS 
 import { renderMindMapSvg, defaultCollapsed } from '../core/mindmap.js';
 import { methodologyMap, registerMap } from '../core/mindmaps.js';
 import { registerStats, topRisks, heatmapCounts, bandsOf, resultOf, currentResult, formatMoney, formatScore } from '../core/stats.js';
+import { categoryById, registerInsights, domainById } from '../core/kb/index.js';
+
+const ACTION_STATUS = { planned: N_('Planned'), 'in progress': N_('In progress'), done: N_('Done'), cancelled: N_('Cancelled') };
 
 export const DEFAULT_BRANDING = {
   orgName: N_('Your Organization'),
@@ -272,6 +275,16 @@ export async function renderReport({ register, risks, branding: brandIn, options
   ${c.treatment.options.map((o) => `<tr><td>${esc(o.label)}</td><td>${esc(o.description ?? '')}</td></tr>`).join('')}</table>
   ${options.includeMaps ? `<h3>${esc(t('3.6 Methodology map'))}</h3><div class="map">${mapSvg(methodologyMap(method, { t }), t)}</div>` : ''}`;
 
+  // Coverage by category and follow-up checks, from the knowledge base.
+  const ins = registerInsights(risks, method, { domains: register.config?.domains ?? [], t });
+  const coverageHtml = risks.length
+    ? `<h3>${esc(t('4.4 Coverage and follow-up'))}</h3>
+  <p>${esc(register.config?.domains?.length ? t('Sector: {sectors}.', { sectors: register.config.domains.map((d) => t(domainById.get(d)?.label ?? d)).join(', ') }) : '')} ${ins.health !== null ? esc(t('{n}% of open risks are owned, assessed, decided when above appetite, and have no overdue action or review.', { n: ins.health })) : ''}</p>
+  <table class="grid"><tr><th>${esc(t('Category'))}</th><th style="width:14%">${esc(t('Risks'))}</th></tr>${ins.coverage.map((x) => `<tr><td>${esc(t(x.category.label))}${x.focus ? ' ★' : ''}</td><td>${x.count || '<span class="muted">0</span>'}</td></tr>`).join('')}${ins.uncategorized ? `<tr><td class="muted">${esc(t('No category'))}</td><td>${ins.uncategorized}</td></tr>` : ''}</table>
+  <p class="small muted">${esc(t('★ A key category in the sector.'))}${ins.gaps.length ? ' ' + esc(t('Not covered yet: {categories}.', { categories: ins.gaps.map((g) => t(g.label)).join(', ') })) : ''}</p>
+  ${ins.checks.length ? `<table class="grid"><tr><th>${esc(t('Needs attention'))}</th><th style="width:14%">${esc(t('Risks'))}</th></tr>${ins.checks.map((c) => `<tr><td>${esc(c.text)}</td><td>${c.risks.length}</td></tr>`).join('')}</table>` : ''}`
+    : '';
+
   const profileSection = `
   <h2 class="pagebreak">${esc(t('4. Risk profile'))}</h2>
   <table class="kpis"><tr>
@@ -284,6 +297,7 @@ export async function renderReport({ register, risks, branding: brandIn, options
   <table class="grid"><tr><th colspan="3">${esc(t('Inherent risk (before treatment)'))}</th></tr>${distRow('inherent')}</table>
   <table class="grid"><tr><th colspan="3">${esc(t('Residual risk (after treatment)'))}</th></tr>${distRow('residual')}</table>
   ${heatInherent || heatResidual ? `<h3>${esc(t('4.2 Heat maps'))}</h3>${heatInherent}${heatResidual}` : ''}
+  ${coverageHtml}
   ${options.includeMaps ? `<h3>${esc(t('4.3 Process & open tasks map'))}</h3><p class="small muted">${esc(t('Every activity in the process with its status: ✓ done, ○ to do, ! needs attention or overdue.'))}</p><div class="map">${mapSvg(registerMap(register, risks, t), t)}</div>` : ''}`;
 
   const topSection = `
@@ -291,10 +305,15 @@ export async function renderReport({ register, risks, branding: brandIn, options
   <table class="grid"><tr><th style="width:9%">${esc(t('Ref'))}</th><th>${esc(t('Risk'))}</th><th style="width:20%">${esc(t('Inherent'))}</th><th style="width:20%">${esc(t('Current'))}</th><th style="width:14%">${esc(t('Owner'))}</th></tr>
   ${top.map((r) => `<tr><td>${esc(r.ref)}</td><td>${esc(r.title)}</td><td>${bandChip(resultOf(r, 'inherent')?.band, t)}<div class="small">${esc(formatScore(method, resultOf(r, 'inherent'), t))}</div></td><td>${bandChip(currentResult(r)?.band, t)}<div class="small">${esc(formatScore(method, currentResult(r), t))}</div></td><td>${esc(r.owner)}</td></tr>`).join('') || `<tr><td colspan="5" class="muted">${esc(t('No assessed risks yet.'))}</td></tr>`}</table>`;
 
+  const liveActions = (r) => (r.treatment?.actions ?? []).filter((a) => a.status !== 'cancelled');
+  const actionsHtml = (r) =>
+    liveActions(r).length
+      ? `<ul class="acts">${liveActions(r).map((a) => `<li>${esc(a.title)} <span class="small muted">— ${esc(t(ACTION_STATUS[a.status] ?? a.status))}${a.owner ? `, ${esc(a.owner)}` : ''}${a.due ? `, ${esc(t.date(a.due))}` : ''}</span></li>`).join('')}</ul>`
+      : '';
   const treatSection = `
   <h2>${esc(t('6. Treatment plan'))}</h2>
   <table class="grid"><tr><th style="width:9%">${esc(t('Ref'))}</th><th style="width:24%">${esc(t('Risk'))}</th><th style="width:16%">${esc(t('Decision'))}</th><th>${esc(t('Actions'))}</th><th style="width:13%">${esc(t('Owner'))}</th><th style="width:11%">${esc(t('Due'))}</th></tr>
-  ${risks.filter((r) => r.treatment?.option || r.treatment?.plan).map((r) => `<tr><td>${esc(r.ref)}</td><td>${esc(r.title)}</td><td>${esc(treatments[r.treatment.option] ?? r.treatment.option ?? '')}</td><td>${nl2br(r.treatment.plan ?? '')}</td><td>${esc(r.treatment.owner || r.owner)}</td><td>${esc(r.treatment.due ? t.date(r.treatment.due) : '')}</td></tr>`).join('') || `<tr><td colspan="6" class="muted">${esc(t('No treatment decisions recorded.'))}</td></tr>`}</table>`;
+  ${risks.filter((r) => r.treatment?.option || r.treatment?.plan || liveActions(r).length).map((r) => `<tr><td>${esc(r.ref)}</td><td>${esc(r.title)}</td><td>${esc(treatments[r.treatment.option] ?? r.treatment.option ?? '')}</td><td>${actionsHtml(r)}${r.treatment.plan ? `<div class="small">${nl2br(r.treatment.plan)}</div>` : ''}</td><td>${esc(r.treatment.owner || r.owner)}</td><td>${esc(r.treatment.due ? t.date(r.treatment.due) : '')}</td></tr>`).join('') || `<tr><td colspan="6" class="muted">${esc(t('No treatment decisions recorded.'))}</td></tr>`}</table>`;
 
   // Assets in scope, when the register works from an asset register.
   const ax = options.assets;
@@ -313,12 +332,13 @@ export async function renderReport({ register, risks, branding: brandIn, options
   <div class="risk">
     <h4>${esc(r.ref)} — ${esc(r.title)}</h4>
     <table>
+      ${r.meta?.category ? `<tr><td class="k">${esc(t('Category'))}</td><td>${esc(t(categoryById.get(r.meta.category)?.label ?? ''))}</td></tr>` : ''}
       <tr><td class="k">${esc(t('Status'))}</td><td>${esc(STATUS_LABEL[r.status] ? t(STATUS_LABEL[r.status]) : r.status)}${r.stage ? ` · ${esc(t('Phase: {phase}', { phase: phases[r.stage] ?? r.stage }))}` : ''}</td></tr>
       ${riskAssets(r).length ? `<tr><td class="k">${esc(t('Assets'))}</td><td>${riskAssets(r).map((a) => esc(`${a.ref} ${a.name}`)).join(', ')}</td></tr>` : ''}
       <tr><td class="k">${esc(t('Owner'))}</td><td>${esc(r.owner) || '<span class="muted">—</span>'}${r.review_date ? ` · ${esc(t('Next review: {date}', { date: t.date(r.review_date) }))}` : ''}</td></tr>
       ${c.fields.filter((f) => r.data?.[f.id]).map((f) => `<tr><td class="k">${esc(f.label)}</td><td>${fieldValue(f, r.data[f.id])}</td></tr>`).join('')}
       <tr><td class="k">${esc(t('Inherent risk'))}</td><td>${assessmentLine(method, resultOf(r, 'inherent'), t)}</td></tr>
-      <tr><td class="k">${esc(t('Treatment'))}</td><td>${r.treatment?.option ? `<b>${esc(treatments[r.treatment.option] ?? r.treatment.option)}</b>` : '<span class="muted">—</span>'}${r.treatment?.plan ? `<br>${nl2br(r.treatment.plan)}` : ''}</td></tr>
+      <tr><td class="k">${esc(t('Treatment'))}</td><td>${r.treatment?.option ? `<b>${esc(treatments[r.treatment.option] ?? r.treatment.option)}</b>` : '<span class="muted">—</span>'}${actionsHtml(r)}${r.treatment?.plan ? `<br>${nl2br(r.treatment.plan)}` : ''}</td></tr>
       <tr><td class="k">${esc(t('Residual risk'))}</td><td>${assessmentLine(method, resultOf(r, 'residual'), t)}</td></tr>
     </table>
   </div>`).join('') || `<p class="muted">${esc(t('The register is empty.'))}</p>`}`;
