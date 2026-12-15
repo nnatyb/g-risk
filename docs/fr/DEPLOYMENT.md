@@ -254,6 +254,22 @@ Commencez par `node scripts/setup.mjs --check` dans le dossier de G-Risk : la co
 | L'authentification unique renvoie une erreur sur l'URI de redirection | `GRISK_PUBLIC_URL` doit être exactement l'adresse que les utilisateurs saisissent, et le fournisseur d'identité doit enregistrer l'URI de redirection affichée par G-Risk. |
 | Les mises à jour en direct sont lentes derrière un proxy | Désactivez la mise en mémoire tampon des réponses pour `/api/events` (voir l'exemple nginx). |
 
+## Mot de passe administrateur oublié
+
+Les mots de passe sont stockés sous une forme qui ne peut pas être relue : un mot de passe oublié est remplacé, pas récupéré. Registres, risques, actifs et paramètres sont conservés. Un autre administrateur peut le faire dans **Personnes et groupes**. Si plus personne ne peut se connecter, lancez ceci sur le serveur, dans le dossier de G-Risk :
+
+| Installé comme | Commande |
+|---|---|
+| Service Linux | `cd /opt/g-risk && sudo -u g-risk node scripts/reset-password.mjs` |
+| Service Windows, ou démarré à la main | `node scripts/reset-password.mjs` (dans un PowerShell administrateur, dans le dossier de G-Risk) |
+| Docker | `docker compose exec g-risk node scripts/reset-password.mjs` |
+
+1. Sans nom d'utilisateur, la commande liste les comptes locaux, pour retrouver le vôtre.
+2. Relancez-la avec le nom d'utilisateur, par exemple `... reset-password.mjs admin`, et saisissez deux fois le nouveau mot de passe. Rien ne s'affiche pendant la saisie.
+3. Connectez-vous avec le nouveau mot de passe. G-Risk peut rester démarré.
+
+Ajoutez `--no-mfa` si vous avez aussi perdu l'application d'authentification de la connexion en deux étapes. Un compte désactivé est réactivé. Si la connexion indique ensuite trop de tentatives échouées, attendez 15 minutes ou redémarrez G-Risk. Seule une personne autorisée à écrire dans le dossier de données du serveur peut lancer la commande. Les comptes d'un annuaire (LDAP, Microsoft 365…) changent leur mot de passe dans l'annuaire.
+
 ## Désinstaller G-Risk
 
 Le dossier de données est conservé dans tous les cas ; supprimez-le vous-même lorsque vous n'en avez plus besoin.

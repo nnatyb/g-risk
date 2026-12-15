@@ -252,6 +252,22 @@ Start with `node scripts/setup.mjs --check` in the G-Risk folder: it checks Node
 | Single sign-on returns an error about the redirect URI | `GRISK_PUBLIC_URL` must be exactly the address people type, and the identity provider must list the redirect URI that G-Risk shows. |
 | Live updates are slow behind a proxy | Turn off response buffering for `/api/events` (see the nginx example). |
 
+## Forgotten administrator password
+
+Passwords are stored only in a form that cannot be read back, so a forgotten password is replaced, not recovered. Every register, risk, asset and setting is kept. Another administrator can do it in **People & groups**. If nobody can sign in, run this on the server, in the G-Risk folder:
+
+| Installed with | Command |
+|---|---|
+| Linux service | `cd /opt/g-risk && sudo -u g-risk node scripts/reset-password.mjs` |
+| Windows service, or started by hand | `node scripts/reset-password.mjs` (in an administrator PowerShell, in the G-Risk folder) |
+| Docker | `docker compose exec g-risk node scripts/reset-password.mjs` |
+
+1. Without a username, the command lists the local accounts, so you can find yours.
+2. Run it again with the username, for example `... reset-password.mjs admin`, and type the new password twice. Nothing is shown while you type.
+3. Sign in with the new password. G-Risk can keep running.
+
+Add `--no-mfa` if you also lost the authenticator app for two-step sign-in. A disabled account is enabled again. If sign-in then says there were too many failed attempts, wait 15 minutes or restart G-Risk. Only someone who may write to the data folder on the server can run the command. Accounts from a directory (LDAP, Microsoft 365…) change their password there.
+
 ## Removing G-Risk
 
 The data folder is kept in every case; delete it yourself once you no longer need it.
