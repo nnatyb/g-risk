@@ -1,5 +1,5 @@
 // Shared server logic used by several route modules: scoring, input cleaning, permissions, notifications.
-import { localize } from '../core/i18n.js';
+import { localize, makeT } from '../core/i18n.js';
 import crypto from 'node:crypto';
 import { assess } from '../core/engine.js';
 import { HttpError } from './http.js';
@@ -130,17 +130,26 @@ function cleanMeta(m) {
 
 export class Notifier {
   // lang(): the organization's default language, for people who have not chosen one.
-  constructor(store, events, lang) {
+  // mailer: optional; when the organization set up a mail server, notifications also go out by email.
+  constructor(store, events, lang, mailer = null) {
     this.store = store;
     this.events = events;
     this.lang = lang;
+    this.mailer = mailer;
   }
   send(userIds, { type, title, link, actorId }) {
     const unique = [...new Set(userIds)].filter((u) => u && u !== actorId);
     for (const userId of unique) {
       this.store.notify({ userId, type, title, link, actorId });
-      const lang = this.store.getUser(userId)?.lang || this.lang?.() || 'en';
-      this.events.publish('notification', { unread: this.store.unreadCount(userId), title: localize(lang, title) }, [userId]);
+      const user = this.store.getUser(userId);
+      const lang = user?.lang || this.lang?.() || 'en';
+      const text = localize(lang, title);
+      this.events.publish('notification', { unread: this.store.unreadCount(userId), title: text }, [userId]);
+      if (this.mailer?.enabled && user?.email && user.notify_email !== 0 && !user.disabled) {
+        const t = makeT(lang);
+        const { text: body, html } = this.mailer.compose({ title: text, link, lang, t });
+        this.mailer.enqueue({ to: user.email, subject: text.length > 150 ? `${text.slice(0, 149)}…` : text, text: body, html });
+      }
     }
   }
 }

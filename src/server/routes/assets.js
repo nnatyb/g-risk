@@ -1,5 +1,7 @@
 // Asset registers: their assets and dependencies, import and export, and the risks linked to each asset.
 import crypto from 'node:crypto';
+import { cleanTech } from '../vulnservice.js';
+import { PLATFORMS } from '../../core/kb/weaknesses.js';
 import { HttpError, rawResponse as raw } from '../http.js';
 import { L, makeT, N_, localize } from '../../core/i18n.js';
 import { normalizeAssetConfig, DEFAULT_ASSET_CONFIG, ASSET_STATUSES, guessMapping, rowsToAssets, parseCsv, parseJsonAssets, tableToObjects } from '../../core/assets.js';
@@ -162,6 +164,7 @@ export function assetRoutes(router, ctx) {
       tags: str(b.tags ?? existing?.tags, 300),
       valuation,
       data,
+      tech: cleanTech(b.tech, existing?.tech),
       supported_by: supportedBy,
     };
   }
@@ -283,6 +286,7 @@ export function assetRoutes(router, ctx) {
           for (const k of Object.keys(input)) if (input[k] === undefined || input[k] === '') delete input[k];
           input.valuation = { ...match.valuation, ...Object.fromEntries(Object.entries(a.valuation).filter(([, v]) => v)) };
           input.data = { ...match.data, ...a.data };
+          if (a.tech) input.tech = { ...match.tech, ...a.tech };
         }
         let clean;
         try {
@@ -326,13 +330,13 @@ export function assetRoutes(router, ctx) {
       return rawResponse(JSON.stringify({ generator: `G-Risk ${ctx.pkg.version}`, exportedAt: new Date().toISOString(), register: { id: reg.id, name: reg.name, description: reg.description, config: view.config }, assets }, null, 2), 'application/json', `${fileSafe(reg.name)}.json`);
     }
     const typeLabel = (id) => t(view.config.types.find((x) => x.id === id)?.label ?? id);
-    const head = [t('Reference'), t('Name'), t('Type'), t('Primary or supporting'), t('Description'), t('Owner'), t('Custodian'), t('Location'), t('Classification'), t('Status'), t('Tags'), ...view.config.criteria.map((c) => t(c.label)), t('Relies on (references or names)'), ...view.config.fields.map((f) => f.label)];
+    const head = [t('Reference'), t('Name'), t('Type'), t('Primary or supporting'), t('Description'), t('Owner'), t('Custodian'), t('Location'), t('Classification'), t('Status'), t('Tags'), t('Platform (product family)'), t('Vendor'), t('Product'), t('Version'), t('CPE name'), ...view.config.criteria.map((c) => t(c.label)), t('Relies on (references or names)'), ...view.config.fields.map((f) => f.label)];
     let rows;
     if (format === 'template') {
-      rows = [[`A-001`, t('Customer personal data'), typeLabel('information'), t('Primary asset'), '', '', '', '', t('Confidential'), t('In use'), '', ...view.config.criteria.map(() => '3'), '', ...view.config.fields.map(() => '')], [`A-002`, t('Customer database'), typeLabel('application'), t('Supporting asset'), '', '', '', '', '', t('In use'), '', ...view.config.criteria.map(() => ''), 'A-001', ...view.config.fields.map(() => '')]];
+      rows = [[`A-001`, t('Customer personal data'), typeLabel('information'), t('Primary asset'), '', '', '', '', t('Confidential'), t('In use'), '', '', '', '', '', '', ...view.config.criteria.map(() => '3'), '', ...view.config.fields.map(() => '')], [`A-002`, t('Customer database'), typeLabel('application'), t('Supporting asset'), '', '', '', '', '', t('In use'), '', 'PostgreSQL', 'postgresql', 'postgresql', '16.2', '', ...view.config.criteria.map(() => ''), 'A-001', ...view.config.fields.map(() => '')]];
     } else {
       store.audit({ userId: auth.user.id, registerId: reg.id, entity: 'asset-register', entityId: reg.id, action: 'export', summary: 'csv' });
-      rows = view.assets.map((a) => [a.ref, a.name, typeLabel(a.type), t(a.category === 'primary' ? 'Primary asset' : 'Supporting asset'), a.description, a.owner, a.custodian, a.location, a.classification, t(ASSET_STATUSES[a.status] ?? a.status), a.tags, ...view.config.criteria.map((c) => a.valuation[c.id] ?? ''), a.supported_by.map((id) => byId.get(id)?.ref || byId.get(id)?.name).join('; '), ...view.config.fields.map((f) => a.data[f.id] ?? '')]);
+      rows = view.assets.map((a) => [a.ref, a.name, typeLabel(a.type), t(a.category === 'primary' ? 'Primary asset' : 'Supporting asset'), a.description, a.owner, a.custodian, a.location, a.classification, t(ASSET_STATUSES[a.status] ?? a.status), a.tags, PLATFORMS.find((p) => p.id === a.tech?.platform)?.label ?? '', a.tech?.vendor ?? '', a.tech?.product ?? '', a.tech?.version ?? '', a.tech?.cpe ?? '', ...view.config.criteria.map((c) => a.valuation[c.id] ?? ''), a.supported_by.map((id) => byId.get(id)?.ref || byId.get(id)?.name).join('; '), ...view.config.fields.map((f) => a.data[f.id] ?? '')]);
     }
     const cell = (v) => {
       const s = String(v ?? '');

@@ -266,6 +266,7 @@ function renderSidebar(b) {
           ${item('#/admin/access', '⇄', t('Access map'))}
           ${item('#/admin/branding', '🎨', t('Branding'))}
           ${item('#/admin/ai', '✦', t('AI assistant'))}
+          ${item('#/admin/mail', '✉', t('Email notifications'))}
           ${item('#/admin/system', 'ⓘ', t('System & requirements'))}
         </ul>`
       : ''}
@@ -361,7 +362,7 @@ function connectEvents() {
     state.clientId = JSON.parse(e.data).clientId;
     announcePath();
   });
-  for (const type of ['risk', 'comment', 'register', 'presence', 'branding']) {
+  for (const type of ['risk', 'comment', 'register', 'presence', 'branding', 'analysis']) {
     events.addEventListener(type, (e) => emitLive(type, JSON.parse(e.data)));
   }
   events.addEventListener('notification', (e) => {

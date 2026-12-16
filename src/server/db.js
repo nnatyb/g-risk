@@ -186,6 +186,77 @@ CREATE TABLE IF NOT EXISTS risk_assets (
   PRIMARY KEY (risk_id, asset_id)
 );
 CREATE INDEX IF NOT EXISTS risk_assets_asset ON risk_assets(asset_id);
+
+-- Vulnerabilities imported from public feeds (NVD, CISA KEV, OSV…) or a scanner export, for the whole organization.
+CREATE TABLE IF NOT EXISTS vulns (
+  id TEXT PRIMARY KEY,
+  source TEXT NOT NULL DEFAULT '',
+  title TEXT NOT NULL DEFAULT '',
+  description TEXT NOT NULL DEFAULT '',
+  severity TEXT NOT NULL DEFAULT '',
+  cvss REAL,
+  published TEXT NOT NULL DEFAULT '',
+  updated TEXT NOT NULL DEFAULT '',
+  kev INTEGER NOT NULL DEFAULT 0,
+  ransomware INTEGER NOT NULL DEFAULT 0,
+  fix TEXT NOT NULL DEFAULT '',
+  due TEXT NOT NULL DEFAULT '',
+  refs TEXT NOT NULL DEFAULT '[]',
+  cwe TEXT NOT NULL DEFAULT '[]',
+  first_seen TEXT NOT NULL,
+  import_id INTEGER
+);
+CREATE TABLE IF NOT EXISTS vuln_affected (
+  vuln_id TEXT NOT NULL REFERENCES vulns(id) ON DELETE CASCADE,
+  vendor TEXT NOT NULL DEFAULT '',
+  product TEXT NOT NULL,
+  version TEXT NOT NULL DEFAULT '',
+  start TEXT NOT NULL DEFAULT '',
+  start_incl INTEGER NOT NULL DEFAULT 1,
+  end TEXT NOT NULL DEFAULT '',
+  end_incl INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS vuln_affected_vuln ON vuln_affected(vuln_id);
+CREATE INDEX IF NOT EXISTS vuln_affected_vendor ON vuln_affected(vendor, product);
+CREATE INDEX IF NOT EXISTS vuln_affected_product ON vuln_affected(product);
+CREATE TABLE IF NOT EXISTS vuln_imports (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  at TEXT NOT NULL,
+  user_id TEXT,
+  file TEXT NOT NULL DEFAULT '',
+  format TEXT NOT NULL DEFAULT '',
+  added INTEGER NOT NULL DEFAULT 0,
+  updated INTEGER NOT NULL DEFAULT 0,
+  unchanged INTEGER NOT NULL DEFAULT 0,
+  risks INTEGER NOT NULL DEFAULT 0
+);
+-- Personal preferences (the dashboard layout) and daily counts of each register for the trend.
+CREATE TABLE IF NOT EXISTS user_prefs (
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  key TEXT NOT NULL,
+  value TEXT NOT NULL,
+  PRIMARY KEY (user_id, key)
+);
+CREATE TABLE IF NOT EXISTS risk_snapshots (
+  day TEXT NOT NULL,
+  register_id TEXT NOT NULL REFERENCES registers(id) ON DELETE CASCADE,
+  counts TEXT NOT NULL,
+  PRIMARY KEY (day, register_id)
+);
+-- What people decided about a weakness or vulnerability of an asset linked to a risk.
+-- key: 'wk:<catalog id>' or 'vuln:<CVE…>'. status: new (found by an import, not reviewed yet), confirmed,
+-- fixed, dismissed (does not apply).
+CREATE TABLE IF NOT EXISTS risk_weaknesses (
+  risk_id TEXT NOT NULL REFERENCES risks(id) ON DELETE CASCADE,
+  asset_id TEXT NOT NULL REFERENCES assets(id) ON DELETE CASCADE,
+  key TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'new',
+  note TEXT NOT NULL DEFAULT '',
+  added_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  updated_by TEXT,
+  PRIMARY KEY (risk_id, asset_id, key)
+);
 `;
 
 export function openDatabase(dataDir) {
@@ -208,6 +279,12 @@ function migrate(db) {
   if (!has('registers', 'asset_register_id')) db.exec('ALTER TABLE registers ADD COLUMN asset_register_id TEXT');
   // Risk category, the library scenario it came from and its risk source.
   if (!has('risks', 'meta')) db.exec("ALTER TABLE risks ADD COLUMN meta TEXT NOT NULL DEFAULT '{}'");
+  // The analysis map of a risk: assets, vulnerabilities, threats and consequences selected, votes and remarks.
+  if (!has('risks', 'analysis')) db.exec("ALTER TABLE risks ADD COLUMN analysis TEXT NOT NULL DEFAULT '{}'");
+  // Technology of an asset (platform, vendor, product, version, CPE), to find its weaknesses and vulnerabilities.
+  if (!has('assets', 'tech')) db.exec("ALTER TABLE assets ADD COLUMN tech TEXT NOT NULL DEFAULT '{}'");
+  // Whether a person also receives their notifications by email (when the organization set up a mail server).
+  if (!has('users', 'notify_email')) db.exec('ALTER TABLE users ADD COLUMN notify_email INTEGER NOT NULL DEFAULT 1');
 }
 
 export const now = () => new Date().toISOString();
@@ -388,6 +465,7 @@ export class Store {
       residual: parse(r.residual, {}),
       treatment: parse(r.treatment, {}),
       meta: parse(r.meta, {}),
+      analysis: parse(r.analysis, {}),
       inherent_result: parse(r.inherent_result),
       residual_result: parse(r.residual_result),
     };
@@ -454,7 +532,7 @@ export class Store {
   // ----- assets -----
   #asset(a) {
     if (!a) return null;
-    return { ...a, valuation: parse(a.valuation, {}), data: parse(a.data, {}) };
+    return { ...a, valuation: parse(a.valuation, {}), data: parse(a.data, {}), tech: parse(a.tech, {}) };
   }
   listAssets(registerId) {
     return this.db.prepare('SELECT * FROM assets WHERE register_id = ? ORDER BY ref').all(registerId).map((a) => this.#asset(a));
@@ -476,12 +554,12 @@ export class Store {
   }
   saveAsset(a, userId = null, { audit = true } = {}) {
     const t = now();
-    const cols = [a.name, a.type ?? '', a.category ?? 'supporting', a.description ?? '', a.owner ?? '', a.owner_id ?? null, a.custodian ?? '', a.location ?? '', a.classification ?? '', a.status ?? 'active', a.tags ?? '', JSON.stringify(a.valuation ?? {}), JSON.stringify(a.data ?? {})];
+    const cols = [a.name, a.type ?? '', a.category ?? 'supporting', a.description ?? '', a.owner ?? '', a.owner_id ?? null, a.custodian ?? '', a.location ?? '', a.classification ?? '', a.status ?? 'active', a.tags ?? '', JSON.stringify(a.valuation ?? {}), JSON.stringify(a.data ?? {}), JSON.stringify(a.tech ?? {})];
     const existing = this.getAsset(a.id);
     if (existing) {
       this.db
         .prepare(
-          `UPDATE assets SET name=?, type=?, category=?, description=?, owner=?, owner_id=?, custodian=?, location=?, classification=?, status=?, tags=?, valuation=?, data=?,
+          `UPDATE assets SET name=?, type=?, category=?, description=?, owner=?, owner_id=?, custodian=?, location=?, classification=?, status=?, tags=?, valuation=?, data=?, tech=?,
            ref = ?, version = version + 1, updated_by = ?, updated_at = ? WHERE id = ?`,
         )
         .run(...cols, a.ref || existing.ref, userId, t, a.id);
@@ -490,8 +568,8 @@ export class Store {
       const ref = a.ref || this.nextAssetRef(a.register_id);
       this.db
         .prepare(
-          `INSERT INTO assets (id, register_id, ref, name, type, category, description, owner, owner_id, custodian, location, classification, status, tags, valuation, data,
-           created_by, updated_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+          `INSERT INTO assets (id, register_id, ref, name, type, category, description, owner, owner_id, custodian, location, classification, status, tags, valuation, data, tech,
+           created_by, updated_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
         )
         .run(a.id, a.register_id, ref, ...cols, userId, userId, t, t);
       if (audit) this.audit({ userId, registerId: a.register_id, entity: 'asset', entityId: a.id, action: 'create', summary: `${ref} ${a.name}` });
@@ -508,6 +586,160 @@ export class Store {
     this.touchRegister(cur.register_id);
     return true;
   }
+  // The map is saved on its own: it does not change the risk's version, so open forms stay valid.
+  saveAnalysis(riskId, analysis) {
+    this.db.prepare('UPDATE risks SET analysis = ? WHERE id = ?').run(JSON.stringify(analysis ?? {}), riskId);
+  }
+
+  // ----- preferences and daily counts -----
+  getPref(userId, key) {
+    return parse(this.db.prepare('SELECT value FROM user_prefs WHERE user_id = ? AND key = ?').get(userId, key)?.value ?? null);
+  }
+  setPref(userId, key, value) {
+    if (value === null) this.db.prepare('DELETE FROM user_prefs WHERE user_id = ? AND key = ?').run(userId, key);
+    else this.db.prepare('INSERT INTO user_prefs (user_id, key, value) VALUES (?,?,?) ON CONFLICT(user_id, key) DO UPDATE SET value = excluded.value').run(userId, key, JSON.stringify(value));
+  }
+  saveSnapshot(day, registerId, counts) {
+    this.db.prepare('INSERT INTO risk_snapshots (day, register_id, counts) VALUES (?,?,?) ON CONFLICT(day, register_id) DO UPDATE SET counts = excluded.counts').run(day, registerId, JSON.stringify(counts));
+  }
+  listSnapshots(from = '') {
+    return this.db.prepare('SELECT * FROM risk_snapshots WHERE day >= ? ORDER BY day').all(from).map((x) => ({ day: x.day, register_id: x.register_id, ...parse(x.counts, {}) }));
+  }
+  newVulnCounts() {
+    return Object.fromEntries(this.db.prepare("SELECT risk_id, count(*) AS n FROM risk_weaknesses WHERE status = 'new' GROUP BY risk_id").all().map((x) => [x.risk_id, x.n]));
+  }
+
+  // ----- vulnerabilities -----
+  #vuln(v) {
+    if (!v) return null;
+    return { ...v, kev: Boolean(v.kev), ransomware: Boolean(v.ransomware), refs: parse(v.refs, []), cwe: parse(v.cwe, []) };
+  }
+  /**
+   * Add or update vulnerabilities from a feed. What a new source knows is combined with what is stored
+   * (an NVD description and its KEV listing, say). Returns { added, updated, unchanged, addedIds }.
+   */
+  upsertVulns(list, importId, combine) {
+    const get = this.db.prepare('SELECT * FROM vulns WHERE id = ?');
+    const affOf = this.db.prepare('SELECT vendor, product, version, start, start_incl, end, end_incl FROM vuln_affected WHERE vuln_id = ?');
+    const ins = this.db.prepare(
+      'INSERT INTO vulns (id, source, title, description, severity, cvss, published, updated, kev, ransomware, fix, due, refs, cwe, first_seen, import_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+    );
+    const upd = this.db.prepare('UPDATE vulns SET source=?, title=?, description=?, severity=?, cvss=?, published=?, updated=?, kev=?, ransomware=?, fix=?, due=?, refs=?, cwe=? WHERE id = ?');
+    const delAff = this.db.prepare('DELETE FROM vuln_affected WHERE vuln_id = ?');
+    const insAff = this.db.prepare('INSERT INTO vuln_affected (vuln_id, vendor, product, version, start, start_incl, end, end_incl) VALUES (?,?,?,?,?,?,?,?)');
+    const counts = { added: 0, updated: 0, unchanged: 0, addedIds: [] };
+    const t = now();
+    const row = (v) => [v.source, v.title ?? '', v.description ?? '', v.severity ?? '', v.cvss ?? null, v.published ?? '', v.updated ?? '', v.kev ? 1 : 0, v.ransomware ? 1 : 0, v.fix ?? '', v.due ?? '', JSON.stringify(v.refs ?? []), JSON.stringify(v.cwe ?? [])];
+    const sig = (v) => JSON.stringify([...row(v), [...(v.affected ?? [])].map((a) => [a.vendor, a.product, a.version, a.start, Boolean(a.startIncl), a.end, Boolean(a.endIncl)].join('|')).sort()]);
+    this.tx(() => {
+      for (const v of list) {
+        const cur = this.#vuln(get.get(v.id));
+        let next = v;
+        if (cur) {
+          const old = { ...cur, affected: affOf.all(v.id).map((a) => ({ vendor: a.vendor, product: a.product, version: a.version, start: a.start, startIncl: Boolean(a.start_incl), end: a.end, endIncl: Boolean(a.end_incl) })) };
+          next = combine(old, v);
+          if (sig(next) === sig(old)) {
+            counts.unchanged++;
+            continue;
+          }
+          upd.run(...row(next), v.id);
+          delAff.run(v.id);
+          counts.updated++;
+        } else {
+          ins.run(v.id, ...row(v), t, importId);
+          counts.added++;
+          counts.addedIds.push(v.id);
+        }
+        for (const a of next.affected ?? []) insAff.run(v.id, a.vendor ?? '', a.product, a.version ?? '', a.start ?? '', a.startIncl === false ? 0 : 1, a.end ?? '', a.endIncl ? 1 : 0);
+      }
+    });
+    return counts;
+  }
+  /** Vulnerabilities whose affected products could concern these vendors / products, with their affected entries. */
+  vulnsForProducts(products) {
+    const ids = new Set();
+    const byVendor = this.db.prepare('SELECT DISTINCT vuln_id FROM vuln_affected WHERE vendor = ? AND (product = ? OR substr(product, 1, length(?)) = ? OR substr(?, 1, length(product) + 1) = product || \'_\')');
+    const byProduct = this.db.prepare('SELECT DISTINCT vuln_id FROM vuln_affected WHERE product = ? OR (? = 1 AND product >= ? AND product < ?)');
+    for (const p of products) {
+      if (!p.product) continue;
+      const rows = p.vendor ? byVendor.all(p.vendor, p.product, p.prefix ? p.product : '\u0000', p.prefix ? p.product : '\u0000', p.product) : byProduct.all(p.product, p.prefix ? 1 : 0, p.product, `${p.product}\uffff`);
+      for (const r of rows) ids.add(r.vuln_id);
+    }
+    return this.getVulns([...ids]);
+  }
+  getVulns(ids) {
+    if (!ids.length) return [];
+    const out = [];
+    const affOf = this.db.prepare('SELECT * FROM vuln_affected WHERE vuln_id = ?');
+    for (let i = 0; i < ids.length; i += 500) {
+      const chunk = ids.slice(i, i + 500);
+      const rows = this.db.prepare(`SELECT * FROM vulns WHERE id IN (${chunk.map(() => '?').join(',')})`).all(...chunk);
+      for (const r of rows) out.push({ ...this.#vuln(r), affected: affOf.all(r.id).map((a) => ({ vendor: a.vendor, product: a.product, version: a.version, start: a.start, startIncl: Boolean(a.start_incl), end: a.end, endIncl: Boolean(a.end_incl) })) });
+    }
+    return out;
+  }
+  searchVulns({ q = '', severity = '', kev = false, limit = 100, offset = 0 } = {}) {
+    const where = [];
+    const args = [];
+    if (q) {
+      where.push("(v.id LIKE ? OR v.title LIKE ? OR v.description LIKE ? OR EXISTS (SELECT 1 FROM vuln_affected a WHERE a.vuln_id = v.id AND (a.product LIKE ? OR a.vendor LIKE ?)))");
+      const like = `%${q}%`;
+      const k = `%${String(q).toLowerCase().replace(/[^a-z0-9.+]+/g, '_')}%`;
+      args.push(like, like, like, k, k);
+    }
+    if (severity) {
+      where.push('v.severity = ?');
+      args.push(severity);
+    }
+    if (kev) where.push('v.kev = 1');
+    const w = where.length ? `WHERE ${where.join(' AND ')}` : '';
+    const total = this.db.prepare(`SELECT count(*) AS n FROM vulns v ${w}`).get(...args).n;
+    const rows = this.db.prepare(`SELECT v.* FROM vulns v ${w} ORDER BY v.kev DESC, v.published DESC, v.id DESC LIMIT ? OFFSET ?`).all(...args, limit, offset);
+    return { total, items: this.getVulns(rows.map((r) => r.id)).sort((a, b) => rows.findIndex((r) => r.id === a.id) - rows.findIndex((r) => r.id === b.id)) };
+  }
+  vulnStats() {
+    const r = this.db.prepare("SELECT count(*) AS total, sum(kev) AS kev, sum(severity = 'critical') AS critical, sum(severity = 'high') AS high FROM vulns").get();
+    return { total: r.total ?? 0, kev: r.kev ?? 0, critical: r.critical ?? 0, high: r.high ?? 0 };
+  }
+  addVulnImport(i) {
+    return Number(this.db.prepare('INSERT INTO vuln_imports (at, user_id, file, format) VALUES (?,?,?,?)').run(now(), i.userId ?? null, i.file ?? '', i.format ?? '').lastInsertRowid);
+  }
+  finishVulnImport(id, c) {
+    this.db.prepare('UPDATE vuln_imports SET added=?, updated=?, unchanged=?, risks=? WHERE id = ?').run(c.added, c.updated, c.unchanged, c.risks ?? 0, id);
+  }
+  listVulnImports(limit = 20) {
+    return this.db.prepare('SELECT i.*, u.display_name AS user_name FROM vuln_imports i LEFT JOIN users u ON u.id = i.user_id ORDER BY i.id DESC LIMIT ?').all(limit);
+  }
+  deleteAllVulns() {
+    this.db.exec("DELETE FROM vuln_affected; DELETE FROM vulns; DELETE FROM risk_weaknesses WHERE key LIKE 'vuln:%' AND status = 'new';");
+  }
+
+  // ----- weaknesses and vulnerabilities on a risk -----
+  listRiskWeaknesses(riskId) {
+    return this.db.prepare('SELECT * FROM risk_weaknesses WHERE risk_id = ?').all(riskId);
+  }
+  setRiskWeakness({ riskId, assetId, key, status, note }, userId = null) {
+    const t = now();
+    this.db
+      .prepare(
+        `INSERT INTO risk_weaknesses (risk_id, asset_id, key, status, note, added_at, updated_at, updated_by) VALUES (?,?,?,?,?,?,?,?)
+         ON CONFLICT(risk_id, asset_id, key) DO UPDATE SET status = excluded.status, note = CASE WHEN excluded.note = '' THEN risk_weaknesses.note ELSE excluded.note END, updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
+      )
+      .run(riskId, assetId, key, status, note ?? '', t, t, userId);
+  }
+  /** Records a newly found item as 'new' unless something is already recorded for it. Returns true if added. */
+  addNewRiskWeakness(riskId, assetId, key) {
+    const t = now();
+    return this.db.prepare("INSERT OR IGNORE INTO risk_weaknesses (risk_id, asset_id, key, status, added_at, updated_at) VALUES (?,?,?,'new',?,?)").run(riskId, assetId, key, t, t).changes > 0;
+  }
+  /** Open risks linked to at least one asset: [{ risk, asset_ids }]. */
+  risksWithAssets() {
+    const rows = this.db.prepare("SELECT ra.risk_id, ra.asset_id FROM risk_assets ra JOIN risks r ON r.id = ra.risk_id WHERE r.status != 'closed'").all();
+    const by = new Map();
+    for (const r of rows) (by.get(r.risk_id) ?? by.set(r.risk_id, []).get(r.risk_id)).push(r.asset_id);
+    return [...by.entries()].map(([riskId, assetIds]) => ({ riskId, assetIds }));
+  }
+
   // Risks linked to the assets of an asset register: [{ asset_id, risk_id, register_id }].
   assetRiskLinks(assetRegisterId) {
     return this.db
@@ -561,7 +793,7 @@ export class Store {
     return this.getUser(u.id);
   }
   updateUser(id, fields) {
-    const allowed = ['username', 'email', 'display_name', 'password_hash', 'role', 'role_source', 'mfa_secret', 'mfa_enabled', 'disabled', 'must_change_password', 'last_login', 'external_id', 'lang'];
+    const allowed = ['username', 'email', 'display_name', 'password_hash', 'role', 'role_source', 'mfa_secret', 'mfa_enabled', 'disabled', 'must_change_password', 'last_login', 'external_id', 'lang', 'notify_email'];
     const keys = Object.keys(fields).filter((k) => allowed.includes(k));
     if (!keys.length) return this.getUser(id);
     this.db.prepare(`UPDATE users SET ${keys.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`).run(...keys.map((k) => fields[k]), id);

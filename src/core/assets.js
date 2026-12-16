@@ -260,6 +260,11 @@ export const IMPORT_TARGETS = [
   { id: 'classification', label: N_('Classification'), aliases: ['classification', 'sensitivity', 'sensibilité', 'data classification', 'niveau de classification'] },
   { id: 'status', label: N_('Status'), aliases: ['status', 'statut', 'state', 'état', 'lifecycle'] },
   { id: 'tags', label: N_('Tags'), aliases: ['tags', 'labels', 'étiquettes', 'keywords'] },
+  { id: 'tech:platform', label: N_('Platform (product family)'), aliases: ['platform', 'plateforme', 'os', 'operating system', 'système d exploitation', 'systeme d exploitation'] },
+  { id: 'tech:vendor', label: N_('Vendor'), aliases: ['vendor', 'manufacturer', 'make', 'éditeur', 'editeur', 'fabricant', 'constructeur', 'publisher'] },
+  { id: 'tech:product', label: N_('Product'), aliases: ['product', 'produit', 'software', 'logiciel', 'model', 'modèle', 'modele', 'product name'] },
+  { id: 'tech:version', label: N_('Version'), aliases: ['version', 'os version', 'firmware', 'firmware version', 'release', 'build'] },
+  { id: 'tech:cpe', label: N_('CPE name'), aliases: ['cpe', 'cpe23', 'cpe 2.3', 'cpe name'] },
   { id: 'supported_by', label: N_('Relies on (references or names)'), aliases: ['relies on', 'supported by', 'depends on', 'dependencies', 'dépend de', 'supporté par', 'repose sur'] },
 ];
 
@@ -346,6 +351,7 @@ export function rowsToAssets(rows, mapping, config, t = EN) {
       if (!target || target === 'ignore' || !v) continue;
       if (target.startsWith('value:')) a.valuation[target.slice(6)] = parseLevel(v, config, t);
       else if (target.startsWith('field:')) a.data[target.slice(6)] = v.slice(0, 2000);
+      else if (target.startsWith('tech:')) (a.tech ??= {})[target.slice(5)] = v.slice(0, 300);
       else if (target === 'custom') {
         let id = fieldByLabel.get(norm(col));
         if (!id) {

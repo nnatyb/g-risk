@@ -25,6 +25,10 @@ import { collabRoutes } from './src/server/routes/collab.js';
 import { methodologyRoutes } from './src/server/routes/methodologies.js';
 import { systemRoutes } from './src/server/routes/system.js';
 import { assetRoutes } from './src/server/routes/assets.js';
+import { vulnRoutes } from './src/server/routes/vulns.js';
+import { insightRoutes } from './src/server/routes/insights.js';
+import { Mailer, DEFAULT_MAIL } from './src/server/mail.js';
+import { VulnService } from './src/server/vulnservice.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
@@ -152,6 +156,16 @@ function loadCatalog(builtins) {
 const builtins = loadBuiltins();
 const catalog = loadCatalog(builtins);
 const orgDefaultLang = () => store.getSetting('branding', DEFAULT_BRANDING)?.defaultLang ?? 'auto';
+// Address of G-Risk in emails: the public URL, else the address it listens on.
+const defaultBaseUrl = () => config.publicUrl || config.listenUrl;
+const mailer = new Mailer({
+  settings: () => ({ ...DEFAULT_MAIL, ...store.getSetting('mail', {}) }),
+  baseUrl: defaultBaseUrl,
+  org: () => {
+    const b = { ...DEFAULT_BRANDING, ...store.getSetting('branding', {}) };
+    return { name: localize(normalizeLang(orgDefaultLang()) ?? DEFAULT_LANG, b.orgName), color: b.primaryColor };
+  },
+});
 
 const ctx = {
   pkg: PKG,
@@ -212,7 +226,9 @@ const ctx = {
   store,
   events,
   iam,
-  notifier: new Notifier(store, events, () => normalizeLang(orgDefaultLang()) ?? DEFAULT_LANG),
+  notifier: new Notifier(store, events, () => normalizeLang(orgDefaultLang()) ?? DEFAULT_LANG, mailer),
+  mailer,
+  defaultBaseUrl,
   builtins,
   library() {
     return [...this.builtins, ...store.listMethodologies()];
@@ -247,6 +263,9 @@ collabRoutes(router, ctx);
 methodologyRoutes(router, ctx);
 systemRoutes(router, ctx);
 assetRoutes(router, ctx);
+ctx.vulns = new VulnService({ store, notifier: ctx.notifier, events, iam });
+vulnRoutes(router, ctx);
+insightRoutes(router, ctx);
 
 // ---------- request guard ----------
 // Refuse requests addressed to unexpected host names (DNS rebinding) and cross-site writes (CSRF):
@@ -385,6 +404,8 @@ function tlsOptions() {
 const server = config.https ? https.createServer(tlsOptions(), handle) : http.createServer(handle);
 
 setInterval(() => store.purgeSessions(), 3600_000).unref();
+ctx.snapshotAll();
+setInterval(() => ctx.snapshotAll(), 3600_000).unref();
 
 server.on('error', (e) => {
   if (e.code === 'EADDRINUSE') console.error(`\n  Port ${config.port} is already in use, perhaps by another copy of G-Risk or a web server. Stop it, or set GRISK_PORT to another number in g-risk.env.\n`);

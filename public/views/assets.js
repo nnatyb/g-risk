@@ -11,6 +11,7 @@ import { ASSET_CATEGORIES, ASSET_STATUSES, EXTRA_CRITERIA, IMPORT_TARGETS, THREA
 import { mapInto } from '../lib/widgets.js';
 import { mountDiscussion } from '../lib/discussion.js';
 import { renderPeople, renderActivity } from './registers.js';
+import { techFields, bindTech, weakPanel, showItem, platformById } from '../lib/weak-ui.js';
 
 const ROLE_LABEL = { viewer: N_('Viewer'), contributor: N_('Contributor'), editor: N_('Editor'), owner: N_('Owner') };
 const roleLabel = (id) => (ROLE_LABEL[id] ? t(ROLE_LABEL[id]) : id);
@@ -274,6 +275,7 @@ export async function renderAssetRegister(view, [id], query) {
           <label class="field"><span>${t('Classification')}</span><input type="text" name="classification" list="ae-cls" value="${a.classification ?? ''}"><datalist id="ae-cls">${c.classifications.map((x) => html`<option value="${x}">`)}</datalist></label>
           <label class="field" style="grid-column:span 2"><span>${t('Tags')}</span><input type="text" name="tags" value="${a.tags ?? ''}" placeholder="${t('Comma-separated')}"></label>
         </div>
+        ${techFields(a)}
         <h3 style="margin-top:6px">${t('Value')}</h3>
         <p class="help" style="margin-top:-4px">${t('How serious would it be if this asset lost each property? Value primary assets; supporting assets inherit the value of what relies on them.')}</p>
         ${c.criteria.map((x) => html`<div class="dim-row"><span class="small">${x.label}</span><select name="v.${x.id}"><option value="">—</option>${c.scale.map((l) => html`<option value="${l.value}" ${Number(a.valuation?.[x.id]) === l.value ? 'selected' : ''}>${l.value} · ${l.label}</option>`)}</select>${asset && (a.effective?.[x.id] ?? 0) > (a.valuation?.[x.id] ?? 0) ? html`<span class="small muted">${t('inherited: {value}', { value: c.scale[a.effective[x.id] - 1]?.label })}</span>` : ''}</div>`)}
@@ -296,6 +298,7 @@ export async function renderAssetRegister(view, [id], query) {
               if (!el.name || el.name === 'dep') continue;
               if (el.name.startsWith('v.')) body.valuation[el.name.slice(2)] = Number(el.value) || 0;
               else if (el.name.startsWith('d.')) body.data[el.name.slice(2)] = el.value;
+              else if (el.name.startsWith('t.')) (body.tech ??= {})[el.name.slice(2)] = el.value;
               else body[el.name] = el.value;
             }
             try {
@@ -308,6 +311,7 @@ export async function renderAssetRegister(view, [id], query) {
         },
       ],
       onMount(root) {
+        bindTech(root);
         // A type implies the category, unless the person chose one.
         $('select[name=type]', root).addEventListener('change', (e) => {
           const cat = e.target.selectedOptions[0]?.dataset.cat;
@@ -768,8 +772,11 @@ export async function renderAsset(view, [registerId, assetId]) {
           <tr><th>${t('Classification')}</th><td>${a.classification || '—'}</td></tr>
           ${a.tags ? html`<tr><th>${t('Tags')}</th><td>${a.tags.split(',').map((x) => html`<span class="tag">${x.trim()}</span>`)}</td></tr>` : ''}
           ${c.fields.filter((f) => a.data[f.id]).map((f) => html`<tr><th>${f.label}</th><td>${a.data[f.id]}</td></tr>`)}
+          ${a.tech?.platform || a.tech?.product ? html`<tr><th>${t('Technology')}</th><td>${[platformById.get(a.tech.platform)?.label, [a.tech.vendor, a.tech.product].filter(Boolean).join(' '), a.tech.version].filter(Boolean).join(' · ')}${a.tech.cpe ? html`<div class="small mono muted">${a.tech.cpe}</div>` : ''}</td></tr>` : ''}
         </tbody></table>
       </div>
+      <div class="card"><h2>${t('Weaknesses and vulnerabilities')}</h2><div id="asset-weak"><p class="muted small">${t('Loading…')}</p></div>
+        <p class="help">${t('Decide whether each one applies on the risks linked to this asset. New vulnerabilities come from the database in the risk library.')}</p></div>
       <div class="card"><h2>${t('Risks on this asset')}</h2>
         ${a.risks.length ? html`<table class="data"><tbody>${a.risks.map((r) => html`<tr class="row-link" data-href="#/registers/${r.register_id}/risks/${r.id}"><td class="nowrap"><b>${r.ref}</b></td><td>${r.title}<div class="small muted">${r.register_name}</div></td><td class="right">${chip(r.band)}</td></tr>`)}</tbody></table>` : html`<p class="muted">${t('No risk has been assessed for this asset yet.')}</p>`}
       </div>
@@ -783,6 +790,16 @@ export async function renderAsset(view, [registerId, assetId]) {
       <div class="card"><h3>${t('Relied on by')}</h3>${reliedOnBy.length ? html`<ul class="plain">${reliedOnBy.map((x) => html`<li>${assetLink(x)}</li>`)}</ul>` : html`<p class="muted small">${t('Nothing recorded.')}</p>`}</div>
     </aside></div>`);
   on(view, 'click', 'tr[data-href]', (e, tr) => go(tr.dataset.href));
+  api.get(`/api/assets/${a.id}/weaknesses`).then((w) => {
+    const data = { assets: [w] };
+    const host = $('#asset-weak');
+    if (!host) return;
+    mount(host, weakPanel(data, { editable: false, showAll: true, decisions: w.decisions ?? [] }));
+    host.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-wk-show]');
+      if (b) showItem(data, b.dataset.asset, b.dataset.wkShow);
+    });
+  }, () => mount($('#asset-weak'), html`<p class="muted small">${t('Could not load the weaknesses.')}</p>`));
   $('#edit')?.addEventListener('click', () => go(`#/assets/${reg.id}?edit=${a.id}`));
   $('#assess')?.addEventListener('click', () => go(`#/assets/${reg.id}?assess=${a.id}`));
 }

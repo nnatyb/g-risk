@@ -1,5 +1,7 @@
 // System information, branding, AI, exports, reports, backup and restore.
 import { makeT, normalizeLang, L, N_ } from '../../core/i18n.js';
+import { cleanTech, WEAKNESS_STATUSES } from '../vulnservice.js';
+import { validKey } from '../../core/kb/analysis.js';
 import { categoryById } from '../../core/kb/index.js';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -57,6 +59,18 @@ function registerCsv(reg, risks, t, assets = null) {
 const LANG_NAMES = { en: 'English', fr: 'French (France)' };
 const fileSafe = (s) => String(s).replace(/[^\w.-]+/g, '_').slice(0, 80);
 
+// An analysis map from a backup: valid items only, votes of people who exist here.
+function restoredAnalysis(a, known) {
+  const nodes = {};
+  for (const [k, n] of Object.entries(a.nodes ?? {}).slice(0, 600)) if (validKey(k) && n && typeof n === 'object') nodes[k] = { on: Boolean(n.on), by: known(n.by), at: String(n.at ?? ''), ...(n.label ? { label: String(n.label).slice(0, 160) } : {}), ...(n.remark ? { remark: String(n.remark).slice(0, 1000) } : {}) };
+  const votes = {};
+  for (const [k, v] of Object.entries(a.votes ?? {}).slice(0, 600)) {
+    const ids = Object.keys(v ?? {}).filter((id) => known(id));
+    if (validKey(k) && ids.length) votes[k] = Object.fromEntries(ids.map((id) => [id, 1]));
+  }
+  return { nodes, votes, ...(a.lines && typeof a.lines === 'object' ? { lines: a.lines } : {}), ...(a.included ? { included: a.included } : {}) };
+}
+
 export function systemRoutes(router, ctx) {
   const { store, config } = ctx;
   const A = { auth: 'admin' };
@@ -68,6 +82,8 @@ export function systemRoutes(router, ctx) {
     const dbFile = path.join(config.dataDir, 'g-risk.db');
     const ai = { ...DEFAULT_AI, ...store.getSetting('ai', {}) };
     const outbound = [];
+    const mail = store.getSetting('mail', {});
+    if (mail?.enabled && mail.host) outbound.push({ purpose: t('Mail server — sends notifications by email'), url: `smtp://${mail.host}:${mail.port}` });
     if (ai.provider !== 'none') outbound.push({ purpose: t('AI provider — only when someone clicks an AI action'), url: buildRequest(ai, TASKS.testConnection(), { mask: true }).url });
     for (const p of store.listProviders().filter((x) => x.enabled)) {
       if (p.type === 'ldap') outbound.push({ purpose: t('Directory sign-in ({name})', { name: p.name }), url: p.config.url });
@@ -247,12 +263,12 @@ export function systemRoutes(router, ctx) {
     const backup = {
       generator: `G-Risk ${ctx.pkg.version}`,
       createdAt: new Date().toISOString(),
-      note: 'Contains asset registers and assets, risk registers, risks, comments, custom methodologies, groups, sharing and branding. User passwords, sessions and secrets are not included.',
+      note: 'Contains asset registers and assets (with their technology), risk registers, risks with the decisions on their weaknesses and vulnerabilities, comments, custom methodologies, groups, sharing and branding. User passwords, sessions and secrets are not included.',
       methodologies: store.listMethodologies(),
       groups: store.listGroups().map((g) => ({ ...g, members: store.groupMembers(g.id).map((m) => m.id) })),
       users: store.listUsers().map(({ id, username, email, display_name, source, role }) => ({ id, username, email, display_name, source, role })),
       assetRegisters: assetRegisters.map((r) => ({ ...r, assets: store.listAssets(r.id), supports: store.listSupports(r.id), members: store.listMembers(r.id), comments: comments(r.id) })),
-      registers: registers.map((r) => ({ ...r, risks: store.listRisks(r.id), members: store.listMembers(r.id), comments: comments(r.id) })),
+      registers: registers.map((r) => ({ ...r, risks: store.listRisks(r.id).map((x) => ({ ...x, weaknesses: store.listRiskWeaknesses(x.id) })), members: store.listMembers(r.id), comments: comments(r.id) })),
       settings: { branding: store.getSetting('branding', DEFAULT_BRANDING) },
     };
     store.audit({ userId: auth.user.id, entity: 'system', entityId: 'backup', action: 'backup' });
@@ -292,7 +308,7 @@ export function systemRoutes(router, ctx) {
           const ids = new Set();
           for (const a of ar.assets ?? []) {
             if (!a?.id || !a.name || store.getAsset(a.id)) continue;
-            store.saveAsset({ ...a, register_id: ar.id, owner_id: known(a.owner_id), supported_by: undefined }, auth.user.id, { audit: false });
+            store.saveAsset({ ...a, register_id: ar.id, owner_id: known(a.owner_id), tech: cleanTech(a.tech), supported_by: undefined }, auth.user.id, { audit: false });
             ids.add(a.id);
             counts.assets++;
           }
@@ -314,6 +330,11 @@ export function systemRoutes(router, ctx) {
             clean.ref = risk.ref;
             store.saveRisk(scoreRisk(fresh.methodology, clean), auth.user.id);
             counts.risks++;
+            if (risk.analysis?.nodes) store.saveAnalysis(risk.id, restoredAnalysis(risk.analysis, known));
+            for (const w of Array.isArray(risk.weaknesses) ? risk.weaknesses : []) {
+              if (!assetIds.includes(w.asset_id) || !WEAKNESS_STATUSES.includes(w.status) || !/^(wk|vuln):[\w.:-]{1,80}$/.test(String(w.key))) continue;
+              store.db.prepare('INSERT OR REPLACE INTO risk_weaknesses (risk_id, asset_id, key, status, note, added_at, updated_at, updated_by) VALUES (?,?,?,?,?,?,?,?)').run(risk.id, w.asset_id, w.key, w.status, String(w.note ?? '').slice(0, 1000), w.added_at || new Date().toISOString(), w.updated_at || new Date().toISOString(), known(w.updated_by));
+            }
           }
           restoreShared(reg);
         }

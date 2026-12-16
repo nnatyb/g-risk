@@ -57,6 +57,7 @@ export function publicUser(u) {
     mfaEnabled: Boolean(u.mfa_enabled),
     mustChangePassword: Boolean(u.must_change_password),
     lang: u.lang || null,
+    notifyEmail: u.notify_email !== 0,
   };
 }
 

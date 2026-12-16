@@ -87,6 +87,13 @@ export async function renderAccount(view) {
               : html`<p><span class="tag amber">${t('Off')}</span> ${t('Protect your account with a code from an authenticator app.')}</p><div id="mfa"><button class="btn primary" id="mfa-start">${t('Set up two-factor authentication')}</button></div>`}
         </div>
         <div class="card">
+          <h2>${t('Notifications by email')}</h2>
+          ${me.mailEnabled
+            ? html`<label class="check"><input type="checkbox" id="notify-email" ${u.notifyEmail ? 'checked' : ''} ${u.email ? '' : 'disabled'}> ${t('Also send my notifications to my email address')}</label>
+              <p class="help">${u.email ? t('Sent to {email}.', { email: u.email }) : t('Add an email address to your profile to receive emails.')}</p>`
+            : html`<p class="muted small">${t('Your organization has not set up email yet: notifications appear in G-Risk only.')}</p>`}
+        </div>
+        <div class="card">
           <h2>${t('Sessions')}</h2>
           <p class="muted">${t('Signed in somewhere you no longer use? Sign out everywhere else.')}</p>
           <button class="btn" id="logout-all">${t('Sign out all other sessions')}</button>
@@ -94,6 +101,14 @@ export async function renderAccount(view) {
       </div>
     </div>`);
   if (local) passwordBox($('#pw'));
+  $('#notify-email')?.addEventListener('change', async (e) => {
+    try {
+      state.user = await api.put('/api/me/notifications', { email: e.target.checked });
+      toast(e.target.checked ? t('You will also receive notifications by email.') : t('Notifications by email are off.'));
+    } catch (x) {
+      toast(x.message, 'error');
+    }
+  });
   $('#profile')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const r = await api.put('/api/me', Object.fromEntries(new FormData(e.target)));

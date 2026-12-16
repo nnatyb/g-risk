@@ -7,7 +7,7 @@ import { mapInto } from '../lib/widgets.js';
 import { t } from '../lib/i18n.js';
 import { N_ } from '/core/i18n.js';
 
-const TITLES = { users: N_('People & groups'), providers: N_('Sign-in & directories'), access: N_('Access map'), branding: N_('Branding'), ai: N_('AI assistant'), system: N_('System & requirements') };
+const TITLES = { users: N_('People & groups'), providers: N_('Sign-in & directories'), access: N_('Access map'), branding: N_('Branding'), ai: N_('AI assistant'), mail: N_('Email notifications'), system: N_('System & requirements') };
 const ROLE_LABEL = { admin: N_('Administrator'), manager: N_('Risk manager'), member: N_('Member'), auditor: N_('Auditor') };
 const SOURCE = (s) => (s === 'local' ? t('Local') : s.startsWith('ldap') ? t('Directory (LDAP)') : t('Single sign-on'));
 
@@ -16,7 +16,7 @@ export async function renderAdmin(view, [tab = 'users']) {
   if (!TITLES[tab]) tab = 'users';
   setCrumbs([{ label: t('Administration') }, { label: t(TITLES[tab]) }]);
   const meta = await api.get('/api/admin/meta');
-  await { users, providers, access, branding, ai, system }[tab](view, meta);
+  await { users, providers, access, branding, ai, mail, system }[tab](view, meta);
 }
 
 // ---------- people & groups ----------
@@ -455,6 +455,65 @@ async function ai(view) {
       mount($('#ai-out'), html`<div class="field-label">POST ${r.url}</div><pre class="mono small" style="background:#f4f6f9;padding:10px;border-radius:6px;overflow:auto;max-height:300px">${JSON.stringify({ headers: r.headers, body: r.body }, null, 2)}</pre>`);
     } catch (x) {
       mount($('#ai-out'), html`<div class="err-list">${x.message}</div>`);
+    }
+  });
+}
+
+// ---------- email ----------
+async function mail(view) {
+  const s = await api.get('/api/admin/mail');
+  const SEC = { starttls: t('STARTTLS (usually port 587)'), tls: t('TLS from the start (usually port 465)'), none: t('None (port 25, internal relay only)') };
+  mount(view, html`<div class="page-head"><div><h1>${t('Email notifications')}</h1><p>${t('Send notifications by email through your own mail server (Exchange, Postfix, Microsoft 365 or Google Workspace SMTP relay…). People receive the same alerts as in G-Risk: assignments, mentions, comments, shared registers and new vulnerabilities on their risks. Each person can turn emails off in their account.')}</p></div></div>
+    <div class="split"><form id="mf" class="card" autocomplete="off">
+      <label class="check"><input type="checkbox" name="enabled" ${s.enabled ? 'checked' : ''}> <b>${t('Send notifications by email')}</b></label>
+      <div class="grid2" style="margin-top:12px"><label class="field"><span>${t('Mail server')}</span><input type="text" name="host" value="${s.host}" placeholder="smtp.corp.local"></label>
+        <label class="field"><span>${t('Port')}</span><input type="number" name="port" value="${s.port}" min="1" max="65535"></label></div>
+      <label class="field"><span>${t('Connection security')}</span><select name="security">${Object.entries(SEC).map(([k, v]) => html`<option value="${k}" ${s.security === k ? 'selected' : ''}>${v}</option>`)}</select></label>
+      <label class="check"><input type="checkbox" name="verifyCert" ${s.verifyCert !== false ? 'checked' : ''}> ${t('Check the server certificate')}</label>
+      <div class="help">${t('Untick only for an internal server whose certificate your computers do not trust; the connection stays encrypted.')}</div>
+      <div class="grid2" style="margin-top:12px"><label class="field"><span>${t('User name')} <span class="muted">${t('(optional)')}</span></span><input type="text" name="username" value="${s.username}" autocomplete="off"></label>
+        <label class="field"><span>${t('Password')} ${s.hasPassword ? html`<span class="tag green">${t('stored')}</span>` : ''}</span><input type="password" name="password" placeholder="${s.hasPassword ? t('Leave empty to keep the stored password') : ''}" autocomplete="new-password"></label></div>
+      ${s.hasPassword ? html`<label class="check"><input type="checkbox" name="clearPassword"> ${t('Remove the stored password')}</label>` : ''}
+      <div class="help">${t('Stored on this server only and never shown again. Leave the user name empty for a relay that accepts this server without signing in.')}</div>
+      <div class="grid2" style="margin-top:12px"><label class="field"><span>${t('Sender address')}</span><input type="email" name="from" value="${s.from}" placeholder="grisk@your-company.com"></label>
+        <label class="field"><span>${t('Sender name')}</span><input type="text" name="fromName" value="${s.fromName}"></label></div>
+      <label class="field"><span>${t('Address of G-Risk in emails')}</span><input type="url" name="baseUrl" value="${s.baseUrl}" placeholder="${s.defaultBaseUrl}"><div class="help">${t('Links in emails open this address. Leave empty to use {url}.', { url: s.defaultBaseUrl })}</div></label>
+      <div class="actions"><button class="btn primary">${t('Save')}</button><input type="email" id="mail-to" placeholder="${state.user.email || t('Send the test to…')}" style="max-width:240px"><button type="button" class="btn" id="mail-test">${t('Send a test email')}</button></div>
+      <div id="mail-out" style="margin-top:12px"></div></form>
+      <div class="card"><h3>${t('Good to know')}</h3><ul class="plain small">
+        <li>${t('G-Risk connects only to the mail server you enter here; it is listed under Outbound connections.')}</li>
+        <li>${t('People need an email address in their profile. Directory users get theirs from the directory.')}</li>
+        <li>${t('Emails are sent in each person’s language, with a link back to the item in G-Risk.')}</li>
+        <li>${t('Microsoft 365: use smtp.office365.com, port 587, STARTTLS, and a mailbox allowed to send with SMTP AUTH, or your organization’s SMTP relay.')}</li>
+      </ul>
+      ${s.sent || s.failed ? html`<p class="small">${t('Since G-Risk started: {sent} sent, {failed} failed.', { sent: s.sent, failed: s.failed })}</p>` : ''}
+      ${s.lastError ? html`<div class="err-list small">${t('Last error: {error}', { error: s.lastError })}</div>` : ''}</div></div>`);
+  const f = $('#mf');
+  const sync = () => {
+    const sec = f.security.value;
+    if (sec === 'tls' && ['587', '25'].includes(f.port.value)) f.port.value = 465;
+    if (sec === 'starttls' && ['465', '25'].includes(f.port.value)) f.port.value = 587;
+    if (sec === 'none' && ['465', '587'].includes(f.port.value)) f.port.value = 25;
+  };
+  f.security.addEventListener('change', sync);
+  const values = () => ({ ...formData(f), port: Number(f.port.value) });
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      await api.put('/api/admin/mail', values());
+      toast(t('Email settings saved'));
+      mail(view);
+    } catch (x) {
+      toast(x.message, 'error');
+    }
+  });
+  $('#mail-test').addEventListener('click', async () => {
+    mount($('#mail-out'), html`<p class="muted">${t('Contacting the mail server…')}</p>`);
+    try {
+      const r = await api.post('/api/admin/mail/test', { ...values(), to: $('#mail-to').value });
+      mount($('#mail-out'), html`<div class="note">✓ ${t('Test email sent to {to}. Check the inbox (and the spam folder).', { to: r.to })}</div>`);
+    } catch (x) {
+      mount($('#mail-out'), html`<div class="err-list">✗ ${x.message}</div>`);
     }
   });
 }

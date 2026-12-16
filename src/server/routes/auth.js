@@ -125,6 +125,7 @@ export function authRoutes(router, ctx) {
       canCreateRegisters: ['admin', 'manager'].includes(auth.user.role),
       canManageMethodologies: ['admin', 'manager'].includes(auth.user.role),
       isAdmin: auth.user.role === 'admin',
+      mailEnabled: Boolean(ctx.mailer?.enabled),
     };
   });
 
@@ -136,6 +137,12 @@ export function authRoutes(router, ctx) {
       email: String(b.email ?? auth.user.email).trim().slice(0, 200),
     });
     return publicUser(user);
+  });
+
+  // Whether notifications also arrive by email (when the organization set up a mail server).
+  router.put('/api/me/notifications', async ({ auth, body }) => {
+    const b = await body();
+    return publicUser(store.updateUser(auth.user.id, { notify_email: b.email === false ? 0 : 1 }));
   });
 
   // Interface language: anyone may choose it, including people whose profile comes from a directory.

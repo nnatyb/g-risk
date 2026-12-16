@@ -5,6 +5,7 @@
 import { SCORING_MODELS, sortedLevels } from './engine.js';
 import { bandsOf, currentResult, resultOf, formatScore } from './stats.js';
 import { SLOTS } from './compose.js';
+import { selectedKeys, stageOf, keyLabel, relatedRisks, STAGES, STAGE_LABEL } from './kb/analysis.js';
 import { makeT } from './i18n.js';
 
 const EN = makeT('en');
@@ -261,6 +262,8 @@ export function riskMap(risk, reg, others = [], t = EN) {
   const phaseIndex = c.process.phases.findIndex((p) => p.id === risk.stage);
   const today0 = today();
   const kv = (label, value) => t('{label}: {value}', { label, value });
+  const analysisKeys = selectedKeys(risk.analysis);
+  const acts = (risk.treatment?.actions ?? []).filter((a) => a.status !== 'cancelled');
 
   const assessment = (which) => {
     const res = resultOf(risk, which);
@@ -278,6 +281,7 @@ export function riskMap(risk, reg, others = [], t = EN) {
     return kids;
   };
 
+  const linkedBy = new Map(relatedRisks(risk, others, { limit: 50 }).map((x) => [x.risk.id, x.shared]));
   const related = others
     .filter((o) => o.id !== risk.id)
     .map((o) => {
@@ -285,7 +289,8 @@ export function riskMap(risk, reg, others = [], t = EN) {
         const a = String(risk.data?.[f.id] ?? '').trim().toLowerCase();
         return a && a.length <= 80 && a === String(o.data?.[f.id] ?? '').trim().toLowerCase();
       });
-      return { o, shared };
+      const names = [...shared.map((f) => f.label), ...(linkedBy.get(o.id) ?? []).map((k) => keyLabel(k, null, t, reg.assetRegister?.assets)).filter(Boolean)];
+      return { o, shared: [...new Set(names)].slice(0, 4) };
     })
     .filter((x) => x.shared.length)
     .sort((a, b) => b.shared.length - a.shared.length)
@@ -317,6 +322,18 @@ export function riskMap(risk, reg, others = [], t = EN) {
           return { id: `fd-${f.id}`, label: v ? kv(f.label, short(v, 34)) : f.label, note: v || f.help, status: v ? 'done' : f.required ? 'warn' : 'todo' };
         }),
       },
+      ...(analysisKeys.length
+        ? [{
+            id: 'analysis',
+            label: t('Analysis'),
+            children: STAGES.map((s) => ({ s, keys: analysisKeys.filter((k) => stageOf(k) === s) })).filter((x) => x.keys.length).map(({ s, keys }) => ({
+              id: `an-${s}`,
+              label: `${t(STAGE_LABEL[s])} (${keys.length})`,
+              collapsed: keys.length > 6,
+              children: keys.map((k) => ({ id: `an-${k}`, label: short(keyLabel(k, risk.analysis, t, reg.assetRegister?.assets), 40), note: risk.analysis.nodes[k].remark || keyLabel(k, risk.analysis, t, reg.assetRegister?.assets) })),
+            })),
+          }]
+        : []),
       { id: 'inherent', label: t('Inherent assessment'), status: tasks.inherent.status, children: assessment('inherent') },
       {
         id: 'treatment',
@@ -331,7 +348,8 @@ export function riskMap(risk, reg, others = [], t = EN) {
           },
           ...(risk.treatment?.option
             ? [
-                { id: 'tr-plan', label: risk.treatment.plan ? t('Actions: {plan}', { plan: short(risk.treatment.plan, 34) }) : t('Describe the actions'), note: risk.treatment.plan, status: risk.treatment.plan ? 'done' : 'todo' },
+                ...acts.map((a) => ({ id: `tr-a-${a.id}`, label: short(a.title, 40), note: [a.owner, a.due ? t('Due {date}', { date: day(t, a.due) }) : ''].filter(Boolean).join(' · ') || undefined, status: a.status === 'done' ? 'done' : a.due && a.due < today0 ? 'alert' : 'todo' })),
+                ...(acts.length && !risk.treatment.plan ? [] : [{ id: 'tr-plan', label: risk.treatment.plan ? t('Actions: {plan}', { plan: short(risk.treatment.plan, 34) }) : t('Describe the actions'), note: risk.treatment.plan, status: risk.treatment.plan ? 'done' : 'todo' }]),
                 { id: 'tr-owner', label: t('Action owner: {name}', { name: risk.treatment.owner || risk.owner || '—' }), status: risk.treatment.owner || risk.owner ? 'done' : 'warn' },
                 { id: 'tr-due', label: risk.treatment.due ? t('Due {date}', { date: day(t, risk.treatment.due) }) : t('Set a due date'), status: !risk.treatment.due ? 'todo' : risk.treatment.due < today0 && risk.status !== 'closed' ? 'alert' : 'done' },
               ]
@@ -356,7 +374,7 @@ export function riskMap(risk, reg, others = [], t = EN) {
         ? [{
             id: 'related',
             label: t('Related risks ({n})', { n: related.length }),
-            children: related.map(({ o, shared }) => ({ id: `rel-${o.id}`, label: `${o.ref} ${short(o.title, 30)}`, href: riskHref(reg, o), note: t('Shares {fields}', { fields: shared.map((f) => f.label).join(', ') }), status: 'info' })),
+            children: related.map(({ o, shared }) => ({ id: `rel-${o.id}`, label: `${o.ref} ${short(o.title, 30)}`, href: riskHref(reg, o), note: t('Shares {fields}', { fields: shared.join(', ') }), status: 'info' })),
           }]
         : []),
     ],

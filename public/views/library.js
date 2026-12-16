@@ -1,19 +1,32 @@
 // Risk library: sample risk scenarios grouped by category, the catalog of treatment controls, and the
 // identification guide (questions per category, sectors and their standards). Users browse it, open the
 // details, and add scenarios to a register as draft risks.
-import { getLibrary } from '../lib/api.js';
-import { html, mount, $, $$, on } from '../lib/dom.js';
+import { getLibrary, api } from '../lib/api.js';
+import { html, mount, $, $$, on, toast, modal, confirmBox } from '../lib/dom.js';
 import { t } from '../lib/i18n.js';
+import { N_ } from '/core/i18n.js';
 import { setCrumbs, onQueryChange, setQuery } from '../lib/shell.js';
 import { CATEGORIES, DOMAINS, CONTROLS, SCENARIOS, CONTROL_TYPES, CONTROL_FAMILIES, STRATEGIES, EFFORT, scenarioById, controlById, familyOf, matchScenarios, scenariosForMethod, tokens } from '/core/kb/index.js';
 import { catTag, domainLabel, dots, showScenario, showControl, addScenariosToRegister } from '../lib/kb-ui.js';
+import { WEAKNESSES, PLATFORMS, PLATFORM_FAMILIES, weaknessById, sevTag, kevTag, showWeakness, showVuln } from '../lib/weak-ui.js';
+import { DEFAULT_ASSET_CONFIG } from '/core/assets.js';
+import { timeAgo } from '../lib/shell.js';
 
 const VIEWS = [
   ['scenarios', 'Risk scenarios'],
   ['controls', 'Controls'],
+  ['weaknesses', 'Asset weaknesses'],
+  ['vulns', 'Vulnerability database'],
   ['guide', 'Identification guide'],
 ];
-const VIEW_LABEL = { scenarios: () => t('Risk scenarios'), controls: () => t('Controls'), guide: () => t('Identification guide') };
+const VIEW_LABEL = { scenarios: () => t('Risk scenarios'), controls: () => t('Controls'), weaknesses: () => t('Asset weaknesses'), vulns: () => t('Vulnerability database'), guide: () => t('Identification guide') };
+// Where to download vulnerability feeds (opened in the person's browser; G-Risk itself never connects).
+const FEEDS = [
+  { name: 'CISA Known Exploited Vulnerabilities (KEV)', url: 'https://www.cisa.gov/known-exploited-vulnerabilities-catalog', hint: N_('JSON or CSV. Small, updated on working days: the vulnerabilities attackers use now.') },
+  { name: 'NVD (NIST National Vulnerability Database)', url: 'https://nvd.nist.gov/vuln/data-feeds', hint: N_('JSON feeds by year or recent changes, with affected products and versions. Upload the .json.gz file as it is.') },
+  { name: 'OSV (open source packages)', url: 'https://osv.dev/', hint: N_('JSON advisories for open source libraries (npm, PyPI, Maven…); ZIP archives per ecosystem.') },
+  { name: 'GitHub Advisory Database', url: 'https://github.com/advisories', hint: N_('OSV-format JSON advisories.') },
+];
 
 export async function renderLibrary(view, _params, query) {
   const lib = await getLibrary();
@@ -33,8 +46,10 @@ export async function renderLibrary(view, _params, query) {
   }
   function renderTab() {
     $$('.tabs a').forEach((a) => a.classList.toggle('active', a.dataset.tab === tab));
-    const host = $('#tab');
-    ({ scenarios, controls, guide })[tab](host);
+    // A fresh container each time, so delegated listeners do not pile up.
+    const host = document.createElement('div');
+    $('#tab').replaceChildren(host);
+    ({ scenarios, controls, weaknesses, vulns, guide })[tab](host);
   }
 
   // ----- scenarios -----
@@ -142,6 +157,156 @@ export async function renderLibrary(view, _params, query) {
     bind('#c-str', 'strategy');
     bind('#c-fw', 'framework');
     on(host, 'click', 'tr[data-ctl]', (e, tr) => showControl(controlById.get(tr.dataset.ctl)));
+  }
+
+  // ----- weaknesses of assets -----
+  function weaknesses(host) {
+    const w = { q: '', type: '', family: '' };
+    const types = DEFAULT_ASSET_CONFIG.types;
+    mount(host, html`<p class="muted">${t('The usual weaknesses of common assets. On a risk, G-Risk proposes those of the linked assets, from their type and platform, with the controls that treat them.')}</p>
+      <div class="toolbar">
+        <input type="search" id="w-q" placeholder="${t('Search weaknesses…')}">
+        <select id="w-type"><option value="">${t('All asset types')}</option>${types.map((x) => html`<option value="${x.id}">${t(x.label)}</option>`)}</select>
+        <select id="w-fam"><option value="">${t('All product families')}</option>${Object.entries(PLATFORM_FAMILIES).map(([k, v]) => html`<option value="${k}">${t(v)}</option>`)}</select>
+      </div><div id="w-list"></div>
+      <details class="card" style="margin-top:14px"><summary><b>${t.n(PLATFORMS.length, '{n} platform recognized', '{n} platforms recognized')}</b></summary>
+        ${Object.entries(PLATFORM_FAMILIES).map(([k, v]) => {
+          const list = PLATFORMS.filter((p) => p.family === k);
+          return list.length ? html`<p class="small"><b>${t(v)}</b>: ${list.map((p) => p.label).join(', ')}</p>` : '';
+        })}</details>`);
+    const draw = () => {
+      const words = tokens(w.q);
+      const list = WEAKNESSES.filter((x) => {
+        if (w.type && !x.types?.includes(w.type)) return false;
+        if (w.family && !x.families?.includes(w.family) && !x.platforms?.some((p) => PLATFORMS.find((pl) => pl.id === p)?.family === w.family)) return false;
+        if (words.length) {
+          const hay = tokens(`${t(x.title)} ${t(x.description)} ${x.title} ${(x.platforms ?? []).map((p) => PLATFORMS.find((pl) => pl.id === p)?.label).join(' ')}`);
+          if (!words.every((q) => hay.some((h) => h.startsWith(q)))) return false;
+        }
+        return true;
+      });
+      const applies = (x) => [...(x.types ?? []).map((id) => t(types.find((ty) => ty.id === id)?.label ?? id)), ...(x.families ?? []).map((id) => t(PLATFORM_FAMILIES[id] ?? id)), ...(x.platforms ?? []).map((id) => PLATFORMS.find((p) => p.id === id)?.label ?? id)];
+      mount($('#w-list', host), list.length
+        ? html`<div class="table-wrap"><table class="data"><thead><tr><th>${t('Weakness')}</th><th>${t('Applies to')}</th><th>${t('Severity')}</th></tr></thead><tbody>${list.map((x) => html`<tr class="row-link" data-wk="${x.id}"><td><b>${t(x.title)}</b><div class="small muted">${t(x.description)}</div></td><td class="small">${applies(x).slice(0, 5).join(' · ')}</td><td>${sevTag(x.severity)}</td></tr>`)}</tbody></table></div>
+          <p class="small muted">${t.n(list.length, '{n} weakness', '{n} weaknesses')}</p>`
+        : html`<p class="muted">${t('No weakness matches these filters.')}</p>`);
+    };
+    $('#w-q', host).addEventListener('input', (e) => ((w.q = e.target.value), draw()));
+    $('#w-type', host).addEventListener('change', (e) => ((w.type = e.target.value), draw()));
+    $('#w-fam', host).addEventListener('change', (e) => ((w.family = e.target.value), draw()));
+    on(host, 'click', 'tr[data-wk]', (e, tr) => showWeakness(weaknessById.get(tr.dataset.wk)));
+    draw();
+  }
+
+  // ----- vulnerability database -----
+  async function vulns(host) {
+    const v = { q: '', severity: '', kev: false, offset: 0 };
+    let data = await api.get('/api/vulns');
+    const SEVS = ['critical', 'high', 'medium', 'low'];
+    const SEV_LABEL = { critical: t('Critical'), high: t('High'), medium: t('Medium'), low: t('Low') };
+    mount(host, html`<div id="v-head"></div>
+      <div class="toolbar">
+        <input type="search" id="v-q" placeholder="${t('Search by CVE, product or words…')}">
+        <select id="v-sev"><option value="">${t('All severities')}</option>${SEVS.map((x) => html`<option value="${x}">${SEV_LABEL[x]}</option>`)}</select>
+        <label class="check"><input type="checkbox" id="v-kev"> ${t('Exploited in the wild only')}</label>
+      </div>
+      <div id="v-list"></div><div id="v-hist"></div>`);
+    const head = () => {
+      const st = data.stats;
+      mount($('#v-head', host), html`<div class="cards stats4">
+          <div class="card stat"><div class="num">${t.num(st.total)}</div><div class="small muted">${t('Vulnerabilities')}</div></div>
+          <div class="card stat"><div class="num">${t.num(st.kev)}</div><div class="small muted">${t('Exploited in the wild')}</div></div>
+          <div class="card stat"><div class="num">${t.num(st.critical)}</div><div class="small muted">${t('Critical')}</div></div>
+          <div class="card stat"><div class="num">${t.num(st.high)}</div><div class="small muted">${t('High')}</div></div></div>
+        <div class="card"><div class="card-head"><h2>${t('Keep the database up to date')}</h2>
+          ${data.canImport ? html`<div class="actions"><label class="btn primary">${t('Import a feed…')}<input type="file" id="v-file" class="hidden" accept=".json,.gz,.zip,.csv,.xlsx,application/json,text/csv"></label><button class="btn" id="v-refresh" title="${t('Look again for vulnerabilities on the assets of open risks, for example after recording products and versions')}">${t('Check risks now')}</button>${data.canClear && st.total ? html`<button class="btn danger" id="v-clear">${t('Empty the database')}</button>` : ''}</div>` : ''}</div>
+          <p class="small">${t('Download a feed from a public database, then import it here. G-Risk matches each vulnerability to the assets whose product and version are affected. Open risks on those assets are refreshed, and their owners and the people concerned are alerted, in G-Risk and by email when it is set up.')}</p>
+          <ul class="plain small">${FEEDS.map((x) => html`<li><a href="${x.url}" target="_blank" rel="noopener noreferrer">${x.name}</a> — ${t(x.hint)}</li>`)}</ul>
+          <p class="help">${t('Also accepted: a CSV or Excel export from your vulnerability scanner, with columns such as CVE, vendor, product, version and severity. Large files: upload them compressed (.gz or .zip).')}</p>
+          ${data.canImport ? '' : html`<p class="help">${t('Administrators and risk managers can import feeds.')}</p>`}</div>`);
+      $('#v-file', host)?.addEventListener('change', (e) => importFile(e.target.files[0]));
+      $('#v-refresh', host)?.addEventListener('click', refresh);
+      $('#v-clear', host)?.addEventListener('click', clear);
+    };
+    const list = () => {
+      const items = data.items;
+      mount($('#v-list', host), items.length
+        ? html`<div class="table-wrap"><table class="data"><thead><tr><th>${t('Vulnerability')}</th><th>${t('Products')}</th><th>${t('Severity')}</th><th>${t('Published')}</th></tr></thead><tbody>${items.map((x) => html`<tr class="row-link" data-vuln="${x.id}"><td><b>${x.id}</b> ${kevTag(x)}<div class="small muted">${(x.title || x.description).slice(0, 160)}</div></td><td class="small mono">${[...new Set(x.affected.map((a) => `${a.vendor}:${a.product}`))].slice(0, 3).join(', ')}</td><td>${sevTag(x.severity)}${x.cvss ? html` <span class="small muted">${x.cvss}</span>` : ''}</td><td class="small nowrap">${x.published ? t.date(x.published) : ''}</td></tr>`)}</tbody></table></div>
+          <p class="small muted">${t('{shown} of {total} shown', { shown: v.offset + items.length, total: data.total })}${data.total > v.offset + items.length ? html` · <button class="link" id="v-more">${t('Show more')}</button>` : ''}</p>`
+        : html`<p class="muted">${data.stats.total ? t('No vulnerability matches these filters.') : t('The database is empty. Import a feed to start.')}</p>`);
+      $('#v-more', host)?.addEventListener('click', async () => {
+        v.offset += 50;
+        const more = await api.get(`/api/vulns?${qs()}`);
+        data = { ...more, items: [...data.items, ...more.items] };
+        v.offset = data.items.length - more.items.length;
+        list();
+      });
+    };
+    const hist = () => {
+      mount($('#v-hist', host), data.imports.length
+        ? html`<div class="card"><h2>${t('Imports')}</h2><table class="data"><thead><tr><th>${t('When')}</th><th>${t('Who')}</th><th>${t('File')}</th><th>${t('New')}</th><th>${t('Updated')}</th><th>${t('Risks refreshed')}</th></tr></thead><tbody>${data.imports.map((i) => html`<tr><td class="small nowrap">${timeAgo(i.at)}</td><td class="small">${i.user_name ?? ''}</td><td class="small">${i.file} <span class="tag">${i.format.toUpperCase()}</span></td><td>${i.added}</td><td>${i.updated}</td><td>${i.risks}</td></tr>`)}</tbody></table></div>`
+        : '');
+    };
+    const qs = () => new URLSearchParams({ q: v.q, severity: v.severity, kev: v.kev ? '1' : '', offset: String(v.offset) }).toString();
+    let timer;
+    const reload = async () => {
+      v.offset = 0;
+      data = await api.get(`/api/vulns?${qs()}`);
+      list();
+    };
+    async function importFile(file) {
+      if (!file) return;
+      if (file.size > 140 * 1024 * 1024) return toast(t('This file is too large. Upload it compressed (.gz or .zip).'), 'error');
+      toast(t('Importing {file}…', { file: file.name }), 'info');
+      try {
+        const content = await new Promise((resolve, reject) => {
+          const r = new FileReader();
+          r.onload = () => resolve(String(r.result).split(',')[1] ?? '');
+          r.onerror = () => reject(r.error);
+          r.readAsDataURL(file);
+        });
+        const r = await api.post('/api/vulns/import', { name: file.name, content });
+        await modal({
+          title: t('Import finished'),
+          body: html`<p>${t('{total} vulnerabilities read ({format}): {added} new, {updated} updated, {unchanged} unchanged.', { total: t.num(r.total), format: r.format.toUpperCase(), added: t.num(r.added), updated: t.num(r.updated), unchanged: t.num(r.unchanged) })}</p>
+            ${r.risks ? html`<p class="note">${t.n(r.risks, '{n} risk has new vulnerabilities on its assets. Alerts sent: {alerts}.', '{n} risks have new vulnerabilities on their assets. Alerts sent: {alerts}.', { alerts: r.alerts })}</p>` : html`<p class="muted">${t('No open risk is affected by these vulnerabilities.')}</p>`}
+            ${r.skipped ? html`<p class="small muted">${t.n(r.skipped, '{n} entry could not be read and was skipped.', '{n} entries could not be read and were skipped.')}</p>` : ''}`,
+          actions: [{ label: t('Close'), kind: 'primary', value: () => true }],
+        });
+        data = await api.get(`/api/vulns?${qs()}`);
+        head();
+        list();
+        hist();
+      } catch (e) {
+        toast(e.message, 'error');
+      }
+    }
+    async function refresh() {
+      try {
+        const r = await api.post('/api/vulns/refresh');
+        toast(r.risks ? t.n(r.risks, '{n} risk has new vulnerabilities; the people concerned were alerted.', '{n} risks have new vulnerabilities; the people concerned were alerted.') : t('No new vulnerability on the assets of open risks.'), 'info');
+      } catch (e) {
+        toast(e.message, 'error');
+      }
+    }
+    async function clear() {
+      if (!(await confirmBox(t('Empty the vulnerability database? Decisions already taken on risks are kept; you can import the feeds again.'), { okLabel: t('Empty the database'), danger: true }))) return;
+      await api.del('/api/vulns');
+      data = await api.get(`/api/vulns?${qs()}`);
+      head();
+      list();
+    }
+    $('#v-q', host).addEventListener('input', (e) => {
+      v.q = e.target.value;
+      clearTimeout(timer);
+      timer = setTimeout(reload, 250);
+    });
+    $('#v-sev', host).addEventListener('change', (e) => ((v.severity = e.target.value), reload()));
+    $('#v-kev', host).addEventListener('change', (e) => ((v.kev = e.target.checked), reload()));
+    on(host, 'click', 'tr[data-vuln]', async (e, tr) => showVuln(await api.get(`/api/vulns/${encodeURIComponent(tr.dataset.vuln)}`)));
+    head();
+    list();
+    hist();
   }
 
   // ----- guide -----

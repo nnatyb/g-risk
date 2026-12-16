@@ -3,6 +3,7 @@
 // or open the .doc variant in Microsoft Word / LibreOffice. Layout uses tables so Word renders it well.
 
 import { LANGS, makeT, N_ } from '../core/i18n.js';
+import { selectedKeys, stageOf, keyLabel, STAGES, STAGE_LABEL } from '../core/kb/analysis.js';
 import { heatmapAxes, heatmapGrid, sortedLevels, scoringFactors, SCORING_MODELS } from '../core/engine.js';
 import { renderMindMapSvg, defaultCollapsed } from '../core/mindmap.js';
 import { methodologyMap, registerMap } from '../core/mindmaps.js';
@@ -337,6 +338,7 @@ export async function renderReport({ register, risks, branding: brandIn, options
       ${riskAssets(r).length ? `<tr><td class="k">${esc(t('Assets'))}</td><td>${riskAssets(r).map((a) => esc(`${a.ref} ${a.name}`)).join(', ')}</td></tr>` : ''}
       <tr><td class="k">${esc(t('Owner'))}</td><td>${esc(r.owner) || '<span class="muted">—</span>'}${r.review_date ? ` · ${esc(t('Next review: {date}', { date: t.date(r.review_date) }))}` : ''}</td></tr>
       ${c.fields.filter((f) => r.data?.[f.id]).map((f) => `<tr><td class="k">${esc(f.label)}</td><td>${fieldValue(f, r.data[f.id])}</td></tr>`).join('')}
+      ${STAGES.map((s) => [s, selectedKeys(r.analysis).filter((k) => stageOf(k) === s).map((k) => keyLabel(k, r.analysis, t, ax?.assets)).filter(Boolean)]).filter(([, l]) => l.length).map(([s, l]) => `<tr><td class="k">${esc(t(STAGE_LABEL[s]))}</td><td>${l.map(esc).join('<br>')}</td></tr>`).join('')}
       <tr><td class="k">${esc(t('Inherent risk'))}</td><td>${assessmentLine(method, resultOf(r, 'inherent'), t)}</td></tr>
       <tr><td class="k">${esc(t('Treatment'))}</td><td>${r.treatment?.option ? `<b>${esc(treatments[r.treatment.option] ?? r.treatment.option)}</b>` : '<span class="muted">—</span>'}${actionsHtml(r)}${r.treatment?.plan ? `<br>${nl2br(r.treatment.plan)}` : ''}</td></tr>
       <tr><td class="k">${esc(t('Residual risk'))}</td><td>${assessmentLine(method, resultOf(r, 'residual'), t)}</td></tr>

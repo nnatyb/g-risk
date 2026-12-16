@@ -11,6 +11,9 @@ import kbScenariosIt from './fr/kb-scenarios-it.js';
 import kbScenariosEnterprise from './fr/kb-scenarios-enterprise.js';
 import kbScenariosOperations from './fr/kb-scenarios-operations.js';
 import kbUi from './fr/kb-ui.js';
+import kbWeaknesses from './fr/kb-weaknesses.js';
+import vulnUi from './fr/vulns.js';
+import studio from './fr/studio.js';
 
-export const parts = { shell, workspace, admin, server, core, assets, kbTaxonomy, kbControls, kbScenariosIt, kbScenariosEnterprise, kbScenariosOperations, kbUi };
-export default Object.assign({}, kbTaxonomy, kbControls, kbScenariosIt, kbScenariosEnterprise, kbScenariosOperations, kbUi, core, server, admin, workspace, assets, shell);
+export const parts = { shell, workspace, admin, server, core, assets, kbTaxonomy, kbControls, kbScenariosIt, kbScenariosEnterprise, kbScenariosOperations, kbUi, kbWeaknesses, vulnUi, studio };
+export default Object.assign({}, kbTaxonomy, kbControls, kbScenariosIt, kbScenariosEnterprise, kbScenariosOperations, kbUi, kbWeaknesses, vulnUi, studio, core, server, admin, workspace, assets, shell);
