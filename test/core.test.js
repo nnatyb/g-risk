@@ -119,3 +119,15 @@ test('register map: tasks only follow real risks and their stage of handling', (
   // Closed risks have no open tasks.
   assert.deepEqual(steps(registerMap(reg, [{ ...fresh, status: 'closed' }])), []);
 });
+
+test('interface: no attribute is written as escaped text, and page numbers are sensible', async () => {
+  // In html``, ${x ? 'draggable="true"' : ''} is escaped and the attribute has no effect: write draggable="${x}".
+  const files = ['app.js', ...['lib', 'views'].flatMap((d) => fs.readdirSync(new URL(`../public/${d}`, import.meta.url)).map((n) => `${d}/${n}`))].filter((n) => n.endsWith('.js'));
+  for (const n of files) assert.doesNotMatch(fs.readFileSync(new URL(`../public/${n}`, import.meta.url), 'utf8'), /[?:] '[a-z-]+="[^']*"'/, n);
+  const src = fs.readFileSync(new URL('../public/lib/pager.js', import.meta.url), 'utf8').replace(/^import .*$/gm, '');
+  const { pageNumbers } = await import(`data:text/javascript,${encodeURIComponent(src)}`);
+  assert.deepEqual(pageNumbers(1, 1), [1]);
+  assert.deepEqual(pageNumbers(1, 4), [1, 2, 3, 4]);
+  assert.deepEqual(pageNumbers(10, 50), [1, 2, null, 9, 10, 11, null, 49, 50]);
+  assert.deepEqual(pageNumbers(50, 50), [1, 2, null, 49, 50]);
+});

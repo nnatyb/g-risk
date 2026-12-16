@@ -62,7 +62,7 @@ La page d’un risque liste les **risques liés** : ceux qui partagent des actif
 
 ## 3. Le tableau de bord
 
-**Personnaliser**, sur la page d’accueil, permet à chacun d’arranger son tableau de bord. Les widgets s’ajoutent, se déplacent à la souris ou avec les flèches, se redimensionnent, se modifient (titre, registre, période, nombre d’éléments) et se suppriment. Les changements sont enregistrés au fur et à mesure.
+**Personnaliser**, sur la page d’accueil, permet à chacun d’arranger son tableau de bord. Les widgets s’ajoutent, se déplacent en les faisant glisser par leur titre ou avec les flèches, se redimensionnent, se modifient (titre, registre, période, nombre d’éléments) et se suppriment. Les changements sont enregistrés au fur et à mesure.
 
 Il y a 18 widgets : chiffres clés, matrice des risques, risques par niveau, tendance, catégories, menaces, risques les plus élevés, mon travail, actions de traitement, revues, charge par propriétaire, actifs exposés, mesures partagées, vulnérabilités à examiner, registres, activité récente, carte mentale et note.
 

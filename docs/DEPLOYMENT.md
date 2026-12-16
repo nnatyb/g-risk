@@ -17,7 +17,7 @@ Install G-Risk once on a server, and everyone uses it from their browser. Allow 
 Download the [latest release](https://github.com/nnatyb/g-risk/releases/latest) (`.zip` for Windows, `.tar.gz` for Linux) and unpack it to a permanent folder:
 
 - **Windows:** `C:\G-Risk`
-- **Linux:** `/opt/g-risk`, for example `sudo mkdir -p /opt/g-risk && sudo tar -xzf g-risk-0.1.0.tar.gz -C /opt/g-risk --strip-components=1`. Avoid home folders: the service account cannot read them.
+- **Linux:** `/opt/g-risk`, for example `sudo mkdir -p /opt/g-risk && sudo tar -xzf g-risk-*.tar.gz -C /opt/g-risk --strip-components=1`. Avoid home folders: the service account cannot read them.
 - **Docker:** any folder.
 
 ## 2. Run the guided setup

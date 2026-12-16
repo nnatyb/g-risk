@@ -8,7 +8,7 @@ La bibliothèque aide à chaque étape : identifier les risques, les rédiger, l
 
 ## 1. La bibliothèque
 
-Ouvrez **Bibliothèque de risques** dans le menu.
+Ouvrez **Bibliothèque de risques** dans le menu. Les longues listes sont affichées par pages : choisissez le nombre d’éléments par page (10, 25, 50 ou 100), puis utilisez les boutons, ou saisissez un numéro de page.
 
 - **Scénarios de risque.** Filtrez par texte, catégorie, secteur et méthode. Chaque scénario comporte :
   - une description, une cause, une conséquence et la vulnérabilité exploitée ;

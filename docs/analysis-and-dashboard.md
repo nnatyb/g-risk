@@ -62,7 +62,7 @@ The risk page lists **related risks**: those sharing assets, vulnerabilities, th
 
 ## 3. The dashboard
 
-**Customize** on the home page lets each person arrange their own dashboard. Widgets can be added, dragged or moved with the arrows, resized, edited (title, register, period, number of items) and removed. Changes are saved as you go.
+**Customize** on the home page lets each person arrange their own dashboard. Widgets can be added, dragged by their title or moved with the arrows, resized, edited (title, register, period, number of items) and removed. Changes are saved as you go.
 
 There are 18 widgets: key figures, heat map, risks by level, trend, categories, threats, highest risks, my work, treatment actions, reviews, workload by owner, exposed assets, shared controls, vulnerabilities to review, registers, recent activity, mind map and note.
 

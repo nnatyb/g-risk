@@ -2,6 +2,15 @@
 
 Versions follow [semantic versioning](https://semver.org). Before 1.0, a new minor version (0.2, 0.3…) may change how things work; the notes say so.
 
+## 0.1.1 (2026-12-16)
+
+- **Menu:** each section folds and unfolds with a click on its title, and the menu scrolls on its own when it is taller than the window. Your choice is remembered in your browser.
+- **Long lists:** risk scenarios, controls, asset weaknesses and the vulnerability database are shown in pages of 10, 25, 50 or 100, with buttons for the first, previous, next and last pages, page numbers, and a box to go to any page.
+- **Fixed:** widgets of the dashboard could not be dragged in 0.1.0, only moved with the arrows. They can now be dragged by their title, with a mouse or a finger.
+- **Fixed:** screen readers now hear whether a button is on or off.
+
+To upgrade, follow [Upgrading](https://github.com/nnatyb/g-risk/blob/main/docs/DEPLOYMENT.md#upgrading). Your data is kept.
+
 ## 0.1.0 (2026-12-16)
 
 First release. G-Risk is a risk management platform that runs entirely on your own computer or server, in English and French.

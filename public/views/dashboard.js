@@ -57,7 +57,7 @@ export async function renderDashboard(view) {
   }
   function frame(w, i) {
     const reg = w.register && data.registers.find((r) => r.id === w.register);
-    return html`<section class="dw size-${w.size}" data-w="${w.id}" ${editing ? 'draggable="true"' : ''} aria-label="${titleOf(w)}">
+    return html`<section class="dw size-${w.size}" data-w="${w.id}" aria-label="${titleOf(w)}">
       <header><h2>${titleOf(w)}</h2>${reg ? html`<span class="tag">${reg.name}</span>` : ''}
         ${editing ? html`<span class="dw-tools"><button type="button" data-mv="-1" ${i ? '' : 'disabled'} aria-label="${t('Move {name} earlier', { name: titleOf(w) })}" title="${t('Move earlier')}">←</button><button type="button" data-mv="1" ${i < widgets.length - 1 ? '' : 'disabled'} aria-label="${t('Move {name} later', { name: titleOf(w) })}" title="${t('Move later')}">→</button><button type="button" data-size aria-label="${t('Change the size of {name}', { name: titleOf(w) })}" title="${t('Size: {size}', { size: t(SIZES[w.size]) })}">⤢</button><button type="button" data-edit aria-label="${t('Edit {name}', { name: titleOf(w) })}" title="${t('Edit')}">✎</button><button type="button" data-del aria-label="${t('Remove {name}', { name: titleOf(w) })}" title="${t('Remove')}">✕</button></span>` : ''}</header>
       <div class="dw-body"></div></section>`;
@@ -98,7 +98,7 @@ export async function renderDashboard(view) {
     const DIM = { register: t('Register'), level: t('Level'), category: t('Category'), owner: t('Owner'), threat: t('Threat'), asset: t('Asset'), control: t('Control'), cell: t('Heat map') };
     const n = rows.filter((x) => matches(x, filters)).length;
     mount(bar, html`${editing
-        ? html`<div class="dash-bar"><span class="small">${t('Drag widgets to move them, or use the arrows. Changes are saved as you go.')}</span><span class="st-space"></span>
+        ? html`<div class="dash-bar"><span class="small">${t('Drag widgets by their title to move them, or use the arrows. Changes are saved as you go.')}</span><span class="st-space"></span>
             <button type="button" class="btn btn-sm" data-add>${t('+ Add a widget')}</button>
             ${personal ? html`<button type="button" class="btn btn-sm" data-reset>${t('Back to the default dashboard')}</button>` : ''}
             ${layout.canPublish ? html`<button type="button" class="btn btn-sm" data-publish>${t('Make it the default for everyone')}</button>` : ''}</div>`
@@ -268,35 +268,40 @@ export async function renderDashboard(view) {
     }
   });
 
-  // Drag and drop (the arrows do the same from the keyboard).
-  let dragged = null;
-  grid.addEventListener('dragstart', (e) => {
-    const el = e.target.closest?.('[data-w]');
-    if (!editing || !el) return;
-    dragged = el.dataset.w;
-    e.dataTransfer.effectAllowed = 'move';
-    e.dataTransfer.setData('text/plain', dragged);
-    el.classList.add('dragging');
+  // Drag a widget by its title, with a mouse, pen or finger (the arrows do the same from the keyboard).
+  let drag = null;
+  const clearDrag = () => {
+    drag?.el.classList.remove('dragging');
+    $$('.drop-here', grid).forEach((x) => x.classList.remove('drop-here'));
+    drag = null;
+  };
+  grid.addEventListener('pointerdown', (e) => {
+    const head = e.target.closest('.dw > header');
+    if (!editing || !head || e.button !== 0 || e.target.closest('button')) return;
+    e.preventDefault(); // no text selection
+    drag = { el: head.parentElement, id: head.parentElement.dataset.w, x: e.clientX, y: e.clientY, over: null, moved: false };
+    head.setPointerCapture(e.pointerId);
   });
-  grid.addEventListener('dragover', (e) => {
-    if (!dragged) return;
-    e.preventDefault();
-    const over = e.target.closest?.('[data-w]');
-    $$('.drop-here', grid).forEach((x) => x !== over && x.classList.remove('drop-here'));
-    if (over && over.dataset.w !== dragged) over.classList.add('drop-here');
+  grid.addEventListener('pointermove', (e) => {
+    if (!drag || (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6)) return;
+    drag.moved = true;
+    drag.el.classList.add('dragging');
+    // Near the top or bottom of the window, scroll so far widgets can be reached.
+    if (e.clientY < 90) window.scrollBy(0, -14);
+    else if (e.clientY > window.innerHeight - 50) window.scrollBy(0, 14);
+    const over = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-w]') ?? null;
+    if (over === drag.over) return;
+    drag.over?.classList.remove('drop-here');
+    drag.over = over === drag.el ? null : over;
+    drag.over?.classList.add('drop-here');
   });
-  grid.addEventListener('drop', (e) => {
-    e.preventDefault();
-    const over = e.target.closest?.('[data-w]');
-    const from = widgets.findIndex((w) => w.id === dragged);
-    dragged = null;
-    if (over) move(from, widgets.findIndex((w) => w.id === over.dataset.w));
-    $$('.drop-here, .dragging', grid).forEach((x) => x.classList.remove('drop-here', 'dragging'));
+  grid.addEventListener('pointerup', () => {
+    if (!drag) return;
+    const { id, over } = drag;
+    clearDrag();
+    if (over) move(widgets.findIndex((w) => w.id === id), widgets.findIndex((w) => w.id === over.dataset.w));
   });
-  grid.addEventListener('dragend', () => {
-    dragged = null;
-    $$('.drop-here, .dragging', grid).forEach((x) => x.classList.remove('drop-here', 'dragging'));
-  });
+  grid.addEventListener('pointercancel', clearDrag);
 
   // ---------- live ----------
   let timer;

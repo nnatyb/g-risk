@@ -237,7 +237,7 @@ export default {
   '✓ Done': '✓ Terminé',
   'Add a widget': 'Ajouter un widget',
   '+ Add a widget': '+ Ajouter un widget',
-  'Drag widgets to move them, or use the arrows. Changes are saved as you go.': 'Faites glisser les widgets pour les déplacer, ou utilisez les flèches. Les changements sont enregistrés au fur et à mesure.',
+  'Drag widgets by their title to move them, or use the arrows. Changes are saved as you go.': 'Faites glisser les widgets par leur titre pour les déplacer, ou utilisez les flèches. Les changements sont enregistrés au fur et à mesure.',
   'Back to the default dashboard': 'Revenir au tableau de bord par défaut',
   'Replace your dashboard with the default one? Your arrangement is lost.': 'Remplacer votre tableau de bord par celui par défaut ? Votre disposition sera perdue.',
   Replace: 'Remplacer',

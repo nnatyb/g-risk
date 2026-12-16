@@ -17,8 +17,9 @@ export function vulnRoutes(router, ctx) {
     const q = String(url.searchParams.get('q') ?? '').trim().slice(0, 100);
     const severity = SEVERITIES.includes(url.searchParams.get('severity')) ? url.searchParams.get('severity') : '';
     const kev = url.searchParams.get('kev') === '1';
-    const offset = Math.max(0, Number(url.searchParams.get('offset')) || 0);
-    const found = store.searchVulns({ q, severity, kev, limit: 50, offset });
+    const offset = Math.max(0, Math.round(Number(url.searchParams.get('offset'))) || 0);
+    const limit = Math.min(100, Math.max(1, Math.round(Number(url.searchParams.get('limit'))) || 50));
+    const found = store.searchVulns({ q, severity, kev, limit, offset });
     return { ...found, stats: store.vulnStats(), imports: store.listVulnImports(10), canImport: canImport(auth), canClear: auth.user.role === 'admin' };
   });
 

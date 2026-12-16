@@ -83,7 +83,7 @@ export async function renderRisk(view, [registerId, riskId], query) {
     let body;
     if (f.scale.type === 'range') {
       const unit = f.scale.unit === 'currency' ? c.scoring.params?.currency ?? 'USD' : UNIT[f.scale.unit] ? t(UNIT[f.scale.unit]) : '';
-      body = html`<div class="grid3">${['min', 'likely', 'max'].map((k) => html`<label class="field" style="margin-bottom:4px"><span class="small">${t(RANGE_LABEL[k])}</span><input type="number" step="any" min="0" ${f.scale.unit === 'probability' ? 'max="1"' : ''} name="${base}.${k}" value="${v?.[k] ?? ''}"></label>`)}</div><div class="help">${unit ? t('In {unit}. Give a range you are 90% confident about.', { unit }) : t('Give a range you are 90% confident about.')}</div>`;
+      body = html`<div class="grid3">${['min', 'likely', 'max'].map((k) => html`<label class="field" style="margin-bottom:4px"><span class="small">${t(RANGE_LABEL[k])}</span><input type="number" step="any" min="0" max="${f.scale.unit === 'probability' ? 1 : ''}" name="${base}.${k}" value="${v?.[k] ?? ''}"></label>`)}</div><div class="help">${unit ? t('In {unit}. Give a range you are 90% confident about.', { unit }) : t('Give a range you are 90% confident about.')}</div>`;
     } else if (f.dimensions?.length) {
       body = html`${f.dimensions.map((d) => html`<div class="dim-row"><span class="small">${d.label}</span><select name="${base}.${d.id}"><option value="">—</option>${sortedLevels(f.scale).map((l) => html`<option value="${l.value}" ${Number(v?.[d.id]) === l.value ? 'selected' : ''}>${l.value} · ${l.label}</option>`)}</select></div>`)}
         <div class="help">${AGGREGATION_HELP[f.aggregation ?? 'max'] ? t(AGGREGATION_HELP[f.aggregation ?? 'max']) : ''}</div>`;

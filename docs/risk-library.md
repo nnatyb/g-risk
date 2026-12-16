@@ -8,7 +8,7 @@ The library helps at every step: identifying risks, writing them, rating them, c
 
 ## 1. The library
 
-Open **Risk library** in the sidebar.
+Open **Risk library** in the sidebar. Long lists are shown in pages: choose how many items per page (10, 25, 50 or 100), then use the page buttons, or type a page number.
 
 - **Risk scenarios.** Filter by text, category, sector and methodology. Each scenario has a description, cause, consequence, the vulnerability it exploits, the kind of risk source, a typical likelihood and impact, an indicator to watch and 3 to 7 proposed controls. Select scenarios and use **Add selected to a register…** to create draft risks from them.
 - **Controls.** Filter by family, type (preventive, detective, corrective, recovery, directive, deterrent, compensating), effect (lowers the likelihood, limits the impact, transfers the risk, avoids it) and framework. Each control says how to start and which evidence an auditor would ask for.

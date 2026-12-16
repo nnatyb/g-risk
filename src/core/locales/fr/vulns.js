@@ -213,4 +213,17 @@ export default {
   'Your organization has not set up email yet: notifications appear in G-Risk only.': 'Votre organisation n’a pas encore configuré l’e-mail : les notifications apparaissent uniquement dans G-Risk.',
   'You will also receive notifications by email.': 'Vous recevrez aussi les notifications par e-mail.',
   'Notifications by email are off.': 'Les notifications par e-mail sont désactivées.',
+
+  // ----- paging of long lists -----
+  Pages: 'Pages',
+  'Items per page': 'Éléments par page',
+  'per page': 'par page',
+  '{from}–{to} of {total}': '{from}–{to} sur {total}',
+  'First page': 'Première page',
+  'Previous page': 'Page précédente',
+  'Next page': 'Page suivante',
+  'Last page': 'Dernière page',
+  'Page {n}': 'Page {n}',
+  'Go to page': 'Aller à la page',
+  continued: 'suite',
 };

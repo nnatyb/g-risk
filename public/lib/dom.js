@@ -26,7 +26,9 @@ export function html(strings, ...vals) {
   let out = '';
   strings.forEach((s, i) => {
     out += s;
-    if (i < vals.length) out += fmt(vals[i]);
+    if (i >= vals.length) return;
+    // aria-pressed="${x}" and the like need the words "true" or "false"; elsewhere false shows nothing.
+    out += typeof vals[i] === 'boolean' && /(aria-[a-z]+|draggable)="$/.test(s) ? String(vals[i]) : fmt(vals[i]);
   });
   return new Raw(out);
 }

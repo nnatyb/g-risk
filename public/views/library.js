@@ -11,6 +11,7 @@ import { catTag, domainLabel, dots, showScenario, showControl, addScenariosToReg
 import { WEAKNESSES, PLATFORMS, PLATFORM_FAMILIES, weaknessById, sevTag, kevTag, showWeakness, showVuln } from '../lib/weak-ui.js';
 import { DEFAULT_ASSET_CONFIG } from '/core/assets.js';
 import { timeAgo } from '../lib/shell.js';
+import { createPager } from '../lib/pager.js';
 
 const VIEWS = [
   ['scenarios', 'Risk scenarios'],
@@ -63,6 +64,8 @@ export async function renderLibrary(view, _params, query) {
         <span style="flex:1"></span>
         <button class="btn primary" id="add-sel" disabled>${t('Add selected to a register…')}</button>
       </div><div id="list"></div>`);
+    const pager = createPager('scenarios', () => draw());
+    pager.bind($('#list', host));
     const draw = () => {
       let list = SCENARIOS;
       if (f.method) {
@@ -76,15 +79,17 @@ export async function renderLibrary(view, _params, query) {
         const hits = new Map(matchScenarios(f.q, { t, limit: 500, min: 0.12 }).map((m) => [m.scenario.id, m.score]));
         list = list.filter((s) => hits.has(s.id)).sort((a, b) => hits.get(b.id) - hits.get(a.id));
       }
-      const groups = CATEGORIES.map((cat) => ({ cat, items: list.filter((s) => s.cat === cat.id) })).filter((g) => g.items.length);
+      const all = CATEGORIES.map((cat) => ({ cat, items: list.filter((s) => s.cat === cat.id) })).filter((g) => g.items.length);
+      const shown = new Set(pager.slice(all.flatMap((g) => g.items)));
+      const groups = all.map((g) => ({ ...g, total: g.items.length, continued: !shown.has(g.items[0]), items: g.items.filter((s) => shown.has(s)) })).filter((g) => g.items.length);
       mount($('#list', host), list.length
-        ? groups.map((g) => html`<section class="card lib-group"><div class="card-head"><h2>${g.cat.icon} ${t(g.cat.label)} <span class="muted small">${g.items.length}</span></h2></div>
+        ? html`${pager.bar('top')}${groups.map((g) => html`<section class="card lib-group"><div class="card-head"><h2>${g.cat.icon} ${t(g.cat.label)} <span class="muted small">${g.total}${g.continued ? ` · ${t('continued')}` : ''}</span></h2></div>
             <p class="muted small" style="margin-top:-6px">${t(g.cat.description)}</p>
             <div class="scn-pick">${g.items.map((s) => html`<div class="scn-row">
               <input type="checkbox" value="${s.id}" ${selected.has(s.id) ? 'checked' : ''} aria-label="${t('Select')}">
               <div style="flex:1;cursor:pointer" data-open="${s.id}"><div><b>${t(s.title)}</b> ${(s.domains ?? []).map((d) => html`<span class="tag blue">${domainLabel(d)}</span>`)}${s.methods?.includes(f.method) ? html`<span class="tag green">${t('Method example')}</span>` : ''}</div>
                 <div class="small muted">${t(s.description)}</div></div>
-              <div class="small nowrap muted" title="${t('Typical likelihood and impact')}">${dots(s.likelihood, t('Likelihood'))}<br>${dots(s.impact, t('Impact'))}</div></div>`)}</div></section>`)
+              <div class="small nowrap muted" title="${t('Typical likelihood and impact')}">${dots(s.likelihood, t('Likelihood'))}<br>${dots(s.impact, t('Impact'))}</div></div>`)}</div></section>`)}${pager.bar()}`
         : html`<div class="card empty"><p class="muted">${t('No scenario matches these filters.')}</p></div>`);
       const btn = $('#add-sel', host);
       btn.disabled = !selected.size;
@@ -94,6 +99,7 @@ export async function renderLibrary(view, _params, query) {
     const bind = (sel, key, ev = 'change') =>
       $(sel, host).addEventListener(ev, (e) => {
         f[key] = e.target.value;
+        pager.reset();
         draw();
       });
     bind('#q', 'q', 'input');
@@ -120,6 +126,8 @@ export async function renderLibrary(view, _params, query) {
         <select id="c-str"><option value="">${t('Any effect')}</option>${Object.entries(STRATEGIES).filter(([k]) => k !== 'accept').map(([k, v]) => html`<option value="${k}" ${c.strategy === k ? 'selected' : ''}>${t(v)}</option>`)}</select>
         <select id="c-fw"><option value="">${t('Any framework')}</option>${frameworks.map((x) => html`<option value="${x}" ${c.framework === x ? 'selected' : ''}>${x}</option>`)}</select>
       </div><div id="clist"></div>`);
+    const pager = createPager('controls', () => draw());
+    pager.bind($('#clist', host));
     const draw = () => {
       const q = tokens(c.q);
       const list = CONTROLS.filter((x) => {
@@ -133,22 +141,25 @@ export async function renderLibrary(view, _params, query) {
         }
         return true;
       });
-      const fams = Object.keys(CONTROL_FAMILIES).map((k) => ({ k, items: list.filter((x) => familyOf(x) === k) })).filter((g) => g.items.length);
+      const all = Object.keys(CONTROL_FAMILIES).map((k) => ({ k, items: list.filter((x) => familyOf(x) === k) })).filter((g) => g.items.length);
+      const shown = new Set(pager.slice(all.flatMap((g) => g.items)));
+      const fams = all.map((g) => ({ ...g, total: g.items.length, continued: !shown.has(g.items[0]), items: g.items.filter((x) => shown.has(x)) })).filter((g) => g.items.length);
       mount($('#clist', host), list.length
-        ? html`<div class="table-wrap card" style="padding:0"><table class="data"><thead><tr><th>${t('Control')}</th><th>${t('Type')}</th><th>${t('Effect')}</th><th>${t('Effort')}</th><th>${t('References')}</th></tr></thead><tbody>
-            ${fams.map((g) => html`<tr class="group-row"><td colspan="5"><b>${t(CONTROL_FAMILIES[g.k])}</b> <span class="muted small">${g.items.length}</span></td></tr>
+        ? html`${pager.bar('top')}<div class="table-wrap card" style="padding:0"><table class="data"><thead><tr><th>${t('Control')}</th><th>${t('Type')}</th><th>${t('Effect')}</th><th>${t('Effort')}</th><th>${t('References')}</th></tr></thead><tbody>
+            ${fams.map((g) => html`<tr class="group-row"><td colspan="5"><b>${t(CONTROL_FAMILIES[g.k])}</b> <span class="muted small">${g.total}${g.continued ? ` · ${t('continued')}` : ''}</span></td></tr>
               ${g.items.map((x) => html`<tr class="row-link" data-ctl="${x.id}"><td><b>${t(x.name)}</b><div class="small muted">${t(x.description)}</div></td>
                 <td class="small nowrap">${t(CONTROL_TYPES[x.type] ?? x.type)}</td>
                 <td class="small">${x.strategy.map((s) => t(STRATEGIES[s] ?? s)).join(', ')}</td>
                 <td class="small nowrap">${t(EFFORT[x.effort] ?? '')}</td>
                 <td class="small">${(x.refs ?? []).slice(0, 3).map((r) => html`<span class="tag ref nowrap">${r}</span>`)}</td></tr>`)}`)}
-          </tbody></table></div>`
+          </tbody></table></div>${pager.bar()}`
         : html`<div class="card empty"><p class="muted">${t('No control matches these filters.')}</p></div>`);
     };
     draw();
     const bind = (sel, key, ev = 'change') =>
       $(sel, host).addEventListener(ev, (e) => {
         c[key] = e.target.value;
+        pager.reset();
         draw();
       });
     bind('#cq', 'q', 'input');
@@ -174,6 +185,12 @@ export async function renderLibrary(view, _params, query) {
           const list = PLATFORMS.filter((p) => p.family === k);
           return list.length ? html`<p class="small"><b>${t(v)}</b>: ${list.map((p) => p.label).join(', ')}</p>` : '';
         })}</details>`);
+    const pager = createPager('weaknesses', () => draw());
+    pager.bind($('#w-list', host));
+    const filter = () => {
+      pager.reset();
+      draw();
+    };
     const draw = () => {
       const words = tokens(w.q);
       const list = WEAKNESSES.filter((x) => {
@@ -186,22 +203,24 @@ export async function renderLibrary(view, _params, query) {
         return true;
       });
       const applies = (x) => [...(x.types ?? []).map((id) => t(types.find((ty) => ty.id === id)?.label ?? id)), ...(x.families ?? []).map((id) => t(PLATFORM_FAMILIES[id] ?? id)), ...(x.platforms ?? []).map((id) => PLATFORMS.find((p) => p.id === id)?.label ?? id)];
+      const rows = pager.slice(list); // before the bars, which show the count
       mount($('#w-list', host), list.length
-        ? html`<div class="table-wrap"><table class="data"><thead><tr><th>${t('Weakness')}</th><th>${t('Applies to')}</th><th>${t('Severity')}</th></tr></thead><tbody>${list.map((x) => html`<tr class="row-link" data-wk="${x.id}"><td><b>${t(x.title)}</b><div class="small muted">${t(x.description)}</div></td><td class="small">${applies(x).slice(0, 5).join(' · ')}</td><td>${sevTag(x.severity)}</td></tr>`)}</tbody></table></div>
-          <p class="small muted">${t.n(list.length, '{n} weakness', '{n} weaknesses')}</p>`
+        ? html`${pager.bar('top')}<div class="table-wrap"><table class="data"><thead><tr><th>${t('Weakness')}</th><th>${t('Applies to')}</th><th>${t('Severity')}</th></tr></thead><tbody>${rows.map((x) => html`<tr class="row-link" data-wk="${x.id}"><td><b>${t(x.title)}</b><div class="small muted">${t(x.description)}</div></td><td class="small">${applies(x).slice(0, 5).join(' · ')}</td><td>${sevTag(x.severity)}</td></tr>`)}</tbody></table></div>${pager.bar()}`
         : html`<p class="muted">${t('No weakness matches these filters.')}</p>`);
     };
-    $('#w-q', host).addEventListener('input', (e) => ((w.q = e.target.value), draw()));
-    $('#w-type', host).addEventListener('change', (e) => ((w.type = e.target.value), draw()));
-    $('#w-fam', host).addEventListener('change', (e) => ((w.family = e.target.value), draw()));
+    $('#w-q', host).addEventListener('input', (e) => ((w.q = e.target.value), filter()));
+    $('#w-type', host).addEventListener('change', (e) => ((w.type = e.target.value), filter()));
+    $('#w-fam', host).addEventListener('change', (e) => ((w.family = e.target.value), filter()));
     on(host, 'click', 'tr[data-wk]', (e, tr) => showWeakness(weaknessById.get(tr.dataset.wk)));
     draw();
   }
 
   // ----- vulnerability database -----
   async function vulns(host) {
-    const v = { q: '', severity: '', kev: false, offset: 0 };
-    let data = await api.get('/api/vulns');
+    const v = { q: '', severity: '', kev: false };
+    const pager = createPager('vulns', () => load());
+    const qs = () => new URLSearchParams({ q: v.q, severity: v.severity, kev: v.kev ? '1' : '', offset: String(pager.offset), limit: String(pager.size) }).toString();
+    let data = await api.get(`/api/vulns?${qs()}`);
     const SEVS = ['critical', 'high', 'medium', 'low'];
     const SEV_LABEL = { critical: t('Critical'), high: t('High'), medium: t('Medium'), low: t('Low') };
     mount(host, html`<div id="v-head"></div>
@@ -230,29 +249,33 @@ export async function renderLibrary(view, _params, query) {
     };
     const list = () => {
       const items = data.items;
+      pager.setTotal(data.total);
       mount($('#v-list', host), items.length
-        ? html`<div class="table-wrap"><table class="data"><thead><tr><th>${t('Vulnerability')}</th><th>${t('Products')}</th><th>${t('Severity')}</th><th>${t('Published')}</th></tr></thead><tbody>${items.map((x) => html`<tr class="row-link" data-vuln="${x.id}"><td><b>${x.id}</b> ${kevTag(x)}<div class="small muted">${(x.title || x.description).slice(0, 160)}</div></td><td class="small mono">${[...new Set(x.affected.map((a) => `${a.vendor}:${a.product}`))].slice(0, 3).join(', ')}</td><td>${sevTag(x.severity)}${x.cvss ? html` <span class="small muted">${x.cvss}</span>` : ''}</td><td class="small nowrap">${x.published ? t.date(x.published) : ''}</td></tr>`)}</tbody></table></div>
-          <p class="small muted">${t('{shown} of {total} shown', { shown: v.offset + items.length, total: data.total })}${data.total > v.offset + items.length ? html` · <button class="link" id="v-more">${t('Show more')}</button>` : ''}</p>`
+        ? html`${pager.bar('top')}<div class="table-wrap"><table class="data"><thead><tr><th>${t('Vulnerability')}</th><th>${t('Products')}</th><th>${t('Severity')}</th><th>${t('Published')}</th></tr></thead><tbody>${items.map((x) => html`<tr class="row-link" data-vuln="${x.id}"><td><b>${x.id}</b> ${kevTag(x)}<div class="small muted">${(x.title || x.description).slice(0, 160)}</div></td><td class="small mono">${[...new Set(x.affected.map((a) => `${a.vendor}:${a.product}`))].slice(0, 3).join(', ')}</td><td>${sevTag(x.severity)}${x.cvss ? html` <span class="small muted">${x.cvss}</span>` : ''}</td><td class="small nowrap">${x.published ? t.date(x.published) : ''}</td></tr>`)}</tbody></table></div>${pager.bar()}`
         : html`<p class="muted">${data.stats.total ? t('No vulnerability matches these filters.') : t('The database is empty. Import a feed to start.')}</p>`);
-      $('#v-more', host)?.addEventListener('click', async () => {
-        v.offset += 50;
-        const more = await api.get(`/api/vulns?${qs()}`);
-        data = { ...more, items: [...data.items, ...more.items] };
-        v.offset = data.items.length - more.items.length;
-        list();
-      });
     };
     const hist = () => {
       mount($('#v-hist', host), data.imports.length
         ? html`<div class="card"><h2>${t('Imports')}</h2><table class="data"><thead><tr><th>${t('When')}</th><th>${t('Who')}</th><th>${t('File')}</th><th>${t('New')}</th><th>${t('Updated')}</th><th>${t('Risks refreshed')}</th></tr></thead><tbody>${data.imports.map((i) => html`<tr><td class="small nowrap">${timeAgo(i.at)}</td><td class="small">${i.user_name ?? ''}</td><td class="small">${i.file} <span class="tag">${i.format.toUpperCase()}</span></td><td>${i.added}</td><td>${i.updated}</td><td>${i.risks}</td></tr>`)}</tbody></table></div>`
         : '');
     };
-    const qs = () => new URLSearchParams({ q: v.q, severity: v.severity, kev: v.kev ? '1' : '', offset: String(v.offset) }).toString();
     let timer;
-    const reload = async () => {
-      v.offset = 0;
-      data = await api.get(`/api/vulns?${qs()}`);
-      list();
+    // Answers can arrive out of order when typing or paging quickly: only the last request counts.
+    let asked = 0;
+    const load = async () => {
+      const n = ++asked;
+      try {
+        const next = await api.get(`/api/vulns?${qs()}`);
+        if (n !== asked) return;
+        data = next;
+        list();
+      } catch (e) {
+        toast(e.message, 'error');
+      }
+    };
+    const reload = () => {
+      pager.reset();
+      return load();
     };
     async function importFile(file) {
       if (!file) return;
@@ -273,6 +296,7 @@ export async function renderLibrary(view, _params, query) {
             ${r.skipped ? html`<p class="small muted">${t.n(r.skipped, '{n} entry could not be read and was skipped.', '{n} entries could not be read and were skipped.')}</p>` : ''}`,
           actions: [{ label: t('Close'), kind: 'primary', value: () => true }],
         });
+        pager.reset();
         data = await api.get(`/api/vulns?${qs()}`);
         head();
         list();
@@ -292,6 +316,7 @@ export async function renderLibrary(view, _params, query) {
     async function clear() {
       if (!(await confirmBox(t('Empty the vulnerability database? Decisions already taken on risks are kept; you can import the feeds again.'), { okLabel: t('Empty the database'), danger: true }))) return;
       await api.del('/api/vulns');
+      pager.reset();
       data = await api.get(`/api/vulns?${qs()}`);
       head();
       list();
@@ -304,6 +329,7 @@ export async function renderLibrary(view, _params, query) {
     $('#v-sev', host).addEventListener('change', (e) => ((v.severity = e.target.value), reload()));
     $('#v-kev', host).addEventListener('change', (e) => ((v.kev = e.target.checked), reload()));
     on(host, 'click', 'tr[data-vuln]', async (e, tr) => showVuln(await api.get(`/api/vulns/${encodeURIComponent(tr.dataset.vuln)}`)));
+    pager.bind($('#v-list', host));
     head();
     list();
     hist();

@@ -19,7 +19,7 @@ Installez G-Risk une seule fois sur un serveur, et chacun l'utilise depuis son n
 Téléchargez la [dernière version](https://github.com/nnatyb/g-risk/releases/latest) (`.zip` pour Windows, `.tar.gz` pour Linux) et décompressez-la dans un dossier permanent :
 
 - **Windows :** `C:\G-Risk`
-- **Linux :** `/opt/g-risk`, par exemple `sudo mkdir -p /opt/g-risk && sudo tar -xzf g-risk-0.1.0.tar.gz -C /opt/g-risk --strip-components=1`. Évitez les dossiers personnels : le compte de service ne peut pas les lire.
+- **Linux :** `/opt/g-risk`, par exemple `sudo mkdir -p /opt/g-risk && sudo tar -xzf g-risk-*.tar.gz -C /opt/g-risk --strip-components=1`. Évitez les dossiers personnels : le compte de service ne peut pas les lire.
 - **Docker :** n'importe quel dossier.
 
 ## 2. Lancer l'installation guidée

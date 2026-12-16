@@ -281,6 +281,13 @@ test('from asset technology to refreshed risks, alerts by email, decisions and b
     const found = (await bob.get('/api/vulns?q=http_server')).data;
     assert.ok(found.total >= 2);
     assert.equal((await bob.get('/api/vulns?kev=1')).data.total, 2);
+    // Pages of the length asked for, without gaps or repeats; silly values fall back to safe ones.
+    const all = (await bob.get('/api/vulns')).data.items.map((x) => x.id);
+    const pages = [];
+    for (let i = 0; i < all.length; i++) pages.push(...(await bob.get(`/api/vulns?limit=1&offset=${i}`)).data.items.map((x) => x.id));
+    assert.deepEqual(pages, all);
+    assert.equal((await bob.get('/api/vulns?limit=-5&offset=x')).status, 200);
+    assert.equal((await bob.get('/api/vulns?limit=99999')).data.items.length, all.length);
     const av = (await admin.get(`/api/assets/${web.id}/weaknesses`)).data;
     assert.ok(av.vulns.some((v) => v.id === 'CVE-2021-41773'));
     assert.ok(av.decisions.some((d) => d.status === 'confirmed'));

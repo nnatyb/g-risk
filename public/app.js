@@ -240,36 +240,53 @@ function startShell(branding) {
   route();
 }
 
+const CLOSED = 'g-risk:menu-closed';
+function closedSections() {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(CLOSED) ?? '[]'));
+  } catch {
+    return new Set();
+  }
+}
+$('#sidebar').addEventListener('click', (e) => {
+  const b = e.target.closest('button.nav-label');
+  if (!b) return;
+  const sec = b.closest('[data-sec]');
+  const isClosed = sec.classList.toggle('closed');
+  b.setAttribute('aria-expanded', String(!isClosed));
+  try {
+    localStorage.setItem(CLOSED, JSON.stringify([...document.querySelectorAll('.nav-sec.closed')].map((x) => x.dataset.sec)));
+  } catch {
+    /* not remembered in a private window */
+  }
+});
+
 function renderSidebar(b) {
   const me = state.me;
+  const closed = closedSections();
+  // A section of the menu: its title folds and unfolds it, remembered in this browser.
+  const section = (id, label, items) => html`<div class="nav-sec ${closed.has(id) ? 'closed' : ''}" data-sec="${id}"><button type="button" class="nav-label" aria-expanded="${!closed.has(id)}" aria-controls="nav-${id}"><span>${label}</span><i aria-hidden="true"></i></button><ul class="nav" id="nav-${id}">${items}</ul></div>`;
   const item = (href, ico, label) => html`<li><a href="${href}" data-nav="${href}"><span class="ico">${ico}</span>${label}</a></li>`;
   mount($('#sidebar'), html`
     <div class="brand"><img src="${b.logo || '/favicon.svg'}" alt=""><div>${b.orgName || 'G-Risk'}<small>${b.orgName ? 'G-Risk' : t('Risk management')}</small></div></div>
-    <div class="nav-label">${t('Workspace')}</div>
-    <ul class="nav">
-      ${item('#/', '⌂', t('Home'))}
+    <nav class="nav-scroll" tabindex="-1" aria-label="${t('Menu')}">
+    ${section('workspace', t('Workspace'), html`${item('#/', '⌂', t('Home'))}
       ${item('#/assets', '◫', t('Asset registers'))}
       ${item('#/registers', '▤', t('Risk registers'))}
-      ${item('#/library', '⌘', t('Risk library'))}
-    </ul>
-    <div class="nav-label">${t('Methodologies')}</div>
-    <ul class="nav">
-      ${item('#/methodologies', '❖', t('Library'))}
+      ${item('#/library', '⌘', t('Risk library'))}`)}
+    ${section('methods', t('Methodologies'), html`${item('#/methodologies', '❖', t('Library'))}
       ${item('#/guide', '✓', t('Selection guide'))}
-      ${me.canManageMethodologies ? item('#/compose', '✚', t('Build your own')) : ''}
-    </ul>
+      ${me.canManageMethodologies ? item('#/compose', '✚', t('Build your own')) : ''}`)}
     ${me.isAdmin
-      ? html`<div class="nav-label">${t('Administration')}</div>
-        <ul class="nav">
-          ${item('#/admin/users', '👥', t('People & groups'))}
+      ? section('admin', t('Administration'), html`${item('#/admin/users', '👥', t('People & groups'))}
           ${item('#/admin/providers', '🔑', t('Sign-in & directories'))}
           ${item('#/admin/access', '⇄', t('Access map'))}
           ${item('#/admin/branding', '🎨', t('Branding'))}
           ${item('#/admin/ai', '✦', t('AI assistant'))}
           ${item('#/admin/mail', '✉', t('Email notifications'))}
-          ${item('#/admin/system', 'ⓘ', t('System & requirements'))}
-        </ul>`
+          ${item('#/admin/system', 'ⓘ', t('System & requirements'))}`)
       : ''}
+    </nav>
     <div class="side-foot">${t('G-Risk · open source (GPL-3.0)')}<br>${t('Runs on your own server')}</div>`);
 }
 
@@ -408,6 +425,9 @@ function highlightNav() {
     if (path === p || (p !== '/' && path.startsWith(p))) if (!best || p.length > best.dataset.nav.length - 1) best = a;
   });
   document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('active', a === best));
+  // A folded section still shows that the current page is in it; an open one scrolls to it.
+  document.querySelectorAll('.nav-sec').forEach((s) => s.classList.toggle('has-active', s.contains(best)));
+  if (best && !best.closest('.closed')) best.scrollIntoView({ block: 'nearest' });
 }
 
 let routeSeq = 0;

@@ -180,7 +180,7 @@ export async function openStudio(o) {
     const tags = n.tags.filter((x) => x !== 'own' || !n.by);
     const decided = { fixed: t('Fixed'), dismissed: t('Not applicable') }[n.decided];
     return html`<div class="av-node st-${n.stage} ${n.on ? 'on' : ''} ${n.key === focusKey ? 'focus' : ''} ${decided ? 'is-out' : ''}" data-key="${n.key}">
-      <button type="button" class="av-pick" aria-pressed="${n.on}" ${canEdit ? '' : 'aria-disabled="true"'}><span class="av-box" aria-hidden="true">${n.on ? '✓' : ''}</span><span class="av-label">${n.label}</span></button>
+      <button type="button" class="av-pick" aria-pressed="${n.on}" aria-disabled="${!canEdit}"><span class="av-box" aria-hidden="true">${n.on ? '✓' : ''}</span><span class="av-label">${n.label}</span></button>
       <div class="av-meta">${sev}${tags.map((x) => html`<span class="tag ${x === 'exploited' ? 'red' : x === 'new' ? 'amber' : ''}">${t(TAGS[x])}</span>`)}${decided ? html`<span class="tag">${decided}</span>` : ''}${n.remark ? html`<span class="tag" title="${n.remark}">✎ ${t('Note')}</span>` : ''}
         <span class="av-tools"><button type="button" class="av-vote ${n.votes.includes(me.id) ? 'mine' : ''}" data-vote aria-pressed="${n.votes.includes(me.id)}" title="${n.votes.length ? n.votes.map(userName).filter(Boolean).join(', ') : t('This applies to us')}" aria-label="${t('This applies to us')}">👍${n.votes.length ? ` ${n.votes.length}` : ''}</button><button type="button" data-info aria-label="${t('Details')}" title="${t('Details')}">ⓘ</button></span></div></div>`;
   }
