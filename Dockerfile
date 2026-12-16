@@ -5,6 +5,7 @@ COPY package.json server.js LICENSE ./
 COPY src ./src
 COPY public ./public
 COPY methodologies ./methodologies
+COPY scripts ./scripts
 RUN mkdir -p /data /app/certs && chown node:node /data
 USER node
 ENV GRISK_HOST=0.0.0.0 \

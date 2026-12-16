@@ -5,6 +5,7 @@ data/
 g-risk.env
 certs/
 node_modules/
+dist/
 .DS_Store
 Thumbs.db
 

@@ -16,10 +16,10 @@ Installez G-Risk une seule fois sur un serveur, et chacun l'utilise depuis son n
 
 ## 1. Copier G-Risk sur le serveur
 
-Téléchargez G-Risk (bouton vert **Code** → **Download ZIP**) et décompressez-le dans un dossier permanent :
+Téléchargez la [dernière version](https://github.com/nnatyb/g-risk/releases/latest) (`.zip` pour Windows, `.tar.gz` pour Linux) et décompressez-la dans un dossier permanent :
 
 - **Windows :** `C:\G-Risk`
-- **Linux :** `/opt/g-risk`, par exemple `sudo mkdir -p /opt/g-risk && sudo unzip g-risk-main.zip -d /tmp && sudo cp -r /tmp/g-risk-main/. /opt/g-risk/`. Évitez les dossiers personnels : le compte de service ne peut pas les lire.
+- **Linux :** `/opt/g-risk`, par exemple `sudo mkdir -p /opt/g-risk && sudo tar -xzf g-risk-0.1.0.tar.gz -C /opt/g-risk --strip-components=1`. Évitez les dossiers personnels : le compte de service ne peut pas les lire.
 - **Docker :** n'importe quel dossier.
 
 ## 2. Lancer l'installation guidée
@@ -230,7 +230,7 @@ Conservez aussi une copie de `g-risk.env` et du dossier `certs`.
 ## Mise à niveau
 
 1. Sauvegardez comme indiqué ci-dessus.
-2. Remplacez les fichiers du programme par la nouvelle version. Conservez `data`, `certs` et `g-risk.env`.
+2. Décompressez la nouvelle version par-dessus les fichiers du programme, comme à l’étape 1. Conservez `data`, `certs` et `g-risk.env` : les fichiers de la version ne les contiennent pas. Le [journal des versions](../../CHANGELOG.md) (en anglais) indique ce qui a changé.
 3. Redémarrez G-Risk :
    - **Windows :** relancez `install-windows-service.ps1`.
    - **Linux :** relancez `sudo sh deploy/install-linux.sh`.

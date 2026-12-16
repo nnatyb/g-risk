@@ -6,6 +6,7 @@ g-risk.env
 g-risk.env.bak
 .env
 node_modules
+dist
 test
 docs
 .claude

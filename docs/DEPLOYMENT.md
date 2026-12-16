@@ -14,10 +14,10 @@ Install G-Risk once on a server, and everyone uses it from their browser. Allow 
 
 ## 1. Copy G-Risk to the server
 
-Download G-Risk (green **Code** button → **Download ZIP**) and unzip it to a permanent folder:
+Download the [latest release](https://github.com/nnatyb/g-risk/releases/latest) (`.zip` for Windows, `.tar.gz` for Linux) and unpack it to a permanent folder:
 
 - **Windows:** `C:\G-Risk`
-- **Linux:** `/opt/g-risk`, for example `sudo mkdir -p /opt/g-risk && sudo unzip g-risk-main.zip -d /tmp && sudo cp -r /tmp/g-risk-main/. /opt/g-risk/`. Avoid home folders: the service account cannot read them.
+- **Linux:** `/opt/g-risk`, for example `sudo mkdir -p /opt/g-risk && sudo tar -xzf g-risk-0.1.0.tar.gz -C /opt/g-risk --strip-components=1`. Avoid home folders: the service account cannot read them.
 - **Docker:** any folder.
 
 ## 2. Run the guided setup
@@ -228,7 +228,7 @@ Also keep a copy of `g-risk.env` and the `certs` folder.
 ## Upgrading
 
 1. Back up as above.
-2. Replace the program files with the new version. Keep `data`, `certs` and `g-risk.env`.
+2. Unpack the new version over the program files, as in step 1. Keep `data`, `certs` and `g-risk.env`: the release files do not contain them. The [changelog](../CHANGELOG.md) says what changed.
 3. Start G-Risk again:
    - **Windows:** run `install-windows-service.ps1` again.
    - **Linux:** run `sudo sh deploy/install-linux.sh` again.

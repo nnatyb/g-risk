@@ -44,7 +44,7 @@
 ## Start in 3 steps (one computer)
 
 1. Install **Node.js 22.13 or newer**: download the LTS version from [nodejs.org](https://nodejs.org) and install it with the default options.
-2. Download G-Risk (green **Code** button → **Download ZIP**) and unzip it.
+2. Download the `.zip` file of the [latest release](https://github.com/nnatyb/g-risk/releases/latest) and unzip it.
 3. Start G-Risk:
    - **Windows:** double-click `start.bat`.
    - **Mac:** double-click `start.command`.
