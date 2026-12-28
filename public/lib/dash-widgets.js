@@ -5,14 +5,24 @@ import { html, raw, esc, chip, textOn, fmtDate } from './dom.js';
 import { t } from './i18n.js';
 import { avatar, timeAgo } from './shell.js';
 import { heatmapGrid } from '/core/engine.js';
-import { heatmapCounts, currentResult, formatScore } from '/core/stats.js';
+import { heatmapCounts, currentResult, formatScore, formatMoney } from '/core/stats.js';
 import { riskTasks } from '/core/mindmaps.js';
 import { N_ } from '/core/i18n.js';
-import { METRICS, byLevel, byCategory, byOwner, byThreat, byControl, byAsset, topRows, actionRows, reviewRows, waitingOn, metricValue, trendSeries } from '/core/portfolio.js';
+import { connectorById } from '/core/connectors.js';
+import { EVENT_ACTIONS, EVENT_ENTITIES } from '/core/eventlog.js';
+import { badge, sourceState } from './connect-ui.js';
+import { COMMON } from '/core/money.js';
+import { INDICATOR_STATES } from '/core/indicators.js';
+import { SEVERITIES } from '/core/questionnaire.js';
+import { CONTRACT_STATES, EXIT_PLANS, TIERS } from '/core/suppliers.js';
+import { COMPLIANCE_STATES } from '/core/compliance.js';
+import { METRICS, byLevel, byCategory, byOwner, byThreat, byControl, byAsset, topRows, actionRows, reviewRows, waitingOn, metricValue, trendSeries, byCommon, exposureOf, contractRows, findingRows, incidentRows, sharedRows } from '/core/portfolio.js';
 
-const ALERT = new Set(['above', 'untreated', 'lateActions', 'overdueReviews', 'newVulns']);
+const ALERT = new Set(['above', 'untreated', 'lateActions', 'overdueReviews', 'newVulns', 'suppliersLate', 'contracts', 'decisions', 'incidents', 'reassess']);
+const leftText = (x) => Object.entries(x.left).map(([cur, v]) => formatMoney(v, cur, t)).join(', ');
 const riskHref = (x) => `#/registers/${x.reg.id}/risks/${x.r.id}`;
 const riskLink = (x) => html`<a href="${riskHref(x)}"><b>${x.r.ref}</b> ${x.r.title}</a>`;
+const noSuppliers = () => html`<p class="small muted">${t('No suppliers yet')}. <a href="#/suppliers">${t('Open the suppliers')}</a></p>`;
 const none = (text) => html`<p class="small muted">${text}</p>`;
 export const tasksOf = (x) => riskTasks(x.r, x.reg.methodology, t);
 
@@ -33,6 +43,11 @@ export const DRAW = {
   metrics(w, c) {
     const ids = w.settings.metrics?.length ? w.settings.metrics : ['risks', 'above', 'lateActions', 'mine'];
     return html`<div class="dkpis">${ids.map((id) => {
+      if (id === 'exposure') {
+        const x = exposureOf(c.rows(), c.data.comparison);
+        const more = Object.keys(x.left).length;
+        return html`<button type="button" class="dkpi" data-metric="exposure" title="${more ? t('Not included, for want of an exchange rate: {list}', { list: leftText(x) }) : ''}"><span class="v">${x.count ? formatMoney(x.total, x.currency, t) : '—'}${more ? ' +' : ''}</span><span class="l">${t(METRICS.exposure)}</span></button>`;
+      }
       const n = metricValue(id, c.rows(), c.calc);
       return html`<button type="button" class="dkpi ${ALERT.has(id) && n ? 'alert' : ''}" data-metric="${id}"><span class="v">${ALERT.has(id) && n ? html`<span aria-hidden="true">▲ </span>` : ''}${t.num(n)}</span><span class="l">${t(METRICS[id])}</span></button>`;
     })}</div>`;
@@ -59,12 +74,36 @@ export const DRAW = {
         return html`<button type="button" class="dcell ${refs.length ? '' : 'zero'} ${sel === `${reg.id}:${li}:${ii}` ? 'sel' : ''}" style="background:${color};color:${textOn(color)}" ${refs.length ? '' : 'disabled'} data-f="cell" data-v="${reg.id}:${li}:${ii}" data-l="${label}" data-reg="${reg.id}" data-refs="${refs.join(',')}" aria-label="${label}: ${refs.length}" title="${label} · ${band?.label ?? ''}${refs.length ? ` — ${refs.join(', ')}` : ''}">${refs.length || ''}</button>`;
       })}`)}
       <div></div>${g.cols.map((col) => html`<div class="axb" title="${col.label}">${col.label}</div>`)}</div>
-      <p class="small muted">↑ ${g.axes.likelihood.label} · → ${g.axes.impact.label}</p>`;
+      <p class="small muted">↑ ${g.axes.likelihood.label} · → ${g.axes.impact.label}${g.modified.length ? html`<br>${t('Placed before adjustment by: {names}. The level of each risk includes it.', { names: g.modified.join(', ') })}` : ''}</p>`;
   },
 
   levels(w, c) {
-    const list = byLevel(c.rows('level'), w.settings.which ?? 'current').map((x) => ({ ...x, label: x.label || t('Not assessed') }));
+    const list = byLevel(c.rows('level'), w.settings.which ?? 'current').map((x) => ({ ...x, label: x.shared ? t('{level} (level {n} of {count})', { level: x.label, n: x.rank, count: x.of }) : x.label || t('Not assessed') }));
     return list.some((x) => x.n) ? bars(list, 'level', c.sel('level'), { max: 12, color: (x) => x.color }) : none(t('No risks yet.'));
+  },
+
+  // One scale for every method: the step, the number of risks, and the registers they come from.
+  common(w, c) {
+    const list = byCommon(c.rows('common'));
+    if (!list.some((x) => x.n)) return none(t('No risks yet.'));
+    const step = (n) => COMMON.find((s) => s.n === n);
+    const items = list.map((x) => ({ ...x, id: x.step ? String(x.step) : '', label: x.step ? `${x.step} · ${t(step(x.step).label)}` : t('Not assessed') }));
+    const note = (x) => `${x.label}: ${x.registers.map((r) => `${r.name} ${r.n}`).join(', ')}`;
+    const regs = new Set(c.rows('common').map((x) => x.reg.methodology.id)).size;
+    return html`${bars(items, 'common', c.sel('common'), { color: (x) => step(x.step)?.color ?? '#b8c0cc', note })}
+      <p class="small muted">${t.n(regs, '{n} method on one scale.', '{n} methods on one scale.')}${c.me.role === 'admin' ? html` <a href="#/admin/comparison">${t('Adjust the scale')}</a>` : ''}</p>`;
+  },
+
+  exposure(w, c) {
+    const x = exposureOf(c.rows(), c.data.comparison);
+    if (!x.count) return none(t('Risks rated with a quantitative method, such as FAIR or Basel, add up here in money.'));
+    const max = Math.max(1, ...x.parts.map((p) => p.value ?? 0));
+    const limit = w.settings.count ?? 6;
+    return html`<div class="dkpis"><div class="dkpi"><span class="v">${formatMoney(x.total, x.currency, t)}</span><span class="l">${t('Expected yearly loss today')}</span></div>${x.before > x.total * 1.005 ? html`<div class="dkpi"><span class="v">${formatMoney(x.before, x.currency, t)}</span><span class="l">${t('Before treatment')}</span></div>` : ''}</div>
+      <ul class="hbars">${x.parts.slice(0, limit).map((p) => html`<li><a class="hbar" href="#/registers/${p.id}" title="${t.n(p.n, '{n} risk rated in money', '{n} risks rated in money')}"><span class="hb-l">${p.name}</span><span class="hb-t"><span class="hb-f" style="width:${(100 * (p.value ?? 0)) / max}%"></span></span><span class="hb-n" style="width:auto;white-space:nowrap">${p.value === null ? formatMoney(p.mean, p.currency, t) : formatMoney(p.value, x.currency, t)}</span></a></li>`)}</ul>
+      ${x.parts.length > limit ? html`<p class="small muted">${t('and {n} more', { n: x.parts.length - limit })}</p>` : ''}
+      ${Object.keys(x.left).length ? html`<p class="note warn small">${t('Not included, for want of an exchange rate: {list}', { list: leftText(x) })}${c.me.role === 'admin' ? html` <a href="#/admin/comparison">${t('Enter it')}</a>` : ''}</p>` : ''}
+      <p class="small muted">${t('Sum of the expected losses of open risks. Risks rated without amounts are not in it.')}</p>`;
   },
 
   categories(w, c) {
@@ -138,6 +177,104 @@ export const DRAW = {
       : html`<p class="small muted">${t('No new vulnerability to review.')} <a href="#/library?view=vulns">${t('Vulnerability database')}</a></p>`;
   },
 
+  sources(w, c) {
+    const list = c.data.sources ?? [];
+    return list.length
+      ? html`<ul class="dlist">${list.map((s) => html`<li>${badge(connectorById.get(s.kind), 'sm')}<div style="flex:1;min-width:0"><a href="#/assets/${s.register_id}"><b>${s.name}</b></a> ${s.enabled ? '' : html`<span class="tag amber">${t('Paused')}</span>`}<span class="dsub">${t.n(s.assets, '{n} asset', '{n} assets')} · ${s.register_name}</span><div data-sync="${s.id}">${sourceState(s)}</div>${s.missing ? html`<a class="small" href="#/assets/${s.register_id}?missing=1">⚠ ${t('{n} no longer there', { n: s.missing })}</a>` : ''}</div></li>`)}</ul>`
+      : html`<p class="small muted">${t('No asset platform is connected.')}${c.me.role === 'admin' ? html` <a href="#/admin/integrations">${t('Connect a platform')}</a>` : ''}</p>`;
+  },
+
+  events(w, c) {
+    const e = c.data.events;
+    if (!e) return none(t('Only administrators see the event log.'));
+    return html`<p class="small"><a href="#/admin/events"><b>${t.num(e.week)}</b> ${t('events in 7 days')}</a> · <a href="#/admin/events?severity=warning"><b>${t.num(e.warnings)}</b> ${t('warnings')}</a> · <a href="#/admin/events?severity=error"><b>${t.num(e.errors)}</b> ${t('errors')}</a></p>
+      ${e.items.length
+        ? html`<ul class="dlist">${e.items.slice(0, w.settings.count ?? 6).map((x) => html`<li><span class="tag ${x.severity === 'error' ? 'red' : 'amber'}">${x.severity === 'error' ? '‼' : '!'}</span><div style="flex:1;min-width:0"><b>${t(EVENT_ACTIONS[x.action] ?? x.action)}</b> · ${t(EVENT_ENTITIES[x.entity] ?? x.entity)}${x.summary ? html` <span class="small">${x.summary}</span>` : ''}<span class="dsub">${[x.actor ?? (x.entity === 'auth' ? x.entity_id : ''), timeAgo(x.at)].filter(Boolean).join(' · ')}</span></div></li>`)}</ul>`
+        : none(t('Nothing to look at in the last 7 days.'))}`;
+  },
+
+  indicators(w, c) {
+    const names = new Map(c.data.registers.map((r) => [r.id, r.name]));
+    const only = c.filters.register?.value || w.register;
+    const list = (c.data.indicators ?? []).filter((x) => !only || x.register_id === only).sort((a, b) => INDICATOR_STATES[b.state].rank - INDICATOR_STATES[a.state].rank || Number(b.late) - Number(a.late) || a.name.localeCompare(b.name));
+    const max = w.settings.count ?? 6;
+    return list.length
+      ? html`<ul class="dlist">${list.slice(0, max).map((x) => html`<li><div style="flex:1;min-width:0"><a href="#/registers/${x.register_id}?view=indicators"><b>${x.name}</b></a><span class="dsub">${names.get(x.register_id) ?? ''}${x.late ? ` · ${t('value expected')}` : ''}</span></div>
+          <span class="nowrap">${x.last ? html`<b>${t.num(x.last.value)}</b>${x.unit ? ` ${x.unit}` : ''} ` : ''}<span class="tag ${{ alert: 'red', warn: 'amber', ok: 'green', none: '' }[x.state]}">${t(INDICATOR_STATES[x.state].label)}</span></span></li>`)}</ul>${list.length > max ? html`<p class="small muted">${t('and {n} more', { n: list.length - max })}</p>` : ''}`
+      : none(t('No indicator yet. Add some in the Indicators tab of a register.'));
+  },
+
+  compliance(w, c) {
+    const names = new Map(c.data.registers.map((r) => [r.id, r.name]));
+    const only = c.filters.register?.value || w.register;
+    const list = (c.data.compliance ?? []).filter((x) => !only || x.register_id === only);
+    const parts = ['implemented', 'partial', 'planned', 'none', 'failed'];
+    return list.length
+      ? html`<ul class="dlist">${list.map((x) => html`<li><div style="flex:1;min-width:0"><a href="#/registers/${x.register_id}?view=compliance&framework=${x.framework}"><b>${x.name}</b></a><span class="dsub">${names.get(x.register_id) ?? ''}</span>
+          <div class="seg-bar thin" role="img" aria-label="${parts.map((k) => `${t(COMPLIANCE_STATES[k].label)}: ${x.counts[k]}`).join(', ')}">${parts.filter((k) => x.counts[k]).map((k) => html`<span style="flex:${x.counts[k]};background:${COMPLIANCE_STATES[k].color}" title="${t(COMPLIANCE_STATES[k].label)}: ${x.counts[k]}"></span>`)}</div></div>
+          <span class="nowrap"><b>${x.score === null ? '—' : t.num(x.score / 100, { style: 'percent' })}</b></span></li>`)}</ul>`
+      : none(t('No register follows a framework yet. Choose one in the Compliance tab of a register.'));
+  },
+
+  suppliers(w, c) {
+    if (!c.data.suppliers?.length) return noSuppliers();
+    const list = [...c.suppliers('supplier')].sort((a, b) => (a.tier ?? 9) - (b.tier ?? 9) || b.gaps.length - a.gaps.length);
+    const max = w.settings.count ?? 6;
+    const sel = c.sel('supplier');
+    return list.length
+      ? html`<ul class="dlist">${list.slice(0, max).map((s) => html`<li class="${sel && sel !== s.id ? 'dim' : ''}"><div style="flex:1;min-width:0"><a href="#/suppliers/${s.id}"><b>${s.name}</b></a>
+          <span class="dsub">${s.gaps.length ? html`${s.gaps.slice(0, 2).map((g) => html`<span class="${g.level === 'alert' ? 'late' : ''}">${g.level === 'alert' ? '‼ ' : ''}${g.text}</span><br>`)}` : `${t('Exit plan')}: ${t(EXIT_PLANS[s.exit_plan]).toLowerCase()}`}</span></div>
+          <span class="chip" style="background:${TIERS[s.tier]?.color ?? '#5b6472'};color:#fff">${TIERS[s.tier] ? t(TIERS[s.tier].label) : t('Not known')}</span></li>`)}</ul>${list.length > max ? html`<p class="small"><a href="#/suppliers">${t('See all {n} suppliers', { n: list.length })}</a></p>` : ''}`
+      : none(t('No supplier is tied to these risks.'));
+  },
+
+  dependence(w, c) {
+    if (!c.data.suppliers?.length) return noSuppliers();
+    const list = c.suppliers('supplier').map((s) => ({ id: s.id, label: s.name, n: s.services.length, top: s.services.filter((x) => x.top).length, risks: s.risks.length })).filter((x) => x.n).sort((a, b) => b.n - a.n || b.top - a.top);
+    return list.length
+      ? html`${bars(list, 'supplier', c.sel('supplier'), { max: w.settings.count ?? 8, note: (x) => t('{label}: {n} services and data sets rely on it, {top} of the highest value; {risks} risks', { label: x.label, n: x.n, top: x.top, risks: x.risks }) })}<p class="small muted">${t('Services and data that stop or suffer when the supplier fails.')}</p>`
+      : none(t('Link suppliers to the assets they provide to see what relies on them.'));
+  },
+
+  contracts(w, c) {
+    if (!c.data.suppliers?.length) return noSuppliers();
+    const list = contractRows(c.suppliers());
+    const max = w.settings.count ?? 6;
+    return list.length
+      ? html`<ul class="dlist">${list.slice(0, max).map((x) => html`<li><div style="flex:1;min-width:0"><a href="#/suppliers/${x.s.id}"><b>${x.c.title}</b></a><span class="dsub">${x.s.name}</span></div><span class="nowrap small"><span class="st-badge" style="--c:${CONTRACT_STATES[x.state].color}">${x.state === 'running' ? '' : `${t(CONTRACT_STATES[x.state].label)} · `}${fmtDate(x.decide)}</span></span></li>`)}</ul>${list.length > max ? html`<p class="small muted">${t('and {n} more', { n: list.length - max })}</p>` : ''}`
+      : none(t('No contract with an end date.'));
+  },
+
+  findings(w, c) {
+    if (!c.data.suppliers?.length) return noSuppliers();
+    const list = findingRows(c.suppliers());
+    const max = w.settings.count ?? 6;
+    return list.length
+      ? html`<ul class="dlist">${list.slice(0, max).map(({ f, s, late }) => html`<li><div style="flex:1;min-width:0"><a href="#/suppliers/${s.id}"><b>${f.text}</b></a><span class="dsub">${s.name}${f.due ? html` · <span class="${late ? 'late' : ''}">${late ? '‼ ' : ''}${fmtDate(f.due)}</span>` : ''}</span></div><span class="st-badge" style="--c:${SEVERITIES[f.severity].color}">${t(SEVERITIES[f.severity].label)}</span></li>`)}</ul>${list.length > max ? html`<p class="small muted">${t('and {n} more', { n: list.length - max })}</p>` : ''}`
+      : none(t('No supplier has anything to fix.'));
+  },
+
+  incidents(w, c) {
+    if (!c.data.suppliers?.length) return noSuppliers();
+    const mine = c.suppliers();
+    const again = mine.filter((s) => s.reassess?.length);
+    const list = incidentRows(mine);
+    const max = w.settings.count ?? 6;
+    return list.length || again.length
+      ? html`${again.length ? html`<p class="small"><b>${t('To assess again')}:</b> ${again.slice(0, 5).map((s, i) => html`${i ? ', ' : ''}<a href="#/suppliers/${s.id}">${s.name}</a>`)}${again.length > 5 ? ` ${t('and {n} more', { n: again.length - 5 })}` : ''}</p>` : ''}
+        <ul class="dlist">${list.slice(0, max).map(({ x, s }) => html`<li><div style="flex:1;min-width:0"><a href="#/suppliers/${s.id}"><b>${x.title}</b></a><span class="dsub">${s.name} · ${fmtDate(x.date)}${x.status === 'open' ? html` · <span class="late">${t('Going on')}</span>` : ''}</span></div><span class="st-badge" style="--c:${SEVERITIES[x.severity].color}">${t(SEVERITIES[x.severity].label)}</span></li>`)}</ul>${list.length > max ? html`<p class="small muted">${t('and {n} more', { n: list.length - max })}</p>` : ''}`
+      : none(t('No supplier incident in the last 12 months.'));
+  },
+
+  shared(w, c) {
+    if (!c.data.suppliers?.length) return noSuppliers();
+    const list = sharedRows(c.suppliers(), t);
+    const max = w.settings.count ?? 6;
+    return html`${list.length
+      ? html`<ul class="dlist">${list.slice(0, max).map((g) => html`<li><div style="flex:1;min-width:0"><b>${g.name}</b><span class="dsub">${g.suppliers.map((s, i) => html`${i ? ', ' : ''}<a href="#/suppliers/${s.id}">${s.name}</a>`)}</span></div><span class="small nowrap">${g.kind === 'country' ? `${t('Country')} · ` : ''}${t.n(g.suppliers.length, '{n} supplier', '{n} suppliers')}</span></li>`)}</ul>${list.length > max ? html`<p class="small muted">${t('and {n} more', { n: list.length - max })}</p>` : ''}`
+      : none(t('No company or country in common. Record the subcontractors of your suppliers to find out.'))}<p class="small"><a href="#/supplier-links">${t('What your suppliers have in common')}</a></p>`;
+  },
+
   registers(w, c) {
     const regs = c.data.registers.map((reg) => ({ reg, rows: c.rows('register').filter((x) => x.reg.id === reg.id) }));
     const sel = c.sel('register');
@@ -155,7 +292,7 @@ export const DRAW = {
   trend(w, c) {
     const regs = [...new Set(c.data.registers.map((r) => r.id))].filter((id) => !c.filters.register || c.filters.register.value === id).filter((id) => !w.register || id === w.register);
     const pts = trendSeries(c.data.trend, regs, w.settings.days ?? 90);
-    if (pts.length < 2) return html`<p class="small muted">${t('The history starts today: G-Risk keeps one record a day. Come back tomorrow to see the trend.')}</p>${pts.length ? html`<p>${t('Today: {open} open risks, {above} above appetite.', { open: pts[0].open, above: pts[0].above })}</p>` : ''}`;
+    if (pts.length < 2) return html`<p class="small muted">${t('The history starts today: CYPHER-Risk keeps one record a day. Come back tomorrow to see the trend.')}</p>${pts.length ? html`<p>${t('Today: {open} open risks, {above} above appetite.', { open: pts[0].open, above: pts[0].above })}</p>` : ''}`;
     return lineChart(pts, [{ k: 'open', label: t('Open risks'), color: '#257de0' }, { k: 'above', label: t('Above risk appetite'), color: '#f47230' }]);
   },
 
@@ -169,7 +306,7 @@ export const DRAW = {
           const reg = c.data.registers.find((r) => r.id === a.register_id);
           const hit = a.action !== 'delete' && reg?.risks.find((r) => r.id === a.entity_id);
           const text = t(VERB[a.action], { name: a.user_name ?? '', ref: String(a.summary ?? '').split(': ')[0].slice(0, 80) });
-          return html`<li>${avatar(a.user_name ?? '?', a.user_id, 'sm')}<div>${hit ? html`<a href="#/registers/${reg.id}/risks/${hit.id}">${text}</a>` : text}<span class="dsub">${[names.get(a.register_id), timeAgo(a.at)].filter(Boolean).join(' · ')}</span></div></li>`;
+          return html`<li>${avatar(a.user_name ?? '?', a.user_id, 'sm')}<div style="flex:1;min-width:0">${hit ? html`<a href="#/registers/${reg.id}/risks/${hit.id}">${text}</a>` : text}<span class="dsub">${[names.get(a.register_id), timeAgo(a.at)].filter(Boolean).join(' · ')}</span></div></li>`;
         })}</ul>`
       : none(t('No activity yet.'));
   },

@@ -1,7 +1,7 @@
 {
   "id": "ebios-rm",
   "name": "EBIOS Risk Manager",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "kind": "builtin",
   "reference": "ANSSI, EBIOS Risk Manager — The method (2018, updated 2024)",
   "summary": "The French national cybersecurity agency's method. Five workshops go from business values and the security baseline to attacker-centric strategic and operational scenarios, including attacks through the ecosystem (suppliers, partners).",
@@ -9,9 +9,9 @@
   "strengths": ["Attacker-centric: risk origins and their target objectives", "Explicit supply-chain and ecosystem threat paths", "Recognized in France and the EU (NIS 2, LPM, SecNumCloud)"],
   "limitations": ["Workshop-intensive", "Needs cybersecurity expertise for operational scenarios"],
   "fit": {
-    "domain": { "enterprise": 1, "cyber": 3, "engineering": 1, "safety": 0, "project": 1, "general": 1 },
+    "domain": { "enterprise": 1, "cyber": 3, "engineering": 1, "safety": 0, "project": 1, "general": 1, "privacy": 1, "ai": 1, "financial": 1 },
     "quant": { "yes": 0, "unsure": 2, "no": 3 },
-    "alignment": { "iso31000": 2, "iso27001": 2, "nist": 0, "coso": 0, "iec60812": 0, "anssi": 3, "clusif": 1, "none": 1 },
+    "alignment": { "iso31000": 2, "iso27001": 2, "nist": 0, "coso": 0, "iec60812": 0, "anssi": 3, "clusif": 1, "none": 1, "gdpr": 1, "iso42001": 0, "basel": 0 },
     "data": { "low": 2, "medium": 3, "high": 2 },
     "size": { "small": 1, "medium": 3, "large": 3 },
     "effort": { "light": 0, "thorough": 3 }
@@ -42,10 +42,10 @@
       {
         "id": "likelihood", "label": "Likelihood (V)", "role": "likelihood",
         "scale": { "type": "ordinal", "levels": [
-          { "value": 1, "label": "V1 — Unlikely", "description": "The scenario has little chance of happening." },
+          { "value": 1, "label": "V1 — Rather unlikely", "description": "The scenario has little chance of happening." },
           { "value": 2, "label": "V2 — Likely", "description": "The scenario could happen." },
           { "value": 3, "label": "V3 — Very likely", "description": "The scenario has a high chance of happening." },
-          { "value": 4, "label": "V4 — Almost certain", "description": "The scenario will almost certainly happen at least once." }
+          { "value": 4, "label": "V4 — Nearly certain", "description": "The scenario will almost certainly happen at least once." }
         ] }
       },
       {
@@ -73,6 +73,7 @@
     "levels": {
       "basis": "normalized",
       "appetite": "low",
+      "note": "The four-level gravity and likelihood scales and the three acceptance classes follow the examples of the ANSSI guide. The grid that links them is a CYPHER-Risk default: the guide leaves the acceptance line to you.",
       "bands": [
         { "id": "low", "label": "Acceptable", "min": 0, "color": "#2e7d32", "action": "Acceptable as is.", "reviewDays": 365 },
         { "id": "moderate", "label": "Tolerable under control", "min": 0.3, "color": "#c2410c", "action": "Tolerable if monitored; reduce in the medium term.", "reviewDays": 180 },

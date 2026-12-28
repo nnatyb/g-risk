@@ -1,17 +1,17 @@
 {
   "id": "fmea",
   "name": "FMEA (Failure Mode & Effects Analysis)",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "kind": "builtin",
-  "reference": "IEC 60812:2018 Failure modes and effects analysis; AIAG-VDA FMEA Handbook (2019)",
+  "reference": "IEC 60812:2018 Failure modes and effects analysis",
   "summary": "Bottom-up analysis of how products or processes can fail. Each failure mode is rated on Severity, Occurrence and Detection; their product is the Risk Priority Number (RPN).",
   "tags": ["engineering", "product", "process", "quality", "safety", "RPN"],
   "strengths": ["Systematic, item-by-item coverage", "Rewards better detection controls", "Standard practice in manufacturing, automotive, medical devices"],
-  "limitations": ["RPN multiplies ordinal scales, so equal RPNs can hide very different risks (severity escalation rule helps)", "AIAG-VDA 2019 prefers Action Priority tables over RPN"],
+  "limitations": ["RPN multiplies ordinal scales, so equal RPNs can hide very different risks (the severity rules help)", "The AIAG & VDA FMEA Handbook (2019) replaced the RPN with Action Priority tables, which are not included here"],
   "fit": {
-    "domain": { "enterprise": 0, "cyber": 0, "engineering": 3, "safety": 2, "project": 1, "general": 1 },
+    "domain": { "enterprise": 0, "cyber": 0, "engineering": 3, "safety": 2, "project": 1, "general": 1, "privacy": 0, "ai": 1, "financial": 0 },
     "quant": { "yes": 0, "unsure": 2, "no": 2 },
-    "alignment": { "iso31000": 1, "iso27001": 0, "nist": 0, "coso": 0, "iec60812": 3, "anssi": 0, "clusif": 0, "none": 2 },
+    "alignment": { "iso31000": 1, "iso27001": 0, "nist": 0, "coso": 0, "iec60812": 3, "anssi": 0, "clusif": 0, "none": 2, "gdpr": 0, "iso42001": 1, "basel": 0 },
     "data": { "low": 1, "medium": 3, "high": 3 },
     "size": { "small": 2, "medium": 3, "large": 3 },
     "effort": { "light": 1, "thorough": 3 }
@@ -72,14 +72,17 @@
     "levels": {
       "basis": "normalized",
       "appetite": "low",
-      "note": "RPN = S × O × D (max 1000). Thresholds: 100, 200, 400. Severity 9–10 is always at least High.",
+      "note": "RPN = S × O × D (max 1000). The rating tables and the thresholds of 100, 200 and 400 are CYPHER-Risk defaults: IEC 60812 asks you to define yours. Severity 9–10 is at least Medium once occurrence reaches 2, and at least High from 4.",
       "bands": [
-        { "id": "low", "label": "Low (RPN < 100)", "min": 0, "color": "#2e7d32", "action": "No action required.", "reviewDays": 365 },
-        { "id": "medium", "label": "Medium (RPN 100–199)", "min": 0.1, "color": "#9a6700", "action": "Action recommended.", "reviewDays": 180 },
-        { "id": "high", "label": "High (RPN 200–399)", "min": 0.2, "color": "#c2410c", "action": "Action required.", "reviewDays": 90 },
-        { "id": "critical", "label": "Critical (RPN ≥ 400)", "min": 0.4, "color": "#991b1b", "action": "Stop and fix before release.", "reviewDays": 30 }
+        { "id": "low", "label": "Low", "min": 0, "color": "#2e7d32", "action": "No action required.", "reviewDays": 365 },
+        { "id": "medium", "label": "Medium", "min": 0.1, "color": "#9a6700", "action": "Action recommended.", "reviewDays": 180 },
+        { "id": "high", "label": "High", "min": 0.2, "color": "#c2410c", "action": "Action required.", "reviewDays": 90 },
+        { "id": "critical", "label": "Critical", "min": 0.4, "color": "#991b1b", "action": "Stop and fix before release.", "reviewDays": 30 }
       ],
-      "escalations": [ { "factor": "severity", "gte": 9, "minBand": "high" } ]
+      "escalations": [
+        { "factor": "severity", "gte": 9, "and": [{ "factor": "occurrence", "gte": 2 }], "minBand": "medium" },
+        { "factor": "severity", "gte": 9, "and": [{ "factor": "occurrence", "gte": 4 }], "minBand": "high" }
+      ]
     },
     "treatment": {
       "options": [

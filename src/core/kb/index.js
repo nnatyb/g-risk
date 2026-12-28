@@ -5,17 +5,22 @@
 //
 // Shared by the server and the browser. Texts are English keys: pass a translator `t` to get them localized.
 import { makeT, N_ } from '../i18n.js';
-import { sortedLevels } from '../engine.js';
+import { sortedLevels, unratedAreas } from '../engine.js';
+import { optionLabel } from '../methodology-i18n.js';
 import { bandsOf, resultOf, currentResult } from '../stats.js';
+import { acceptanceOf } from '../acceptance.js';
 import { THREATS, mapValue } from '../assets.js';
 import { CATEGORIES, DOMAINS, RISK_SOURCES, CONTROL_TYPES, CONTROL_TYPE_HELP, CONTROL_NATURES, STRATEGIES, EFFORT } from './taxonomy.js';
-import { CONTROLS } from './controls.js';
+import { CONTROLS as CORE_CONTROLS } from './controls.js';
+import { CONTROLS as FRAMEWORK_CONTROLS } from './controls-frameworks.js';
 import { SCENARIOS as IT } from './scenarios-it.js';
 import { SCENARIOS as ENTERPRISE } from './scenarios-enterprise.js';
 import { SCENARIOS as OPERATIONS } from './scenarios-operations.js';
+import { SCENARIOS as FRAMEWORKS } from './scenarios-frameworks.js';
 
-export { CATEGORIES, DOMAINS, RISK_SOURCES, CONTROL_TYPES, CONTROL_TYPE_HELP, CONTROL_NATURES, STRATEGIES, EFFORT, CONTROLS };
-export const SCENARIOS = [...IT, ...ENTERPRISE, ...OPERATIONS];
+export { CATEGORIES, DOMAINS, RISK_SOURCES, CONTROL_TYPES, CONTROL_TYPE_HELP, CONTROL_NATURES, STRATEGIES, EFFORT };
+export const CONTROLS = [...CORE_CONTROLS, ...FRAMEWORK_CONTROLS];
+export const SCENARIOS = [...IT, ...ENTERPRISE, ...OPERATIONS, ...FRAMEWORKS];
 
 const EN = makeT('en');
 
@@ -48,6 +53,19 @@ export const categoryById = byId(CATEGORIES);
 export const domainById = byId(DOMAINS);
 export const sourceById = byId(RISK_SOURCES);
 const threatById = byId(THREATS);
+/** Adds the scenarios and controls of a library pack; returns the ids already taken, which are left as they were. */
+export function addKnowledge({ scenarios = [], controls = [] }) {
+  const skipped = [];
+  const add = (list, index, x) => {
+    if (index.has(x.id)) return skipped.push(x.id);
+    list.push(x);
+    index.set(x.id, x);
+  };
+  for (const c of controls) add(CONTROLS, controlById, c);
+  for (const s of scenarios) add(SCENARIOS, scenarioById, s);
+  cache.clear();
+  return skipped;
+}
 const today = () => new Date().toISOString().slice(0, 10);
 
 // ---------- methodologies ----------
@@ -63,7 +81,14 @@ export const METHOD_AFFINITY = {
   'nist-800-30': SECURITY,
   fair: ['cyber', 'privacy', 'fraud', 'technology', 'third-party', 'continuity', 'ai'],
   fmea: ['product', 'operational', 'hse', 'technology'],
+  hazop: ['hse', 'product', 'operational', 'technology', 'continuity', 'physical'],
   bowtie: ['hse', 'physical', 'operational', 'continuity', 'technology', 'cyber', 'product'],
+  'cnil-pia': ['privacy', 'cyber', 'technology', 'third-party', 'ai'],
+  'stride-pasta': ['cyber', 'technology', 'privacy', 'ai', 'fraud', 'third-party'],
+  monarc: SECURITY,
+  // Basel's definition of operational risk leaves out strategic and reputational risk, and credit and market risk.
+  'basel-oprisk': ['operational', 'fraud', 'compliance', 'technology', 'cyber', 'people', 'physical', 'continuity', 'third-party', 'privacy'],
+  'nist-ai-rmf': ['ai', 'privacy', 'cyber', 'product', 'compliance', 'third-party'],
   'coso-erm': ALL,
   'iso-31000': ALL,
   'lightweight-3x3': ALL,
@@ -205,7 +230,7 @@ export function rankScenarios({ domains = [], categories = [], method = null, as
 // ---------- from a scenario to a risk ----------
 // What each methodology field holds, by field id. Methods composed from the library keep the field ids,
 // so this also works for custom methodologies.
-const FIELD_ROLES = {
+export const FIELD_ROLES = {
   description: 'description',
   cause: 'cause',
   drivers: 'cause',
@@ -241,9 +266,56 @@ const FIELD_ROLES = {
   asset_type: 'assetType',
   asset_category: 'assetCategory',
   access_path: 'accessPath',
+  risk_sources: 'source',
+  feared_event_type: 'fearedData',
+  stride_category: 'stride',
+  loss_event_type: 'baselType',
+  characteristic: 'trust',
 };
+
+// Framework classifications that cannot be derived from a scenario's threat and criteria.
+const STRIDE_OF = {
+  'cyb-session-hijack': 'Spoofing', 'cyb-repudiated-action': 'Repudiation', 'cyb-broken-object-access': 'Elevation of privilege', 'cyb-costly-requests': 'Denial of service',
+  'cyb-payment-api-fraud': 'Tampering', 'cyb-cicd-compromise': 'Tampering', 'cyb-checkout-skimming': 'Information disclosure', 'tec-tenant-isolation': 'Information disclosure', 'ai-prompt-injection': 'Elevation of privilege',
+};
+const STRIDE_BY_THREAT = {
+  'social-engineering': 'Spoofing', 'unauthorized-access': 'Elevation of privilege', 'exploited-vulnerability': 'Elevation of privilege',
+  malware: 'Tampering', 'data-corruption': 'Tampering', 'data-leak': 'Information disclosure', interception: 'Information disclosure', misconfiguration: 'Information disclosure', 'theft-loss': 'Information disclosure', 'insider-misuse': 'Information disclosure',
+  outage: 'Denial of service', 'denial-of-service': 'Denial of service', 'hardware-failure': 'Denial of service', 'supplier-failure': 'Denial of service', 'physical-damage': 'Denial of service',
+};
+const TRUST_OF = {
+  'ai-confidential-data-genai': 'Privacy-enhanced', 'ai-prompt-injection': 'Secure and resilient', 'ai-biased-decisions': 'Fair, with harmful bias managed', 'ai-hallucination': 'Valid and reliable', 'ai-model-drift': 'Valid and reliable',
+  'ai-deepfake-fraud': 'Secure and resilient', 'ai-act-noncompliance': 'Accountable and transparent', 'ai-training-data-poisoning': 'Secure and resilient', 'ai-opaque-decision': 'Explainable and interpretable', 'ai-unsafe-advice': 'Safe', 'ai-automation-bias': 'Valid and reliable', 'ai-provider-change': 'Secure and resilient',
+};
+const TRUST_BY_CATEGORY = { privacy: 'Privacy-enhanced', cyber: 'Secure and resilient', 'third-party': 'Secure and resilient', product: 'Safe', compliance: 'Accountable and transparent' };
+const BASEL_BY_CATEGORY = {
+  people: 'Employment practices and workplace safety', hse: 'Employment practices and workplace safety',
+  compliance: 'Clients, products and business practices', privacy: 'Clients, products and business practices', product: 'Clients, products and business practices',
+  physical: 'Damage to physical assets', technology: 'Business disruption and system failures', continuity: 'Business disruption and system failures',
+};
+// Scenarios whose category says too little: who or what causes the loss decides its type.
+const BASEL_OF = {
+  'External fraud': ['ops-cargo-theft', 'phy-tailgating', 'phy-laptop-theft', 'tpr-msp-compromise', 'tpr-rd-theft-via-supplier', 'tpr-trojanized-update', 'tpr-saas-breach', 'ai-deepfake-fraud', 'ai-prompt-injection', 'ai-training-data-poisoning', 'bcm-destructive-attack'],
+  'Internal fraud': ['frd-agent-bribery'],
+  'Damage to physical assets': ['hse-warehouse-fire', 'hse-dam-failure', 'hse-pipeline-leak', 'esg-physical-climate'],
+  'Business disruption and system failures': ['tpr-cloud-outage', 'tpr-ict-concentration', 'tpr-open-source-flaw', 'ops-bottleneck-breakdown', 'ops-grid-instability', 'phy-cooling-failure'],
+  'Clients, products and business practices': ['cyb-cloud-exposure', 'phy-media-disposal', 'ops-sterilization-failure', 'ai-biased-decisions', 'ai-opaque-decision', 'ai-unsafe-advice', 'ai-act-noncompliance', 'esg-greenwashing'],
+  'Execution, delivery and process management': ['fin-reporting-misstatement', 'esg-disclosure-errors'],
+};
+const BASEL_BY_ID = Object.fromEntries(Object.entries(BASEL_OF).flatMap(([type, ids]) => ids.map((id) => [id, type])));
+// Strategic, reputational, market and credit risks are not operational risks: they have no event type.
+const NOT_OPERATIONAL = ['strategic', 'reputational', 'financial', 'esg'];
+function baselType(s, src) {
+  if (BASEL_BY_ID[s.id]) return BASEL_BY_ID[s.id];
+  if (NOT_OPERATIONAL.includes(s.cat)) return null;
+  if (s.cat === 'fraud' || s.cat === 'cyber') {
+    if (src?.deliberate) return src.insider ? 'Internal fraud' : 'External fraud';
+    return s.cat === 'cyber' ? 'Business disruption and system failures' : 'Clients, products and business practices';
+  }
+  return BASEL_BY_CATEGORY[s.cat] ?? 'Execution, delivery and process management';
+}
 // Field ids whose meaning differs in one methodology.
-const METHOD_ROLES = { fair: { effect: 'criterion' } };
+const METHOD_ROLES = { fair: { effect: 'criterion' }, hazop: { deviation: 'title' } };
 
 const CRITERION_OPTIONS = {
   confidentiality: ['Confidentiality', 'Disclosure'],
@@ -288,6 +360,16 @@ function candidates(role, s) {
       const types = s.types ?? [];
       return [types.includes('information') ? 'Information' : types.includes('application') ? 'Applications' : types.includes('people') ? 'People' : 'Systems'];
     }
+    case 'fearedData': {
+      const worst = crit.find((x) => ['confidentiality', 'integrity', 'availability'].includes(x)) ?? (crit.includes('privacy') ? 'confidentiality' : null);
+      return [{ confidentiality: 'Illegitimate access to personal data', integrity: 'Unwanted change of personal data', availability: 'Disappearance of personal data' }[worst]];
+    }
+    case 'stride':
+      return [STRIDE_OF[s.id] ?? STRIDE_BY_THREAT[s.threat]];
+    case 'baselType':
+      return [baselType(s, src)];
+    case 'trust':
+      return [TRUST_OF[s.id] ?? TRUST_BY_CATEGORY[s.cat]];
     case 'accessPath':
       return [s.cat === 'physical' ? 'Physical' : src?.deliberate && SECURITY.includes(s.cat) ? 'Network' : 'Other problems (system, natural, third party)'];
     default:
@@ -344,7 +426,24 @@ const IMPACT_DIMENSIONS = {
   project: ['financial', 'operations', 'productivity'],
   product: ['operations', 'reputation', 'people', 'safety'],
   physical: ['assets', 'operations', 'productivity'],
+  ai: ['operations', 'productivity', 'financial', 'people', 'organization'],
 };
+/**
+ * Scenarios grouped under the options of a guided checklist field (STRIDE categories, feared events, loss event
+ * types, trustworthiness characteristics), documented examples of the methodology first.
+ * @returns {Map<string, object[]>} option → scenarios
+ */
+export function checklistIdeas(method, field) {
+  const roles = METHOD_ROLES[baseMethodId(method)] ?? {};
+  const role = roles[field.id] ?? FIELD_ROLES[field.id];
+  const out = new Map((field.options ?? []).map((o) => [o, []]));
+  if (role) for (const s of scenariosForMethod(method)) out.get(candidates(role, s)[0])?.push(s);
+  return out;
+}
+
+/** The guided checklist of a methodology: the select field that has a question for each option. */
+export const checklistField = (method) => method?.components?.fields?.find((f) => f.type === 'select' && f.prompts?.length) ?? null;
+
 /**
  * Typical inherent ratings of a scenario mapped onto the methodology's likelihood and impact factors.
  * Only ordinal factors are rated; impact dimensions are rated where the scenario harms them.
@@ -354,6 +453,8 @@ export function scenarioRatings(method, s) {
   for (const f of method.components.factors) {
     if (f.scale?.type === 'range' || !f.scale?.levels?.length) continue;
     if (f.role === 'likelihood' || f.role === 'occurrence') out[f.id] = mapValue(s.likelihood, 5, f);
+    // How exposed an organization is cannot be known from a library: start in the middle of the scale.
+    else if (f.role === 'vulnerability') out[f.id] = mapValue(3, 5, f);
     else if (f.role === 'impact') {
       const v = mapValue(s.impact, 5, f);
       if (!f.dimensions?.length) out[f.id] = v;
@@ -361,6 +462,7 @@ export function scenarioRatings(method, s) {
         const wanted = new Set([...(s.criteria ?? []), ...(IMPACT_DIMENSIONS[s.cat] ?? ['operations', 'productivity', 'financial'])]);
         const dims = f.dimensions.filter((d) => wanted.has(d.id));
         out[f.id] = Object.fromEntries((dims.length ? dims : f.dimensions.slice(0, 1)).map((d) => [d.id, v]));
+        for (const d of unratedAreas(f, out[f.id])) out[f.id][d.id] = sortedLevels(f.scale)[0].value;
       }
     }
   }
@@ -385,7 +487,7 @@ export function strategyOfOption(optionId) {
   if (!s) return null;
   if (/pursue|exploit|enhance/.test(s)) return 'pursue';
   if (/accept|retain|alarp|defer|tolerate/.test(s)) return 'accept';
-  if (/avoid|eliminate|remove|terminate|design_change/.test(s)) return 'avoid';
+  if (/avoid|eliminate|remove|terminate|design_change|deny/.test(s)) return 'avoid';
   if (/transfer|share|insur/.test(s)) return 'transfer';
   if (/impact|magnitude|consequence|recovery|palliat|confin|detect/.test(s)) return 'impact';
   if (/likelihood|frequency|occurrence|potential|preventive|prevent/.test(s)) return 'likelihood';
@@ -440,15 +542,20 @@ export function suggestControls(risk, method, { domains = [], t = EN, limit = 12
   const text = `${risk.title ?? ''} ${Object.values(risk.data ?? {}).join(' ')}`;
   const matches = matched ?? matchScenarios(text, { t, limit: 4 });
   for (const m of matches) if (m.scenario !== own) fromScenario(m.scenario, 4 * m.score, t('Used against similar risks, such as “{scenario}”', { scenario: t(m.scenario.title) }));
-  const cat = risk.meta?.category ?? own?.cat ?? matches[0]?.scenario.cat;
-  if (cat) {
-    const peers = SCENARIOS.filter((s) => s.cat === cat);
+  // Controls that come up often for a group of similar scenarios.
+  const fromPeers = (peers, w, category) => {
     const freq = new Map();
     for (const s of peers) for (const id of s.controls) freq.set(id, (freq.get(id) ?? 0) + 1);
-    for (const [id, n] of freq) add(id, (1.5 * n) / peers.length + (n > 1 ? 0.3 : 0), n > 1 ? t('Common for {category} risks', { category: t(categoryById.get(cat)?.label ?? cat) }) : null);
-  }
-  const option = risk.treatment?.option;
-  const want = strategyOfOption(option);
+    for (const [id, n] of freq) add(id, (w * n) / peers.length + (n > 1 ? 0.3 : 0), n > 1 ? t('Common for {category} risks', { category }) : t('Used against similar risks, such as “{scenario}”', { scenario: t(peers.find((s) => s.controls.includes(id)).title) }));
+  };
+  // Where the methodology classifies risks (STRIDE threat, loss event type…), that says more than the words of the title.
+  const check = checklistField(method);
+  const option = risk.data?.[check?.id];
+  if (option && !own) fromPeers(checklistIdeas(method, check).get(option) ?? [], 5, optionLabel(check, option));
+  const cat = risk.meta?.category || own?.cat || (option ? null : matches[0]?.scenario.cat);
+  if (cat) fromPeers(SCENARIOS.filter((s) => s.cat === cat), 1.5, t(categoryById.get(cat)?.label ?? cat));
+  const decision = risk.treatment?.option;
+  const want = strategyOfOption(decision);
   const doms = new Set(domains);
   const taken = new Set((risk.treatment?.actions ?? []).map((a) => a.control).filter(Boolean));
   const out = [];
@@ -472,7 +579,7 @@ export function suggestControls(risk, method, { domains = [], t = EN, limit = 12
       } else s -= 1.5;
     }
     if (c.effort === 1) s += 0.2;
-    out.push({ control: c, score: s, reasons: why, strategy: actionStrategy(c, option) });
+    out.push({ control: c, score: s, reasons: why, strategy: actionStrategy(c, decision) });
   }
   return out.sort((a, b) => b.score - a.score).slice(0, limit);
 }
@@ -483,32 +590,64 @@ export function actionFor(control, option, t = EN, extra = {}) {
 }
 
 /**
- * Residual ratings estimated from the inherent ones and the actions planned: each group of preventive
- * actions lowers likelihood by one level (two at most), each group of impact actions lowers impact the same
- * way. FAIR ranges are scaled. A starting point to review, not a measurement.
+ * Residual ratings estimated from the inherent ones, assuming that the planned actions are in place and work.
+ * Each action counts once, where it acts:
+ * - on the likelihood: preventive, deterrent and directive measures. A methodology that rates control strength
+ *   or vulnerability apart from the threat sees them there instead. With FAIR, only deterrents and avoidance
+ *   lower the number of threats; the others lower the vulnerability to them;
+ * - on the detection, where a methodology rates it (FMEA): detective measures;
+ * - on the impact: corrective and recovery measures, and detective ones elsewhere;
+ * - on money only: insurance and other transfers. They pay for the damage, they do not undo it.
+ * Rules, training and detection alone count for half: they help, and rarely move a level by themselves.
+ * One full measure lowers a rating by one level and three by two, never to a level worth 0. Ranges shrink by a
+ * quarter to a half. A starting point to review, not a measurement.
  */
 export function estimateResidual(method, inherent, actions) {
-  const live = (actions ?? []).filter((a) => a.status !== 'cancelled');
-  const lik = live.filter((a) => a.strategy === 'likelihood' || a.strategy === 'avoid' || (a.strategy === 'reduce' && ['preventive', 'deterrent', 'directive'].includes(a.type))).length;
-  const imp = live.filter((a) => a.strategy === 'impact' || a.strategy === 'transfer' || (a.strategy === 'reduce' && ['corrective', 'recovery', 'detective'].includes(a.type))).length;
-  const det = live.filter((a) => a.type === 'detective').length;
+  const factors = method.components.factors;
+  const ordinal = (role) => factors.some((f) => f.role === role && f.scale?.type !== 'range');
+  const rated = (role) => factors.some((f) => f.role === role && f.scale?.type !== 'range' && inherent?.[f.id] !== undefined && inherent[f.id] !== null);
+  const points = { threat: 0, exposure: 0, impact: 0, detection: 0, money: 0 };
+  for (const a of actions ?? []) {
+    if (a.status === 'cancelled') continue;
+    const half = ['directive', 'detective'].includes(a.type) ? 0.5 : 1;
+    if (a.strategy === 'transfer') points.money += 1;
+    else if (a.type === 'detective' && ordinal('detection')) points.detection += 1;
+    else if (a.strategy === 'impact' || (a.strategy === 'reduce' && ['corrective', 'recovery', 'detective'].includes(a.type))) points.impact += half;
+    else if (a.strategy === 'avoid' || (a.type === 'deterrent' && ['likelihood', 'reduce'].includes(a.strategy))) points.threat += 1;
+    else if (a.strategy === 'likelihood' || (a.strategy === 'reduce' && ['preventive', 'directive'].includes(a.type))) points.exposure += half;
+  }
   const steps = (n) => (n >= 3 ? 2 : n >= 1 ? 1 : 0);
-  const down = (f, v, n) => {
-    const lv = sortedLevels(f.scale).map((l) => l.value);
+  const share = (n) => (n >= 3 ? 0.5 : n >= 2 ? 0.6 : n >= 1 ? 0.75 : n > 0 ? 0.9 : 1);
+  const move = (f, v, n) => {
+    const all = sortedLevels(f.scale).map((l) => l.value);
+    const lv = Number(v) > 0 ? all.filter((x) => x > 0) : all;
     const i = lv.indexOf(Number(v));
-    return i < 0 ? v : lv[Math.max(0, i - n)];
+    return i < 0 ? v : lv[Math.max(0, Math.min(lv.length - 1, i + n))];
   };
+  const likelihood = steps(points.threat + points.exposure);
+  // The one ordinal factor that takes the measures acting on the likelihood.
+  const taker = ['control_strength', 'vulnerability'].find(rated) ?? 'likelihood';
+  const roleSteps = (role) => {
+    if (role === 'control_strength') return taker === role ? likelihood : 0;
+    if (role === 'vulnerability') return taker === role ? -likelihood : 0;
+    if (role === 'likelihood' || role === 'occurrence') return taker === 'likelihood' ? -likelihood : 0;
+    if (role === 'impact') return -steps(points.impact);
+    return role === 'detection' ? -steps(points.detection) : 0;
+  };
+  const loss = share(points.impact + points.money);
+  const ranges = { loss_frequency: share(points.threat + points.exposure), tef: share(points.threat), vulnerability: share(points.exposure), primary_loss: loss, secondary_loss: loss, loss_severity: loss };
   const out = {};
-  for (const f of method.components.factors) {
+  for (const f of factors) {
     const v = inherent?.[f.id];
     if (v === undefined || v === null) continue;
     if (f.scale?.type === 'range') {
-      const factor = { tef: 0.5 ** steps(lik), vulnerability: 0.75 ** steps(lik), primary_loss: 0.7 ** steps(imp), secondary_loss: 0.7 ** steps(imp), secondary_probability: 0.8 ** steps(imp) }[f.role] ?? 1;
-      out[f.id] = Object.fromEntries(Object.entries(v).map(([k, x]) => [k, Math.round(x * factor * 1000) / 1000]));
+      out[f.id] = Object.fromEntries(Object.entries(v).map(([k, x]) => [k, Number((x * (ranges[f.role] ?? 1)).toPrecision(4))]));
       continue;
     }
-    const n = f.role === 'likelihood' || f.role === 'occurrence' ? steps(lik) : f.role === 'impact' ? steps(imp) : f.role === 'detection' ? steps(det) : 0;
-    out[f.id] = f.dimensions?.length ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, down(f, x, n)])) : down(f, v, n);
+    const n = roleSteps(f.role);
+    // Insurance lowers the financial side of the impact, where the methodology rates it apart.
+    const dim = (id) => (f.role === 'impact' && id === 'financial' ? -steps(points.impact + points.money) : n);
+    out[f.id] = f.dimensions?.length ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, move(f, x, dim(k))])) : move(f, v, n);
   }
   return out;
 }
@@ -558,7 +697,10 @@ export function riskAdvice(risk, method, { t = EN, risks = [], domains = [], has
   const actions = (risk.treatment?.actions ?? []).filter((a) => a.status !== 'cancelled');
   const above = isAbove(method, ih);
   if (ih && !option) push('decide', above ? 'alert' : 'todo', 'treatment', above ? t('Above your risk appetite: decide how to treat it.') : t('Decide how to treat this risk, even if the decision is to accept it.'));
-  if (strategy === 'accept' && above) push('accept-above', 'warn', 'treatment', t('Accepting a risk above appetite needs a documented justification and approval at the right level.'));
+  const acc = acceptanceOf(risk, method, { strategy, now });
+  if (acc.missing && acc.state === 'requested') push('accept-waiting', 'tip', 'treatment', t('The acceptance is waiting for its approval.'), { kind: 'accept' });
+  else if (acc.missing) push('accept-above', 'alert', 'treatment', t('Accepting a risk above appetite needs a reason, an end date and an approval: ask for it.'), { kind: 'accept' });
+  if (acc.soon) push('accept-soon', 'warn', 'treatment', t('The acceptance ends on {date}: treat the risk or ask for a renewal.', { date: t.date(risk.acceptance.until) }), { kind: 'accept' });
   if (['reduce', 'likelihood', 'impact', 'avoid'].includes(strategy) && !actions.length) push('no-actions', 'warn', 'treatment', t('Add the controls that will treat this risk.'), { kind: 'controls' });
   if (strategy === 'transfer' && !actions.some((a) => ['gov-insurance', 'tp-contract-clauses', 'gov-contracts-review'].includes(a.control))) push('transfer', 'tip', 'treatment', t('Sharing a risk usually means insurance or contract clauses: add them as actions.'), { kind: 'controls' });
   const noOwner = actions.filter((a) => a.status !== 'done' && (!a.owner_id || !a.due));
@@ -607,7 +749,10 @@ export function registerInsights(risks, method, { domains = [], t = EN, now = to
   const add = (id, level, text, list) => list.length && checks.push({ id, level, text, risks: list.map((r) => r.id) });
   const open = risks.filter((r) => r.status !== 'closed');
   add('above-untreated', 'alert', t('Above appetite with no treatment decision'), open.filter((r) => isAbove(method, resultOf(r, 'inherent')) && !r.treatment?.option));
-  add('accepted-above', 'warn', t('Accepted although above appetite'), open.filter((r) => strategyOfOption(r.treatment?.option) === 'accept' && isAbove(method, currentResult(r))));
+  const acc = new Map(open.map((r) => [r.id, acceptanceOf(r, method, { strategy: strategyOfOption(r.treatment?.option), now })]));
+  add('accepted-above', 'alert', t('Accepted above appetite without a valid approval'), open.filter((r) => acc.get(r.id).missing && acc.get(r.id).state !== 'requested'));
+  add('accept-waiting', 'warn', t('Acceptance waiting for approval'), open.filter((r) => acc.get(r.id).state === 'requested'));
+  add('accept-soon', 'warn', t('Acceptance ending within 30 days'), open.filter((r) => acc.get(r.id).soon));
   add('late-actions', 'alert', t('With overdue treatment actions'), open.filter((r) => (r.treatment?.actions ?? []).some((a) => !['done', 'cancelled'].includes(a.status) && a.due && a.due < now)));
   add('no-actions', 'warn', t('Treatment decided but no actions'), open.filter((r) => ['reduce', 'likelihood', 'impact', 'avoid'].includes(strategyOfOption(r.treatment?.option)) && !(r.treatment?.actions ?? []).some((a) => a.status !== 'cancelled') && !r.treatment?.plan));
   add('late-review', 'warn', t('Review overdue'), open.filter((r) => r.review_date && r.review_date < now));

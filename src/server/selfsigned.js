@@ -70,7 +70,7 @@ export function createSelfSignedCertificate({ names, days = 397, now = new Date(
   if (!list.length) throw new Error('At least one host name is needed for the certificate');
   const { privateKey, publicKey } = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' });
   const ecdsaSha256 = seq(oid('1.2.840.10045.4.3.2'));
-  const name = seq(set(seq(oid('2.5.4.10'), utf8('G-Risk (temporary certificate)'))), set(seq(oid('2.5.4.3'), utf8(list[0]))));
+  const name = seq(set(seq(oid('2.5.4.10'), utf8('CYPHER-Risk (temporary certificate)'))), set(seq(oid('2.5.4.3'), utf8(list[0]))));
   const serial = crypto.randomBytes(16);
   serial[0] = (serial[0] & 0x7f) | 0x01;
   const notBefore = new Date(now.getTime() - 60 * 60 * 1000);

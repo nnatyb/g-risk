@@ -2,8 +2,9 @@
 .git
 data
 certs
-g-risk.env
-g-risk.env.bak
+*.env
+*.env.bak
+*.env.old
 .env
 node_modules
 dist

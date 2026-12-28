@@ -3,13 +3,12 @@
 import { html, raw, modal } from './dom.js';
 import { t } from './i18n.js';
 import { N_ } from '/core/i18n.js';
-import { PLATFORMS, PLATFORM_FAMILIES, WEAKNESSES } from '/core/kb/weaknesses.js';
+import { PLATFORMS, PLATFORM_FAMILIES, WEAKNESSES, weaknessById } from '/core/kb/weaknesses.js';
 import { guessPlatform } from '/core/vulns.js';
 import { THREATS } from '/core/assets.js';
 import { controlById } from '/core/kb/index.js';
 
-export { PLATFORMS, PLATFORM_FAMILIES, WEAKNESSES };
-export const weaknessById = new Map(WEAKNESSES.map((w) => [w.id, w]));
+export { PLATFORMS, PLATFORM_FAMILIES, WEAKNESSES, weaknessById };
 export const platformById = new Map(PLATFORMS.map((p) => [p.id, p]));
 const threatById = new Map(THREATS.map((x) => [x.id, x]));
 
@@ -41,7 +40,7 @@ export function techFields(asset = {}) {
   const tech = asset.tech ?? {};
   const guess = !tech.platform ? guessPlatform(asset, PLATFORMS) : null;
   return html`<h3 style="margin-top:12px">${t('Technology')}</h3>
-    <p class="help" style="margin-top:-4px">${t('For software, hardware and cloud services: what the asset is made of. G-Risk uses it to propose the usual weaknesses and to find known vulnerabilities in the database.')}</p>
+    <p class="help" style="margin-top:-4px">${t('For software, hardware and cloud services: what the asset is made of. CYPHER-Risk uses it to propose the usual weaknesses and to find known vulnerabilities in the database.')}</p>
     <div class="grid2">
       <label class="field"><span>${t('Platform')}</span><select name="t.platform"><option value="">—</option>${platformOptions(tech.platform)}</select>
         ${guess ? html`<div class="help">${t('Looks like {platform}.', { platform: guess.label })} <button type="button" class="link" data-use-platform="${guess.id}">${t('Use it')}</button></div>` : ''}</label>

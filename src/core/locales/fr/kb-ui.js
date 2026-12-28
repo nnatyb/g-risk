@@ -37,7 +37,7 @@ export default {
   '“Because of a cause, an event may happen, leading to a consequence.” Specific risks are easier to rate and to treat.':
     '« En raison d’une cause, un événement peut se produire et entraîner une conséquence. » Un risque précis est plus facile à évaluer et à traiter.',
   'Give every risk an owner.': 'Donnez un propriétaire à chaque risque.',
-  'Then assess it, decide the treatment and pick controls — G-Risk proposes them at each step.': 'Ensuite, appréciez-le, décidez du traitement et choisissez les mesures — G-Risk vous les propose à chaque étape.',
+  'Then assess it, decide the treatment and pick controls — CYPHER-Risk proposes them at each step.': 'Ensuite, appréciez-le, décidez du traitement et choisissez les mesures — CYPHER-Risk vous les propose à chaque étape.',
   'In a register, the Identify risks button runs this workshop for you: questions, ranked scenarios and your own risks in one place.':
     'Dans un registre, le bouton Identifier des risques anime cet atelier pour vous : questions, scénarios classés et vos propres risques, au même endroit.',
   'Categories and the questions to ask': 'Les catégories et les questions à poser',
@@ -164,7 +164,7 @@ export default {
   'Context, priorities, budget, dependencies…': 'Contexte, priorités, budget, dépendances…',
   'Treatment owner': 'Responsable du traitement',
   'Estimate from the actions': 'Estimer d’après les actions',
-  'Lower the inherent ratings by the effect of the planned actions. Review the result.': 'Abaisse les cotations initiales selon l’effet des actions prévues. Vérifiez le résultat.',
+  'Lowers the inherent ratings as if the planned actions were in place and effective. Insurance lowers only financial losses. Review the result.': 'Abaisse les cotations initiales comme si les actions prévues étaient en place et efficaces. Une assurance n’abaisse que les pertes financières. Vérifiez le résultat.',
   Assistant: 'Assistant',
   'Nothing to point out: this risk is complete and up to date.': 'Rien à signaler : ce risque est complet et à jour.',
   'Use this scenario': 'Utiliser ce scénario',
@@ -183,7 +183,7 @@ export default {
   'Typical ratings applied. Adjust them to your situation.': 'Cotations typiques appliquées. Ajustez-les à votre situation.',
   'Rate the inherent risk first.': 'Évaluez d’abord le risque initial.',
   'Add treatment actions first.': 'Ajoutez d’abord des actions de traitement.',
-  'Residual risk estimated from the planned actions. Review each rating.': 'Risque résiduel estimé d’après les actions prévues. Vérifiez chaque cotation.',
+  'Estimated as if the planned actions were in place and effective. Review each rating.': 'Estimation faite comme si les actions prévues étaient en place et efficaces. Vérifiez chaque cotation.',
   'In progress': 'En cours',
   Cancelled: 'Annulée',
   'Control: {name}': 'Mesure : {name}',

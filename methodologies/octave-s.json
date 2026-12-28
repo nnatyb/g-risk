@@ -1,7 +1,7 @@
 {
   "id": "octave-s",
   "name": "OCTAVE-S",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "kind": "builtin",
   "reference": "Carnegie Mellon SEI, OCTAVE-S Implementation Guide v1.0 (CMU/SEI-2004-HB-003)",
   "summary": "OCTAVE for small organizations (about 100 people or fewer). A small interdisciplinary team builds asset-based threat profiles, checks the computing infrastructure, and writes a protection strategy across fifteen security practice areas.",
@@ -9,9 +9,9 @@
   "strengths": ["Designed for small teams with limited resources", "Structured threat profiles (access path, actor, motive, outcome)", "Ties risks to security practice areas for a protection strategy"],
   "limitations": ["Needs a team that knows the whole organization", "Less suited to large or complex environments"],
   "fit": {
-    "domain": { "enterprise": 1, "cyber": 3, "engineering": 0, "safety": 0, "project": 0, "general": 1 },
+    "domain": { "enterprise": 1, "cyber": 3, "engineering": 0, "safety": 0, "project": 0, "general": 1, "privacy": 1, "ai": 0, "financial": 0 },
     "quant": { "yes": 0, "unsure": 2, "no": 3 },
-    "alignment": { "iso31000": 0, "iso27001": 1, "nist": 0, "coso": 0, "iec60812": 0, "anssi": 0, "clusif": 0, "none": 3 },
+    "alignment": { "iso31000": 0, "iso27001": 1, "nist": 0, "coso": 0, "iec60812": 0, "anssi": 0, "clusif": 0, "none": 3, "gdpr": 0, "iso42001": 0, "basel": 0 },
     "data": { "low": 3, "medium": 2, "high": 1 },
     "size": { "small": 3, "medium": 2, "large": 0 },
     "effort": { "light": 2, "thorough": 2 }
@@ -79,6 +79,7 @@
     "levels": {
       "basis": "normalized",
       "appetite": "low",
+      "note": "The Low, Medium and High impact values and the optional probability come from OCTAVE-S. The grid that combines them into a risk level is a CYPHER-Risk default: the method itself compares risks without one.",
       "bands": [
         { "id": "low", "label": "Low", "min": 0, "color": "#2e7d32", "action": "Accept or defer.", "reviewDays": 365 },
         { "id": "medium", "label": "Medium", "min": 0.3, "color": "#9a6700", "action": "Mitigate or defer with a plan.", "reviewDays": 180 },

@@ -1,0 +1,157 @@
+{
+ "format": "cypher-risk-library/1",
+ "id": "anssi-hygiene",
+ "name": {
+  "en": "ANSSI hygiene guide",
+  "fr": "Guide d’hygiène de l’ANSSI"
+ },
+ "version": "1.0.0",
+ "frameworks": [
+  {
+   "id": "anssi-hygiene",
+   "name": {
+    "en": "ANSSI hygiene guide",
+    "fr": "Guide d’hygiène de l’ANSSI"
+   },
+   "reference": "ANSSI, Guide d’hygiène informatique (42 mesures)",
+   "note": {
+    "en": "The 42 measures by number, with short labels written for CYPHER-Risk.",
+    "fr": "Les 42 mesures par numéro, avec des libellés courts rédigés pour CYPHER-Risk."
+   },
+   "groups": [
+    {
+     "id": "I",
+     "name": {
+      "en": "Raise awareness and train",
+      "fr": "Sensibiliser et former"
+     },
+     "items": [
+      { "id": "1", "title": { "en": "Operational teams trained in security", "fr": "Équipes opérationnelles formées à la sécurité" }, "controls": ["ppl-training"] },
+      { "id": "2", "title": { "en": "Users aware of good practice", "fr": "Utilisateurs sensibilisés aux bonnes pratiques" }, "controls": ["ppl-awareness"] },
+      { "id": "3", "title": { "en": "Outsourcing risks under control", "fr": "Risques de l’infogérance maîtrisés" }, "controls": ["tp-due-diligence", "tp-contract-clauses"] }
+     ]
+    },
+    {
+     "id": "II",
+     "name": {
+      "en": "Know the information system",
+      "fr": "Connaître le système d’information"
+     },
+     "items": [
+      { "id": "4", "title": { "en": "Sensitive servers and network map known", "fr": "Serveurs sensibles et schéma du réseau connus" }, "controls": ["sec-asset-inventory", "data-classification"] },
+      { "id": "5", "title": { "en": "Inventory of privileged accounts", "fr": "Inventaire des comptes privilégiés" }, "controls": ["iam-pam"] },
+      { "id": "6", "title": { "en": "Arrivals, departures and moves organized", "fr": "Arrivées, départs et mobilités organisés" }, "controls": ["ppl-joiner-leaver"] },
+      { "id": "7", "title": { "en": "Only known equipment on the network", "fr": "Seuls des équipements maîtrisés sur le réseau" }, "controls": ["sec-mdm", "sec-segmentation"] }
+     ]
+    },
+    {
+     "id": "III",
+     "name": {
+      "en": "Authenticate and control access",
+      "fr": "Authentifier et contrôler les accès"
+     },
+     "items": [
+      { "id": "8", "title": { "en": "Named accounts, users and administrators apart", "fr": "Comptes nominatifs, utilisateurs et administrateurs distincts" }, "controls": ["iam-pam"] },
+      { "id": "9", "title": { "en": "Right permissions on sensitive resources", "fr": "Bons droits sur les ressources sensibles" }, "controls": ["iam-least-privilege"] },
+      { "id": "10", "title": { "en": "Rules for passwords", "fr": "Règles pour les mots de passe" }, "controls": ["sec-secrets", "iam-mfa"] },
+      { "id": "11", "title": { "en": "Stored passwords protected", "fr": "Mots de passe stockés protégés" }, "controls": ["sec-secrets"] },
+      { "id": "12", "title": { "en": "Default passwords changed", "fr": "Mots de passe par défaut changés" }, "controls": ["sec-hardening"] },
+      { "id": "13", "title": { "en": "Strong authentication preferred", "fr": "Authentification forte privilégiée" }, "controls": ["iam-mfa"] }
+     ]
+    },
+    {
+     "id": "IV",
+     "name": {
+      "en": "Secure workstations",
+      "fr": "Sécuriser les postes"
+     },
+     "items": [
+      { "id": "14", "title": { "en": "Minimum security on all equipment", "fr": "Niveau minimal de sécurité sur tout le parc" }, "controls": ["sec-hardening", "sec-edr"] },
+      { "id": "15", "title": { "en": "Threats from removable media", "fr": "Menaces des supports amovibles" }, "controls": ["data-dlp", "sec-edr"] },
+      { "id": "16", "title": { "en": "Security settings managed centrally", "fr": "Réglages de sécurité gérés de façon centralisée" }, "controls": ["sec-mdm", "sec-hardening"] },
+      { "id": "17", "title": { "en": "Local firewall on workstations", "fr": "Pare-feu local sur les postes" }, "controls": ["sec-hardening"] },
+      { "id": "18", "title": { "en": "Encryption of data sent over the Internet", "fr": "Chiffrement des données envoyées par Internet" }, "controls": ["data-encryption"] }
+     ]
+    },
+    {
+     "id": "V",
+     "name": {
+      "en": "Secure the network",
+      "fr": "Sécuriser le réseau"
+     },
+     "items": [
+      { "id": "19", "title": { "en": "Network divided into zones", "fr": "Réseau divisé en zones" }, "controls": ["sec-segmentation"] },
+      { "id": "20", "title": { "en": "Safe Wi-Fi, uses kept apart", "fr": "Wi-Fi sûr, usages séparés" }, "controls": ["sec-segmentation"] },
+      { "id": "21", "title": { "en": "Secure network protocols", "fr": "Protocoles réseau sécurisés" }, "controls": ["data-encryption", "sec-hardening"] },
+      { "id": "22", "title": { "en": "Secure gateway to the Internet", "fr": "Passerelle sécurisée vers Internet" }, "controls": ["sec-web-filter"] },
+      { "id": "23", "title": { "en": "Public services kept apart", "fr": "Services exposés isolés du reste" }, "controls": ["sec-segmentation", "sec-waf"] },
+      { "id": "24", "title": { "en": "Protected email", "fr": "Messagerie protégée" }, "controls": ["sec-email"] },
+      { "id": "25", "title": { "en": "Secure links with partners", "fr": "Interconnexions sécurisées avec les partenaires" }, "controls": ["sec-segmentation", "tp-contract-clauses"] },
+      { "id": "26", "title": { "en": "Controlled access to server rooms", "fr": "Accès contrôlé aux salles serveurs" }, "controls": ["phy-access"] }
+     ]
+    },
+    {
+     "id": "VI",
+     "name": {
+      "en": "Secure administration",
+      "fr": "Sécuriser l’administration"
+     },
+     "items": [
+      { "id": "27", "title": { "en": "No Internet access from administration machines", "fr": "Pas d’accès Internet depuis les postes d’administration" }, "controls": ["iam-pam"] },
+      { "id": "28", "title": { "en": "Separate network for administration", "fr": "Réseau séparé pour l’administration" }, "controls": ["sec-segmentation", "iam-pam"] },
+      { "id": "29", "title": { "en": "Few administration rights on workstations", "fr": "Peu de droits d’administration sur les postes" }, "controls": ["iam-least-privilege", "iam-pam"] }
+     ]
+    },
+    {
+     "id": "VII",
+     "name": {
+      "en": "Manage mobile work",
+      "fr": "Gérer le nomadisme"
+     },
+     "items": [
+      { "id": "30", "title": { "en": "Laptops and phones physically protected", "fr": "Terminaux nomades protégés physiquement" }, "controls": ["sec-mdm"] },
+      { "id": "31", "title": { "en": "Encryption of what can be lost", "fr": "Chiffrement de ce qui peut être perdu" }, "controls": ["data-encryption"] },
+      { "id": "32", "title": { "en": "Secure connection when travelling", "fr": "Connexion sécurisée en déplacement" }, "controls": ["data-encryption", "iam-mfa"] },
+      { "id": "33", "title": { "en": "Specific rules for phones and tablets", "fr": "Règles propres aux téléphones et tablettes" }, "controls": ["sec-mdm"] }
+     ]
+    },
+    {
+     "id": "VIII",
+     "name": {
+      "en": "Keep the system up to date",
+      "fr": "Maintenir le système à jour"
+     },
+     "items": [
+      { "id": "34", "title": { "en": "Updates policy", "fr": "Politique de mise à jour" }, "controls": ["sec-patch"] },
+      { "id": "35", "title": { "en": "End of support anticipated", "fr": "Fin de support anticipée" }, "controls": ["res-obsolescence"] }
+     ]
+    },
+    {
+     "id": "IX",
+     "name": {
+      "en": "Supervise, audit, react",
+      "fr": "Superviser, auditer, réagir"
+     },
+     "items": [
+      { "id": "36", "title": { "en": "Logs of the most important components", "fr": "Journaux des composants les plus importants" }, "controls": ["sec-logging"] },
+      { "id": "37", "title": { "en": "Backups of critical components", "fr": "Sauvegardes des composants critiques" }, "controls": ["data-backup"] },
+      { "id": "38", "title": { "en": "Regular checks and audits", "fr": "Contrôles et audits réguliers" }, "controls": ["gov-internal-audit", "sec-testing"] },
+      { "id": "39", "title": { "en": "A named security contact", "fr": "Un référent en sécurité désigné" }, "controls": ["gov-roles"] },
+      { "id": "40", "title": { "en": "Procedure for incidents", "fr": "Procédure en cas d’incident" }, "controls": ["res-incident-response"] }
+     ]
+    },
+    {
+     "id": "X",
+     "name": {
+      "en": "Go further",
+      "fr": "Pour aller plus loin"
+     },
+     "items": [
+      { "id": "41", "title": { "en": "Formal risk analysis", "fr": "Analyse de risques formelle" }, "controls": ["gov-risk-process"] },
+      { "id": "42", "title": { "en": "Qualified products and services", "fr": "Produits et services qualifiés" }, "controls": ["tp-due-diligence", "cmp-procurement"] }
+     ]
+    }
+   ]
+  }
+ ]
+}

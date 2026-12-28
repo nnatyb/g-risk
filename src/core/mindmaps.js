@@ -7,6 +7,8 @@ import { bandsOf, currentResult, resultOf, formatScore } from './stats.js';
 import { SLOTS } from './compose.js';
 import { selectedKeys, stageOf, keyLabel, relatedRisks, STAGES, STAGE_LABEL } from './kb/analysis.js';
 import { makeT } from './i18n.js';
+import { acceptanceOf } from './acceptance.js';
+import { strategyOfOption } from './kb/index.js';
 
 const EN = makeT('en');
 
@@ -24,6 +26,11 @@ function prefixIds(node, prefix) {
 }
 
 // ---------- per-risk tasks (shared by maps and lists) ----------
+/** The treatment's own deadline has passed. Finished actions meet it, even when the date is behind us. */
+function treatmentOverdue(risk) {
+  const acts = (risk.treatment?.actions ?? []).filter((a) => a.status !== 'cancelled');
+  return Boolean(risk.treatment?.due && risk.treatment.due < today() && risk.status !== 'closed' && !(acts.length && acts.every((a) => a.status === 'done')));
+}
 export function riskTasks(risk, method, t = EN) {
   const c = method.components;
   const tasks = [];
@@ -37,7 +44,7 @@ export function riskTasks(risk, method, t = EN) {
   const above = ih?.band && appetite >= 0 && bands.findIndex((b) => b.id === ih.band.id) > appetite;
   tasks.push({ id: 'treatment', label: t('Decide treatment'), status: risk.treatment?.option ? 'done' : above ? 'alert' : ih ? 'todo' : 'todo', note: above && !risk.treatment?.option ? t('Above risk appetite') : '' });
   if (risk.treatment?.option) {
-    const overdue = risk.treatment.due && risk.treatment.due < today() && risk.status !== 'closed';
+    const overdue = treatmentOverdue(risk);
     const acts = (risk.treatment.actions ?? []).filter((a) => a.status !== 'cancelled');
     const lateActs = acts.filter((a) => a.status !== 'done' && a.due && a.due < today());
     const planned = risk.treatment.plan || acts.length;
@@ -49,6 +56,15 @@ export function riskTasks(risk, method, t = EN) {
       note: lateActs.length ? t.n(lateActs.length, '{n} action overdue', '{n} actions overdue') : overdue ? t('Due {date}', { date: day(t, risk.treatment.due) }) : acts.length ? t('{done} of {n} done', { done: acts.filter((a) => a.status === 'done').length, n: acts.length }) : '',
     });
     tasks.push({ id: 'residual', label: t('Assess residual risk'), status: resultOf(risk, 'residual') ? 'done' : 'todo' });
+  }
+  const acc = acceptanceOf(risk, method, { strategy: strategyOfOption(risk.treatment?.option) });
+  if (acc.needed) {
+    tasks.push({
+      id: 'acceptance',
+      label: t('Get the acceptance approved'),
+      status: acc.valid ? 'done' : acc.state === 'requested' ? 'todo' : 'alert',
+      note: acc.valid ? t('Until {date}', { date: day(t, risk.acceptance.until) }) : acc.state === 'requested' ? t('Waiting for approval') : t('Reason, end date and approval needed'),
+    });
   }
   const overdueReview = risk.review_date && risk.review_date < today() && risk.status !== 'closed';
   tasks.push({
@@ -217,7 +233,7 @@ export function registerMap(reg, risks, t = EN) {
                 children: rs.map((r) => {
                   const acts = (r.treatment.actions ?? []).filter((a) => a.status !== 'cancelled');
                   const late = (a) => a.status !== 'done' && a.due && a.due < today0;
-                  const overdue = (r.treatment.due && r.treatment.due < today0 && r.status !== 'closed') || acts.some(late);
+                  const overdue = treatmentOverdue(r) || acts.some(late);
                   return {
                     ...node(r),
                     id: `ow-${ownerId(owner)}-${r.id}`,
@@ -351,7 +367,7 @@ export function riskMap(risk, reg, others = [], t = EN) {
                 ...acts.map((a) => ({ id: `tr-a-${a.id}`, label: short(a.title, 40), note: [a.owner, a.due ? t('Due {date}', { date: day(t, a.due) }) : ''].filter(Boolean).join(' · ') || undefined, status: a.status === 'done' ? 'done' : a.due && a.due < today0 ? 'alert' : 'todo' })),
                 ...(acts.length && !risk.treatment.plan ? [] : [{ id: 'tr-plan', label: risk.treatment.plan ? t('Actions: {plan}', { plan: short(risk.treatment.plan, 34) }) : t('Describe the actions'), note: risk.treatment.plan, status: risk.treatment.plan ? 'done' : 'todo' }]),
                 { id: 'tr-owner', label: t('Action owner: {name}', { name: risk.treatment.owner || risk.owner || '—' }), status: risk.treatment.owner || risk.owner ? 'done' : 'warn' },
-                { id: 'tr-due', label: risk.treatment.due ? t('Due {date}', { date: day(t, risk.treatment.due) }) : t('Set a due date'), status: !risk.treatment.due ? 'todo' : risk.treatment.due < today0 && risk.status !== 'closed' ? 'alert' : 'done' },
+                { id: 'tr-due', label: risk.treatment.due ? t('Due {date}', { date: day(t, risk.treatment.due) }) : t('Set a due date'), status: !risk.treatment.due ? 'todo' : treatmentOverdue(risk) ? 'alert' : 'done' },
               ]
             : c.treatment.options.map((o) => ({ id: `tro-${o.id}`, label: o.label, note: o.description }))),
         ],

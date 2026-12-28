@@ -1,21 +1,25 @@
+import { TOKEN_MODES } from '../../core/api-doc.js';
 import crypto from 'node:crypto';
 import { HttpError } from '../http.js';
+import { DIRECTORY_MODES } from '../visibility.js';
 import { GLOBAL_ROLES, REGISTER_ROLES, DEFAULT_SECURITY } from '../iam/iam.js';
 import { passwordProblems, hashPassword } from '../iam/crypto.js';
 import { LDAP_PRESETS, ldapTest, ldapAuthenticate } from '../iam/ldap.js';
 import { OIDC_PRESETS, oidcTest } from '../iam/oidc.js';
+import { SAML_PRESETS, readCertificates, readMetadata, samlTest } from '../iam/saml.js';
 import { makeT, localize } from '../../core/i18n.js';
+import { sameServer } from '../net.js';
 
-const SECRET_FIELDS = { ldap: ['bindPassword'], oidc: ['clientSecret'] };
+export const SECRET_FIELDS = { ldap: ['bindPassword'], oidc: ['clientSecret'], saml: [] };
 const MASK = '••••••••';
 
-function maskProvider(p) {
+export function maskProvider(p) {
   const config = { ...p.config };
   for (const k of SECRET_FIELDS[p.type] ?? []) if (config[k]) config[k] = MASK;
   return { ...p, config };
 }
 
-function cleanProviderConfig(type, input, previous = {}) {
+export function cleanProviderConfig(type, input, previous = {}) {
   const str = (v, n = 2000) => String(v ?? '').trim().slice(0, n);
   const mappings = (Array.isArray(input.groupMappings) ? input.groupMappings : [])
     .map((m) => ({ match: str(m.match, 500), role: GLOBAL_ROLES[m.role] ? m.role : '', groupId: str(m.groupId, 100) }))
@@ -28,7 +32,12 @@ function cleanProviderConfig(type, input, previous = {}) {
     linkByEmail: Boolean(input.linkByEmail),
     groupMappings: mappings,
   };
-  const keepSecret = (k) => (input[k] && input[k] !== MASK ? String(input[k]) : previous[k] ?? '');
+  // A stored secret was given for one server: after a change of address it must be typed again.
+  const keepSecret = (k, address, before) => {
+    if (input[k] && input[k] !== MASK) return String(input[k]);
+    if (input[k] && previous[k] && !sameServer(address, before)) throw new HttpError(400, 'The server address changed: enter the password or secret again. A saved one is only sent to the server it was given for.');
+    return input[k] === '' ? '' : previous[k] ?? '';
+  };
   if (type === 'ldap') {
     const url = str(input.url, 300);
     if (!/^ldaps?:\/\/[^\s/]+/i.test(url)) throw new HttpError(400, 'Directory URL must look like ldaps://dc01.corp.local:636');
@@ -41,7 +50,7 @@ function cleanProviderConfig(type, input, previous = {}) {
       rejectUnauthorized: input.rejectUnauthorized !== false,
       caCert: str(input.caCert, 20000),
       bindDn: str(input.bindDn, 500),
-      bindPassword: keepSecret('bindPassword'),
+      bindPassword: keepSecret('bindPassword', url, previous.url),
       baseDn: str(input.baseDn, 500),
       groupBaseDn: str(input.groupBaseDn, 500),
       userFilter: str(input.userFilter, 1000),
@@ -56,6 +65,24 @@ function cleanProviderConfig(type, input, previous = {}) {
       },
     };
   }
+  if (type === 'saml') {
+    const read = (fn) => {
+      try {
+        return fn();
+      } catch (e) {
+        throw new HttpError(400, e.msg ?? e.message);
+      }
+    };
+    // The metadata of the provider, when pasted, fills the three values it holds.
+    const from = str(input.metadata, 500_000) ? read(() => readMetadata(input.metadata)) : {};
+    const ssoUrl = from.ssoUrl || str(input.ssoUrl, 1000);
+    const idpEntityId = from.idpEntityId || str(input.idpEntityId, 1000);
+    const certificates = read(() => readCertificates(from.certificates || str(input.certificates, 50_000))).join('\n');
+    if (!/^https:\/\/[^\s/]+/i.test(ssoUrl) && !/^http:\/\/(localhost|127\.0\.0\.1)[:/]/i.test(ssoUrl)) throw new HttpError(400, 'The sign-in address of the provider must be an https:// URL');
+    if (!idpEntityId || !certificates) throw new HttpError(400, 'Paste the metadata of the provider, or enter its identifier and its signing certificate');
+    const claim = (k) => str(input.claims?.[k], 300);
+    return { ...common, linkByEmail: false, ssoUrl, idpEntityId, certificates, spEntityId: str(input.spEntityId, 1000), claims: { username: claim('username'), email: claim('email'), name: claim('name'), groups: claim('groups'), id: claim('id') } };
+  }
   const issuer = str(input.issuer, 300).replace(/\/+$/, '');
   if (!/^https:\/\/[^\s]+$/i.test(issuer) && !/^http:\/\/(localhost|127\.0\.0\.1)/i.test(issuer)) throw new HttpError(400, 'The issuer must be an https:// URL');
   if (issuer.includes('<')) throw new HttpError(400, 'Replace the <placeholder> in the issuer URL with your own value');
@@ -64,7 +91,7 @@ function cleanProviderConfig(type, input, previous = {}) {
     ...common,
     issuer,
     clientId: str(input.clientId, 300),
-    clientSecret: keepSecret('clientSecret'),
+    clientSecret: keepSecret('clientSecret', issuer, previous.issuer),
     tokenAuthMethod: input.tokenAuthMethod === 'client_secret_basic' ? 'client_secret_basic' : 'client_secret_post',
     scopes: str(input.scopes, 300) || 'openid profile email',
     prompt: ['login', 'select_account', 'consent', ''].includes(input.prompt) ? input.prompt : '',
@@ -97,6 +124,8 @@ export function adminRoutes(router, ctx) {
       registerRoles: localized(REGISTER_ROLES, t),
       ldapPresets: localized(LDAP_PRESETS, t),
       oidcPresets: localized(OIDC_PRESETS, t),
+      samlPresets: localized(SAML_PRESETS, t),
+      samlBase: `${ctx.publicUrl(req)}/api/auth/saml/`,
       callbackBase: `${ctx.publicUrl(req)}/api/auth/oidc/`,
     };
   });
@@ -138,7 +167,10 @@ export function adminRoutes(router, ctx) {
       if (b.disabled && u.id === auth.user.id) throw new HttpError(400, 'You cannot disable your own account');
       if (b.disabled && u.role === 'admin' && store.countAdmins() <= 1) throw new HttpError(400, 'Keep at least one active administrator');
       fields.disabled = b.disabled ? 1 : 0;
-      if (b.disabled) store.deleteUserSessions(u.id);
+      if (b.disabled) {
+        store.deleteUserSessions(u.id);
+        ctx.events.sweep();
+      }
     }
     if (u.source === 'local') {
       if (typeof b.displayName === 'string' && b.displayName.trim()) fields.display_name = b.displayName.trim().slice(0, 120);
@@ -158,6 +190,8 @@ export function adminRoutes(router, ctx) {
     if (problems.length) throw passwordError(req, auth, problems);
     store.updateUser(u.id, { password_hash: hashPassword(b.password), must_change_password: 1 });
     store.deleteUserSessions(u.id);
+    ctx.tokens.revokeAll(u.id);
+    ctx.events.sweep();
     audit(auth, 'user', u.id, 'password-reset');
     return { ok: true };
   });
@@ -169,12 +203,13 @@ export function adminRoutes(router, ctx) {
     if (u.role === 'admin' && store.countAdmins() <= 1) throw new HttpError(400, 'Keep at least one active administrator');
     store.db.prepare("DELETE FROM register_members WHERE principal_type = 'user' AND principal_id = ?").run(u.id);
     store.deleteUser(u.id);
+    ctx.events.sweep();
     audit(auth, 'user', u.id, 'delete', u.display_name);
     return { ok: true };
   });
 
   // ----- groups -----
-  router.get('/api/admin/groups', { auth: 'user' }, () => store.listGroups()); // needed by sharing dialogs
+  router.get('/api/admin/groups', A, () => store.listGroups());
   router.post('/api/admin/groups', A, async ({ auth, body }) => {
     const b = await body();
     const name = String(b.name ?? '').trim().slice(0, 100);
@@ -214,7 +249,7 @@ export function adminRoutes(router, ctx) {
   router.get('/api/admin/providers', A, () => store.listProviders().map(maskProvider));
   router.post('/api/admin/providers', A, async ({ auth, body }) => {
     const b = await body();
-    if (!['ldap', 'oidc'].includes(b.type)) throw new HttpError(400, 'Type must be ldap or oidc');
+    if (!['ldap', 'oidc', 'saml'].includes(b.type)) throw new HttpError(400, 'Type must be ldap, oidc or saml');
     const name = String(b.name ?? '').trim().slice(0, 100);
     if (!name) throw new HttpError(400, 'A name is required');
     const id = `${b.type}-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'idp'}-${crypto.randomBytes(2).toString('hex')}`;
@@ -248,6 +283,10 @@ export function adminRoutes(router, ctx) {
     if (!p) throw new HttpError(404, 'Provider not found');
     const b = await body();
     try {
+      if (p.type === 'saml') {
+        const r = samlTest(p.config);
+        return { ...r, message: localize(lang, r.message) };
+      }
       if (p.type === 'oidc') {
         const r = await oidcTest(p.config);
         return { ...r, message: localize(lang, r.message) };
@@ -281,6 +320,8 @@ export function adminRoutes(router, ctx) {
       allowLocalLogin: b.allowLocalLogin !== false,
       maxFailedLogins: num(b.maxFailedLogins, 3, 20, DEFAULT_SECURITY.maxFailedLogins),
       lockoutMinutes: num(b.lockoutMinutes, 1, 1440, DEFAULT_SECURITY.lockoutMinutes),
+      apiTokens: Object.hasOwn(TOKEN_MODES, String(b.apiTokens)) ? b.apiTokens : iam.security().apiTokens,
+      directory: DIRECTORY_MODES.includes(b.directory) ? b.directory : iam.security().directory,
     };
     store.setSetting('security', s, auth.user.id);
     return s;

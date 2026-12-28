@@ -292,7 +292,7 @@ export default {
   'How many risks sit at each level': 'Combien de risques à chaque niveau',
   Trend: 'Tendance',
   'Open risks and risks above appetite, day by day': 'Risques ouverts et au-dessus de l’appétence, jour après jour',
-  'The history starts today: G-Risk keeps one record a day. Come back tomorrow to see the trend.': 'L’historique commence aujourd’hui : G-Risk garde un relevé par jour. Revenez demain pour voir la tendance.',
+  'The history starts today: CYPHER-Risk keeps one record a day. Come back tomorrow to see the trend.': 'L’historique commence aujourd’hui : CYPHER-Risk garde un relevé par jour. Revenez demain pour voir la tendance.',
   'Today: {open} open risks, {above} above appetite.': 'Aujourd’hui : {open} risques ouverts, dont {above} au-dessus de l’appétence.',
   '{label}: from {a} to {b}': '{label} : de {a} à {b}',
   'Show as a table': 'Afficher en tableau',

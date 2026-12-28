@@ -1,0 +1,52 @@
+{
+ "format": "cypher-risk-library/1",
+ "id": "cis-8",
+ "name": {
+  "en": "CIS Controls v8.1",
+  "fr": "CIS Controls v8.1"
+ },
+ "version": "1.0.0",
+ "frameworks": [
+  {
+   "id": "cis-8",
+   "name": {
+    "en": "CIS Controls v8.1",
+    "fr": "CIS Controls v8.1"
+   },
+   "reference": "CIS Critical Security Controls v8.1",
+   "note": {
+    "en": "The 18 controls by number, with short labels written for CYPHER-Risk.",
+    "fr": "Les 18 mesures par numéro, avec des libellés courts rédigés pour CYPHER-Risk."
+   },
+   "groups": [
+    {
+     "id": "CIS",
+     "name": {
+      "en": "Controls",
+      "fr": "Mesures"
+     },
+     "items": [
+      { "id": "CIS 1", "title": { "en": "Know your equipment", "fr": "Connaître ses équipements" }, "controls": ["sec-asset-inventory"] },
+      { "id": "CIS 2", "title": { "en": "Know your software", "fr": "Connaître ses logiciels" }, "controls": ["sec-asset-inventory", "res-obsolescence"] },
+      { "id": "CIS 3", "title": { "en": "Protect data", "fr": "Protéger les données" }, "controls": ["data-classification", "data-encryption", "data-retention", "data-dlp"] },
+      { "id": "CIS 4", "title": { "en": "Configure systems safely", "fr": "Configurer les systèmes de façon sûre" }, "controls": ["sec-hardening", "sec-mdm"] },
+      { "id": "CIS 5", "title": { "en": "Manage accounts", "fr": "Gérer les comptes" }, "controls": ["iam-access-review", "ppl-joiner-leaver"] },
+      { "id": "CIS 6", "title": { "en": "Manage access", "fr": "Gérer les accès" }, "controls": ["iam-mfa", "iam-least-privilege", "iam-pam"] },
+      { "id": "CIS 7", "title": { "en": "Find and fix vulnerabilities", "fr": "Trouver et corriger les vulnérabilités" }, "controls": ["sec-patch", "sec-testing"] },
+      { "id": "CIS 8", "title": { "en": "Keep and review logs", "fr": "Conserver et revoir les journaux" }, "controls": ["sec-logging"] },
+      { "id": "CIS 9", "title": { "en": "Protect email and browsers", "fr": "Protéger la messagerie et les navigateurs" }, "controls": ["sec-email", "sec-web-filter"] },
+      { "id": "CIS 10", "title": { "en": "Stop malware", "fr": "Arrêter les logiciels malveillants" }, "controls": ["sec-edr"] },
+      { "id": "CIS 11", "title": { "en": "Recover data", "fr": "Récupérer les données" }, "controls": ["data-backup"] },
+      { "id": "CIS 12", "title": { "en": "Manage network equipment", "fr": "Gérer les équipements réseau" }, "controls": ["sec-segmentation"] },
+      { "id": "CIS 13", "title": { "en": "Watch and defend the network", "fr": "Surveiller et défendre le réseau" }, "controls": ["sec-soc"] },
+      { "id": "CIS 14", "title": { "en": "Train people", "fr": "Former les personnes" }, "controls": ["ppl-awareness"] },
+      { "id": "CIS 15", "title": { "en": "Manage service providers", "fr": "Gérer les prestataires" }, "controls": ["tp-due-diligence", "tp-monitoring"] },
+      { "id": "CIS 16", "title": { "en": "Secure applications", "fr": "Sécuriser les applications" }, "controls": ["sec-sdlc", "sec-waf"] },
+      { "id": "CIS 17", "title": { "en": "Respond to incidents", "fr": "Répondre aux incidents" }, "controls": ["res-incident-response"] },
+      { "id": "CIS 18", "title": { "en": "Test by attacking", "fr": "Tester en attaquant" }, "controls": ["sec-testing"] }
+     ]
+    }
+   ]
+  }
+ ]
+}

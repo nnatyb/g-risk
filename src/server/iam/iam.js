@@ -1,5 +1,5 @@
 // Identity & access management: roles, permissions, sessions, sign-in and provisioning.
-import { hashPassword, verifyPassword, DUMMY_HASH, newToken, hashToken, randomId, verifyTotp } from './crypto.js';
+import { hashPassword, checkPassword, DUMMY_HASH, newToken, hashToken, randomId, verifyTotp } from './crypto.js';
 import { ldapAuthenticate } from './ldap.js';
 import { L, N_ } from '../../core/i18n.js';
 
@@ -12,6 +12,7 @@ export const GLOBAL_ROLES = {
 
 export const REGISTER_ROLES = {
   viewer: { rank: 1, label: N_('Viewer'), description: N_('Reads the register, its reports and mind maps; can comment.') },
+  approver: { rank: 1.5, label: N_('Approver'), description: N_('Reads the register, decides on the acceptance of risks above appetite and checks finished actions. Cannot change the risks.') },
   contributor: { rank: 2, label: N_('Contributor'), description: N_('Adds risks and edits the risks they own or are assigned.') },
   editor: { rank: 3, label: N_('Editor'), description: N_('Edits every risk and the register summary.') },
   owner: { rank: 4, label: N_('Owner'), description: N_('Everything, plus sharing and deleting the register.') },
@@ -24,7 +25,17 @@ export const DEFAULT_SECURITY = {
   allowLocalLogin: true,
   maxFailedLogins: 5,
   lockoutMinutes: 15,
+  // 'shared': people find those who share a register or group with them; 'everyone': they find everybody.
+  directory: 'shared',
+  // Who may create access tokens for other tools: 'off', 'managers' (and administrators) or 'everyone'.
+  apiTokens: 'managers',
 };
+
+// Longer names or passwords are refused before any work is done or stored.
+const MAX_USERNAME = 200;
+const MAX_PASSWORD = 1000;
+// Failed sign-ins allowed from one address, all names together, before it has to wait.
+const ADDRESS_FAILURES = 100;
 
 export class AuthError extends Error {
   constructor(status, message) {
@@ -34,13 +45,19 @@ export class AuthError extends Error {
   }
 }
 
-export const COOKIE = 'grisk_sid';
+export const COOKIE = 'cypher_risk_sid';
 
 export function parseCookies(header = '') {
   const out = {};
   for (const part of header.split(';')) {
     const i = part.indexOf('=');
-    if (i > 0) out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+    if (i <= 0) continue;
+    const raw = part.slice(i + 1).trim();
+    try {
+      out[part.slice(0, i).trim()] = decodeURIComponent(raw);
+    } catch {
+      out[part.slice(0, i).trim()] = raw; // badly encoded, perhaps on purpose: never a reason to fail
+    }
   }
   return out;
 }
@@ -77,22 +94,31 @@ export class Iam {
     return `${ip}|${String(username).toLowerCase()}`;
   }
   checkLock(ip, username) {
-    const f = this.failures.get(this.#limitKey(ip, username));
-    if (f?.until && f.until > Date.now()) {
+    const locks = [this.#limitKey(ip, username), this.#addressKey(ip)].map((k) => this.failures.get(k));
+    const f = locks.find((x) => x?.until > Date.now());
+    if (f) {
       throw new AuthError(429, L('Too many failed attempts. Try again in {n} minute(s).', { n: Math.ceil((f.until - Date.now()) / 60000) }));
     }
   }
   recordFailure(ip, username) {
     const s = this.security();
-    const k = this.#limitKey(ip, username);
-    const f = this.failures.get(k) ?? { count: 0 };
-    f.count++;
-    if (f.count >= s.maxFailedLogins) {
-      f.until = Date.now() + s.lockoutMinutes * 60000;
+    this.#count(this.#limitKey(ip, username), s.maxFailedLogins, s.lockoutMinutes);
+    this.#count(this.#addressKey(ip), ADDRESS_FAILURES, s.lockoutMinutes);
+  }
+  #addressKey = (ip) => `${ip}|`;
+  // Failures are forgotten once the lockout time has passed without reaching the limit.
+  #count(key, max, minutes) {
+    const now = Date.now();
+    let f = this.failures.get(key);
+    if (!f || f.since + minutes * 60000 < now) f = { count: 0, since: now };
+    if (++f.count >= max) {
+      f.until = now + minutes * 60000;
       f.count = 0;
+      f.since = now;
     }
-    this.failures.set(k, f);
-    if (this.failures.size > 10000) this.failures.clear();
+    this.failures.delete(key); // the entries used last are kept longest
+    this.failures.set(key, f);
+    if (this.failures.size > 10000) this.failures.delete(this.failures.keys().next().value);
   }
   clearFailures(ip, username) {
     this.failures.delete(this.#limitKey(ip, username));
@@ -130,7 +156,14 @@ export class Iam {
   readSession(req) {
     const token = parseCookies(req.headers.cookie)[COOKIE];
     if (!token) return null;
-    const tokenHash = hashToken(token);
+    const found = this.findSession(hashToken(token));
+    // Avoid a write on every request: refresh last_seen at most once a minute.
+    if (found && Date.now() - new Date(found.session.last_seen).getTime() > 60000) this.store.touchSession(found.tokenHash);
+    return found;
+  }
+
+  // A session that is still valid, with its user. Expired sessions and those of disabled users are deleted.
+  findSession(tokenHash) {
     const session = this.store.getSession(tokenHash);
     if (!session) return null;
     const s = this.security();
@@ -144,8 +177,6 @@ export class Iam {
       this.store.deleteSession(tokenHash);
       return null;
     }
-    // Avoid a write on every request: refresh last_seen at most once a minute.
-    if (Date.now() - new Date(session.last_seen).getTime() > 60000) this.store.touchSession(tokenHash);
     return { user, session, tokenHash };
   }
 
@@ -154,7 +185,9 @@ export class Iam {
     const ip = clientIp(req);
     const uname = String(username ?? '').trim();
     if (!uname || !password) throw new AuthError(400, 'Enter your username and password');
+    if (uname.length > MAX_USERNAME || String(password).length > MAX_PASSWORD) throw new AuthError(400, 'Incorrect username or password');
     this.checkLock(ip, uname);
+    const check = { address: ip, before: () => this.checkLock(ip, uname) };
     const s = this.security();
     let user = null;
     try {
@@ -162,9 +195,9 @@ export class Iam {
       const ldapProviders = this.store.listProviders().filter((p) => p.type === 'ldap' && p.enabled);
       if (!providerId && existing?.source === 'local') {
         if (!s.allowLocalLogin && existing.role !== 'admin') throw new AuthError(401, 'Local accounts are disabled. Sign in with your organization account.');
-        user = verifyPassword(password, existing.password_hash) ? existing : null;
+        user = (await checkPassword(password, existing.password_hash, check)) ? existing : null;
       } else {
-        verifyPassword(password, DUMMY_HASH); // equalize timing
+        await checkPassword(password, DUMMY_HASH, check); // equalize timing
         const candidates = providerId
           ? ldapProviders.filter((p) => p.id === providerId)
           : existing?.source?.startsWith('ldap:')
@@ -182,7 +215,7 @@ export class Iam {
         }
       }
     } catch (e) {
-      if (e instanceof AuthError && e.status !== 401) throw e;
+      if (e.status && e.status !== 401) throw e;
       user = null;
     }
     if (!user || user.disabled) {
@@ -208,11 +241,14 @@ export class Iam {
   verifyMfa(ctx, code, req) {
     const ip = clientIp(req);
     this.checkLock(ip, `mfa:${ctx.user.id}`);
-    if (!ctx.user.mfa_secret || !verifyTotp(ctx.user.mfa_secret, code)) {
+    const step = ctx.user.mfa_secret ? verifyTotp(ctx.user.mfa_secret, code, { after: ctx.user.mfa_step ?? 0 }) : 0;
+    if (!step) {
       this.recordFailure(ip, `mfa:${ctx.user.id}`);
+      this.store.audit({ userId: ctx.user.id, entity: 'auth', entityId: ctx.user.id, action: 'mfa-failed', summary: ip });
       throw new AuthError(401, 'That code is not valid. Check the time on your phone and try again.');
     }
     this.clearFailures(ip, `mfa:${ctx.user.id}`);
+    this.store.updateUser(ctx.user.id, { mfa_step: step });
     this.store.clearMfaPending(ctx.tokenHash);
     this.store.audit({ userId: ctx.user.id, entity: 'auth', entityId: ctx.user.id, action: 'login-mfa' });
   }
@@ -224,7 +260,7 @@ export class Iam {
     const norm = (s) => String(s).trim().toLowerCase();
     const external = new Set(profile.groups.map(norm));
     const rules = (cfg.groupMappings ?? []).filter((r) => r.match && external.has(norm(r.match)));
-    if (cfg.requireGroup && !rules.length) throw new AuthError(403, 'Your account is not in a group that has access to G-Risk.');
+    if (cfg.requireGroup && !rules.length) throw new AuthError(403, 'Your account is not in a group that has access to CYPHER-Risk.');
     const mappedRole = rules
       .map((r) => r.role)
       .filter((r) => GLOBAL_ROLES[r])
@@ -233,12 +269,14 @@ export class Iam {
     const groupIds = [...new Set(rules.map((r) => r.groupId).filter((g) => g && this.store.getGroup(g)))];
 
     let user = this.store.getUserByExternal(source, profile.externalId);
-    if (!user && cfg.linkByEmail && profile.email) {
-      const byEmail = this.store.getUserByEmail(profile.email);
-      if (byEmail && byEmail.source === source) user = byEmail;
+    // Only an account nobody has signed in to yet (restored from a backup, say), and only for an address the
+    // provider has checked: otherwise whoever enters someone's address in their profile would get the account.
+    if (!user && cfg.linkByEmail && profile.email && profile.emailVerified) {
+      const byEmail = this.store.getUserByEmail(profile.email, source);
+      if (byEmail && !byEmail.external_id) user = byEmail;
     }
     if (!user) {
-      if (cfg.autoProvision === false) throw new AuthError(403, 'Your account has not been enabled in G-Risk yet. Ask an administrator.');
+      if (cfg.autoProvision === false) throw new AuthError(403, 'Your account has not been enabled in CYPHER-Risk yet. Ask an administrator.');
       let username = profile.username;
       if (this.store.getUserByUsername(username)) username = `${profile.username}@${provider.id}`;
       user = this.store.createUser({
@@ -253,7 +291,7 @@ export class Iam {
       });
       this.store.audit({ userId: user.id, entity: 'user', entityId: user.id, action: 'provisioned', summary: `${user.display_name} via ${provider.name}` });
     } else {
-      const fields = { email: profile.email || user.email, display_name: profile.displayName || user.display_name };
+      const fields = { email: profile.email || user.email, display_name: profile.displayName || user.display_name, external_id: user.external_id ?? profile.externalId };
       if (user.role_source === 'idp') fields.role = role;
       user = this.store.updateUser(user.id, fields);
     }
@@ -296,6 +334,11 @@ export class Iam {
     return Boolean(role) && REGISTER_ROLES[role].rank >= REGISTER_ROLES[needed].rank;
   }
 
+  /** Who decides on acceptances: owners, administrators and approvers, whatever other role a group gives them. */
+  canApprove(user, registerId) {
+    return this.registerRole(user, registerId) === 'owner' || this.store.memberRoles(user.id).some((r) => r.register_id === registerId && r.role === 'approver');
+  }
+
   canEditRisk(user, role, risk) {
     if (this.atLeast(role, 'editor')) return true;
     if (role !== 'contributor') return false;
@@ -307,9 +350,9 @@ export class Iam {
   }
 }
 
-// Behind a trusted reverse proxy (GRISK_TRUST_PROXY=1) the real client is the last X-Forwarded-For hop.
+// Behind a trusted reverse proxy (CYPHER_RISK_TRUST_PROXY=1) the real client is the last X-Forwarded-For hop.
 export function clientIp(req) {
-  if (process.env.GRISK_TRUST_PROXY === '1' && req.headers['x-forwarded-for']) {
+  if (process.env.CYPHER_RISK_TRUST_PROXY === '1' && req.headers['x-forwarded-for']) {
     return String(req.headers['x-forwarded-for']).split(',').at(-1).trim();
   }
   return req.socket?.remoteAddress ?? '';

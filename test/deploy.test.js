@@ -14,11 +14,11 @@ import { renderEnv } from '../scripts/setup.mjs';
 const ROOT = path.resolve(import.meta.dirname, '..');
 
 test('temporary certificate covers its names and works for HTTPS', async () => {
-  const { cert, key } = createSelfSignedCertificate({ names: ['grisk.corp.local', 'grisk', '10.0.0.25'] });
+  const { cert, key } = createSelfSignedCertificate({ names: ['cypher-risk.corp.local', 'cypher-risk', '10.0.0.25'] });
   const x = new crypto.X509Certificate(cert);
   assert.ok(x.verify(x.publicKey), 'self-signature verifies');
-  assert.equal(x.checkHost('grisk.corp.local'), 'grisk.corp.local');
-  assert.equal(x.checkHost('grisk'), 'grisk');
+  assert.equal(x.checkHost('cypher-risk.corp.local'), 'cypher-risk.corp.local');
+  assert.equal(x.checkHost('cypher-risk'), 'cypher-risk');
   assert.equal(x.checkIP('10.0.0.25'), '10.0.0.25');
   assert.equal(x.checkHost('other.corp.local'), undefined);
   assert.equal(x.ca, false);
@@ -31,7 +31,7 @@ test('temporary certificate covers its names and works for HTTPS', async () => {
   try {
     const body = await new Promise((resolve, reject) => {
       https
-        .get({ hostname: 'grisk.corp.local', port: srv.address().port, ca: cert, lookup: (h, o, cb) => (o?.all ? cb(null, [{ address: '127.0.0.1', family: 4 }]) : cb(null, '127.0.0.1', 4)) }, (res) => {
+        .get({ hostname: 'cypher-risk.corp.local', port: srv.address().port, ca: cert, lookup: (h, o, cb) => (o?.all ? cb(null, [{ address: '127.0.0.1', family: 4 }]) : cb(null, '127.0.0.1', 4)) }, (res) => {
           let b = '';
           res.on('data', (d) => (b += d));
           res.on('end', () => resolve(b));
@@ -46,46 +46,46 @@ test('temporary certificate covers its names and works for HTTPS', async () => {
 
 test('setup writes settings that match each choice', () => {
   const personal = parseEnv(renderEnv({ mode: 'personal', port: 4380 }));
-  assert.equal(personal.GRISK_HOST, '127.0.0.1');
-  assert.equal(personal.GRISK_PUBLIC_URL, undefined);
+  assert.equal(personal.CYPHER_RISK_HOST, '127.0.0.1');
+  assert.equal(personal.CYPHER_RISK_PUBLIC_URL, undefined);
 
-  const own = parseEnv(renderEnv({ mode: 'shared', name: 'grisk.corp.local', port: 443, run: 'windows', https: 'pem', cert: './certs/a.crt', key: './certs/a.key', aliases: ['grisk', '10.0.0.25'] }));
-  assert.equal(own.GRISK_HOST, '0.0.0.0');
-  assert.equal(own.GRISK_PUBLIC_URL, 'https://grisk.corp.local');
-  assert.equal(own.GRISK_ALLOWED_HOSTS, 'grisk,10.0.0.25');
-  assert.equal(own.GRISK_TLS_CERT, './certs/a.crt');
-  assert.equal(own.GRISK_LOG, './data/g-risk.log');
+  const own = parseEnv(renderEnv({ mode: 'shared', name: 'cypher-risk.corp.local', port: 443, run: 'windows', https: 'pem', cert: './certs/a.crt', key: './certs/a.key', aliases: ['cypher-risk', '10.0.0.25'] }));
+  assert.equal(own.CYPHER_RISK_HOST, '0.0.0.0');
+  assert.equal(own.CYPHER_RISK_PUBLIC_URL, 'https://cypher-risk.corp.local');
+  assert.equal(own.CYPHER_RISK_ALLOWED_HOSTS, 'cypher-risk,10.0.0.25');
+  assert.equal(own.CYPHER_RISK_TLS_CERT, './certs/a.crt');
+  assert.equal(own.CYPHER_RISK_LOG, './data/cypher-risk.log');
 
-  const proxy = parseEnv(renderEnv({ mode: 'shared', name: 'grisk.corp.local', port: 4380, run: 'linux', https: 'proxy', aliases: [] }));
-  assert.equal(proxy.GRISK_HOST, '127.0.0.1', 'behind a proxy, G-Risk only listens locally');
-  assert.equal(proxy.GRISK_TRUST_PROXY, '1');
-  assert.equal(proxy.GRISK_PUBLIC_URL, 'https://grisk.corp.local');
+  const proxy = parseEnv(renderEnv({ mode: 'shared', name: 'cypher-risk.corp.local', port: 4380, run: 'linux', https: 'proxy', aliases: [] }));
+  assert.equal(proxy.CYPHER_RISK_HOST, '127.0.0.1', 'behind a proxy, CYPHER-Risk only listens locally');
+  assert.equal(proxy.CYPHER_RISK_TRUST_PROXY, '1');
+  assert.equal(proxy.CYPHER_RISK_PUBLIC_URL, 'https://cypher-risk.corp.local');
 
-  const trial = parseEnv(renderEnv({ mode: 'shared', name: 'grisk', port: 4380, run: 'docker', https: 'none', aliases: [] }));
-  assert.equal(trial.GRISK_PUBLIC_URL, 'http://grisk:4380');
-  assert.equal(trial.GRISK_LOG, undefined, 'Docker keeps its own logs');
+  const trial = parseEnv(renderEnv({ mode: 'shared', name: 'cypher-risk', port: 4380, run: 'docker', https: 'none', aliases: [] }));
+  assert.equal(trial.CYPHER_RISK_PUBLIC_URL, 'http://cypher-risk:4380');
+  assert.equal(trial.CYPHER_RISK_LOG, undefined, 'Docker keeps its own logs');
 });
 
 test('guided setup runs without questions and its check passes', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'g-risk-setup-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cypher-risk-setup-'));
   try {
-    for (const p of ['scripts', 'src', 'g-risk.env.example', 'package.json']) fs.cpSync(path.join(ROOT, p), path.join(dir, p), { recursive: true });
+    for (const p of ['scripts', 'src', 'cypher-risk.env.example', 'package.json']) fs.cpSync(path.join(ROOT, p), path.join(dir, p), { recursive: true });
     const run = (...args) => spawnSync(process.execPath, ['scripts/setup.mjs', ...args], { cwd: dir, encoding: 'utf8' });
-    const r = run('--mode', 'shared', '--name', 'grisk.example.test', '--run', 'linux', '--https', 'selfsigned', '--port', '4999');
+    const r = run('--mode', 'shared', '--name', 'cypher-risk.example.test', '--run', 'linux', '--https', 'selfsigned', '--port', '4999');
     assert.equal(r.status, 0, r.stdout + r.stderr);
-    const env = parseEnv(fs.readFileSync(path.join(dir, 'g-risk.env'), 'utf8'));
-    assert.equal(env.GRISK_PUBLIC_URL, 'https://grisk.example.test:4999');
-    const x = new crypto.X509Certificate(fs.readFileSync(path.join(dir, 'certs', 'grisk.crt')));
-    assert.equal(x.checkHost('grisk.example.test'), 'grisk.example.test');
+    const env = parseEnv(fs.readFileSync(path.join(dir, 'cypher-risk.env'), 'utf8'));
+    assert.equal(env.CYPHER_RISK_PUBLIC_URL, 'https://cypher-risk.example.test:4999');
+    const x = new crypto.X509Certificate(fs.readFileSync(path.join(dir, 'certs', 'cypher-risk.crt')));
+    assert.equal(x.checkHost('cypher-risk.example.test'), 'cypher-risk.example.test');
     assert.match(r.stdout, /Everything looks right/);
 
     // An existing file is kept unless --yes is given.
     assert.equal(run('--mode', 'personal').status, 1);
     assert.equal(run('--mode', 'personal', '--yes').status, 0);
-    assert.ok(fs.existsSync(path.join(dir, 'g-risk.env.bak')));
+    assert.ok(fs.existsSync(path.join(dir, 'cypher-risk.env.bak')));
 
     // The check explains a broken certificate path.
-    fs.appendFileSync(path.join(dir, 'g-risk.env'), 'GRISK_TLS_CERT=./certs/missing.crt\nGRISK_TLS_KEY=./certs/grisk.key\n');
+    fs.appendFileSync(path.join(dir, 'cypher-risk.env'), 'CYPHER_RISK_TLS_CERT=./certs/missing.crt\nCYPHER_RISK_TLS_KEY=./certs/cypher-risk.key\n');
     const bad = run('--check');
     assert.equal(bad.status, 1);
     assert.match(bad.stdout, /Certificate file not found/);
@@ -95,11 +95,11 @@ test('guided setup runs without questions and its check passes', () => {
 });
 
 test('a shared server asks for a one-time setup code before creating the administrator', async () => {
-  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'g-risk-code-'));
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cypher-risk-code-'));
   const port = 5400 + Math.floor(Math.random() * 400);
   const base = `http://127.0.0.1:${port}`;
   // Behind a reverse proxy counts as shared, and keeps the test on 127.0.0.1.
-  const env = { ...process.env, GRISK_PORT: String(port), GRISK_DATA: dataDir, GRISK_TRUST_PROXY: '1', GRISK_HOST: '127.0.0.1', GRISK_LOG: path.join(dataDir, 'g-risk.log') };
+  const env = { ...process.env, CYPHER_RISK_PORT: String(port), CYPHER_RISK_DATA: dataDir, CYPHER_RISK_TRUST_PROXY: '1', CYPHER_RISK_HOST: '127.0.0.1', CYPHER_RISK_LOG: path.join(dataDir, 'cypher-risk.log') };
   const start = async () => {
     const proc = spawn(process.execPath, ['server.js'], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '';
@@ -119,7 +119,7 @@ test('a shared server asks for a one-time setup code before creating the adminis
     proc.kill();
     await exited;
   };
-  const headers = { 'content-type': 'application/json', 'x-grisk': '1' };
+  const headers = { 'content-type': 'application/json', 'x-cypher-risk': '1' };
   const setup = (setupCode) => fetch(`${base}/api/auth/setup`, { method: 'POST', headers, body: JSON.stringify({ username: 'admin', password: 'Correct-Horse-42!', setupCode }) });
 
   let s = await start();
@@ -127,8 +127,8 @@ test('a shared server asks for a one-time setup code before creating the adminis
     const codeFile = path.join(dataDir, 'setup-code.txt');
     const code = fs.readFileSync(codeFile, 'utf8').trim();
     assert.match(code, /^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
-    assert.match(s.out(), new RegExp(code), 'the code is printed when G-Risk starts');
-    assert.match(fs.readFileSync(path.join(dataDir, 'g-risk.log'), 'utf8'), new RegExp(code), 'and written to the log file');
+    assert.match(s.out(), new RegExp(code), 'the code is printed when CYPHER-Risk starts');
+    assert.match(fs.readFileSync(path.join(dataDir, 'cypher-risk.log'), 'utf8'), new RegExp(code), 'and written to the log file');
     assert.equal((await (await fetch(`${base}/api/auth/status`)).json()).setupCodeRequired, true);
 
     assert.equal((await setup(undefined)).status, 403);

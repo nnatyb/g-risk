@@ -15,12 +15,12 @@
 //
 // Shared by the server and the browser; texts are translated with t().
 import { makeT, N_ } from '../i18n.js';
-import { sortedLevels, assess } from '../engine.js';
+import { sortedLevels, assess, unratedAreas } from '../engine.js';
 import { bandsOf } from '../stats.js';
 import { THREATS, DEFAULT_ASSET_CONFIG, mapValue } from '../assets.js';
 import { weaknessesFor } from '../vulns.js';
 import { SCENARIOS, scenarioById, controlById, categoryById, matchScenarios, strategyOfOption, actionStrategy, actionFor, estimateResidual, suggestControls } from './index.js';
-import { WEAKNESSES, PLATFORMS } from './weaknesses.js';
+import { WEAKNESSES, PLATFORMS, weaknessById } from './weaknesses.js';
 import { CONSEQUENCES, IMPACT_AREAS } from './consequences.js';
 
 export { CONSEQUENCES, IMPACT_AREAS };
@@ -30,7 +30,6 @@ export const STAGE_LABEL = { asset: N_('Assets'), weakness: N_('Vulnerabilities'
 export const STAGE_QUESTION = { asset: N_('What is at stake?'), weakness: N_('Why could it happen?'), threat: N_('What could happen?'), consequence: N_('What would it lead to?') };
 
 const threatById = new Map(THREATS.map((x) => [x.id, x]));
-const weaknessById = new Map(WEAKNESSES.map((x) => [x.id, x]));
 const consequenceById = new Map(CONSEQUENCES.map((x) => [x.id, x]));
 const SEV = { critical: 4, high: 3, medium: 2, low: 1 };
 // Categories where the threats are the security threats; elsewhere they are events from the scenario library.
@@ -126,7 +125,7 @@ export function buildGraph({ risk = {}, t = EN, assets = [], weak = null, analys
   const text = `${risk.title ?? ''} ${Object.values(risk.data ?? {}).join(' ')}`.trim();
   const matches = text ? matchScenarios(text, { t, limit: 4, min: 0.2 }).map((m) => m.scenario) : [];
   const likely = [...new Set([own, ...matches].filter(Boolean))];
-  const cat = risk.meta?.category ?? own?.cat ?? matches[0]?.cat ?? null;
+  const cat = risk.meta?.category || own?.cat || matches[0]?.cat || null;
   const likelyThreats = new Set(likely.map((s) => s.threat).filter(Boolean));
 
   // ----- assets -----
@@ -315,19 +314,22 @@ export function suggestRatings(graph, method, { t = EN, criticalityScale = 4 } =
   const cons = of('consequence');
   const why = { likelihood: [], impact: [] };
   let L = null;
+  // Methodologies that rate vulnerability apart (threat × vulnerability × impact): the weaknesses go there.
+  const apart = method.components.factors.some((f) => f.role === 'vulnerability' && f.scale?.type === 'ordinal');
+  const V = apart && weak.length ? (weak.some((w) => w.kev) ? 5 : Math.min(5, 1 + Math.max(...weak.map((w) => SEV[w.sev] ?? 1)))) : null;
   if (weak.length || threats.length) {
     const typical = threats.map((x) => x.likelihood).filter(Boolean);
     L = typical.length ? Math.max(...typical) : 2;
     if (typical.length) why.likelihood.push(t('Typical likelihood of the selected event: {n} of 5', { n: L }));
     const worst = Math.max(0, ...weak.map((w) => SEV[w.sev] ?? 1));
-    L = Math.max(L, [1, 2, 3, 3, 4][worst]);
+    if (!apart) L = Math.max(L, [1, 2, 3, 3, 4][worst]);
     const serious = weak.filter((w) => SEV[w.sev] >= 3).length;
     if (serious) why.likelihood.push(t.n(serious, '{n} serious vulnerability selected', '{n} serious vulnerabilities selected'));
     const kev = weak.filter((w) => w.kev).length;
     if (kev) {
-      L = 5;
+      if (!apart || L < 4) L = apart ? 4 : 5;
       why.likelihood.push(t.n(kev, '{n} vulnerability already exploited by attackers', '{n} vulnerabilities already exploited by attackers'));
-    } else if (weak.length >= 4 && L < 5) {
+    } else if (weak.length >= 4 && L < 5 && !apart) {
       L += 1;
       why.likelihood.push(t('{n} weaknesses add up', { n: weak.length }));
     }
@@ -352,11 +354,13 @@ export function suggestRatings(graph, method, { t = EN, criticalityScale = 4 } =
   for (const f of method.components.factors) {
     if (f.scale?.type === 'range' || !f.scale?.levels?.length) continue;
     if ((f.role === 'likelihood' || f.role === 'occurrence') && L) ratings[f.id] = mapValue(L, 5, f);
+    if (f.role === 'vulnerability' && V) ratings[f.id] = mapValue(V, 5, f);
     if (f.role === 'impact' && I) {
       if (!f.dimensions?.length) ratings[f.id] = mapValue(I, 5, f);
       else {
         const hit = f.dimensions.filter((d) => dimScore.has(d.id));
         ratings[f.id] = Object.fromEntries(hit.length ? hit.map((d) => [d.id, mapValue(dimScore.get(d.id), 5, f)]) : [[(f.dimensions.find((d) => d.id === 'other') ?? f.dimensions[0]).id, mapValue(I, 5, f)]]);
+        for (const d of unratedAreas(f, ratings[f.id])) ratings[f.id][d.id] = sortedLevels(f.scale)[0].value;
       }
     }
   }
@@ -458,19 +462,19 @@ export function serves(control, option) {
  * The methodology's treatment options side by side: what each would change, the controls that suit it, the
  * residual risk estimated with them, and the one that fits this risk best.
  */
-export function compareOptions({ method, ranked, inherent = {}, t = EN } = {}) {
+export function compareOptions({ method, ranked, inherent = {}, t = EN, seed = 'compare' } = {}) {
   const bands = bandsOf(method);
   const rank = (res) => bands.findIndex((b) => b.id === res?.band?.id);
   const appetite = bands.findIndex((b) => b.id === method.components.levels?.appetite);
   const has = Object.keys(inherent).length > 0;
-  const first = has ? assess(method, inherent, { seed: 'compare' }) : null;
+  const first = has ? assess(method, inherent, { seed }) : null;
   const before = first?.complete ? first : null;
   const within = before && appetite >= 0 ? rank(before) <= appetite : null;
   const options = method.components.treatment.options.map((option) => {
     const s = strategyOfOption(option.id);
     const controls = ranked.controls.filter((x) => serves(x.control, option.id)).slice(0, s === 'reduce' ? 6 : 4).map((x) => x.control.id);
     let residual = null;
-    if (before) residual = assess(method, s === 'avoid' ? lowest(method, inherent) : estimateResidual(method, inherent, controls.map((id) => actionFor(controlById.get(id), option.id, t))), { seed: 'compare' });
+    if (before) residual = assess(method, s === 'avoid' ? lowest(method, inherent) : estimateResidual(method, inherent, controls.map((id) => actionFor(controlById.get(id), option.id, t))), { seed });
     const ok = residual?.complete && appetite >= 0 ? rank(residual) <= appetite : null;
     const effort = controls.length ? Math.round(controls.reduce((n, id) => n + controlById.get(id).effort, 0) / controls.length) : s === 'avoid' ? 3 : 0;
     let score = { reduce: 3, likelihood: 2.4, impact: 2.2, transfer: 1.6, avoid: 0.8, accept: 0, pursue: -1 }[s] ?? 0;
@@ -498,7 +502,7 @@ function lowest(method, inputs) {
     const v = inputs?.[f.id];
     if (v === undefined || v === null) continue;
     if (f.scale?.type === 'range') out[f.id] = { min: 0, likely: 0, max: 0 };
-    else if (f.role === 'likelihood' || f.role === 'occurrence') out[f.id] = sortedLevels(f.scale)[0].value;
+    else if (['likelihood', 'occurrence', 'vulnerability'].includes(f.role)) out[f.id] = sortedLevels(f.scale)[0].value;
     else if (f.role === 'impact') {
       const low = sortedLevels(f.scale)[0].value;
       out[f.id] = typeof v === 'object' ? Object.fromEntries(Object.keys(v).map((k) => [k, low])) : low;
@@ -512,6 +516,7 @@ function lowest(method, inputs) {
 const FIELD_STAGE = {
   asset: 'asset', affected_assets: 'asset', supporting_assets: 'asset', critical_asset: 'asset',
   vulnerability: 'weakness', baseline_gaps: 'weakness', cause: 'weakness', drivers: 'weakness',
+  attack_path: 'threat',
   threat: 'threat', threats: 'threat', threat_event: 'threat', event: 'threat', operational_scenario: 'threat',
   consequence: 'consequence', consequences: 'consequence', effect: 'consequence', feared_event: 'consequence', loss_forms: 'consequence',
 };
@@ -540,7 +545,7 @@ export function analysisFields(graph, method, data = {}, previous = {}) {
 
 /** The phase of the methodology where treatment is planned, if it can be recognized. */
 export function treatmentPhase(method) {
-  return method.components.process.phases.find((p) => /treat|reduction|w5|mitigate|respond|optimize|decide|^preventive|p3_strategy|^act$|^accept$/.test(p.id))?.id ?? null;
+  return method.components.process.phases.find((p) => /treat|reduction|w5|mitigate|respond|optimize|decide|^preventive|p3_strategy|^act$|^accept$|^validation$|^manage$/.test(p.id))?.id ?? null;
 }
 
 /**

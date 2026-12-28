@@ -1,7 +1,7 @@
 {
   "id": "iso-27005",
   "name": "ISO/IEC 27005:2022",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "kind": "builtin",
   "reference": "ISO/IEC 27005:2022 Information security, cybersecurity and privacy protection — Guidance on managing information security risks",
   "summary": "Information security risk management supporting an ISO/IEC 27001 ISMS. Asset-based or event-based identification, consequences rated on confidentiality, integrity and availability.",
@@ -9,9 +9,9 @@
   "strengths": ["Direct evidence for ISO/IEC 27001 certification (clauses 6.1.2 and 8.2)", "Supports both asset-based and event-based approaches", "Links treatment to Annex A controls and the Statement of Applicability"],
   "limitations": ["Qualitative by default", "Asset inventories can make assessments long"],
   "fit": {
-    "domain": { "enterprise": 1, "cyber": 3, "engineering": 0, "safety": 0, "project": 0, "general": 1 },
+    "domain": { "enterprise": 1, "cyber": 3, "engineering": 0, "safety": 0, "project": 0, "general": 1, "privacy": 2, "ai": 1, "financial": 1 },
     "quant": { "yes": 1, "unsure": 2, "no": 3 },
-    "alignment": { "iso31000": 2, "iso27001": 3, "nist": 1, "coso": 0, "iec60812": 0, "anssi": 1, "clusif": 1, "none": 1 },
+    "alignment": { "iso31000": 2, "iso27001": 3, "nist": 1, "coso": 0, "iec60812": 0, "anssi": 1, "clusif": 1, "none": 1, "gdpr": 2, "iso42001": 1, "basel": 1 },
     "data": { "low": 2, "medium": 3, "high": 3 },
     "size": { "small": 1, "medium": 3, "large": 3 },
     "effort": { "light": 1, "thorough": 3 }
@@ -24,7 +24,7 @@
         { "id": "analyse", "name": "Risk analysis", "description": "Assess consequences and likelihood, and determine the level of risk." },
         { "id": "evaluate", "name": "Risk evaluation", "description": "Compare with acceptance criteria and prioritize." },
         { "id": "treat", "name": "Risk treatment", "description": "Select options, determine controls, compare with Annex A, produce the SoA and treatment plan." },
-        { "id": "accept", "name": "Risk acceptance", "description": "Risk owners formally accept residual risk." },
+        { "id": "accept", "name": "Risk acceptance", "description": "Risk owners formally accept residual risk. The 2022 edition includes this in risk treatment; it is kept apart here so that it is not missed." },
         { "id": "communicate", "name": "Communication & consultation", "description": "Exchange risk information with stakeholders." },
         { "id": "monitor", "name": "Monitoring & review", "description": "Keep risks and the process up to date." }
       ]
@@ -71,6 +71,7 @@
     "levels": {
       "basis": "normalized",
       "appetite": "medium",
+      "note": "ISO/IEC 27005 asks you to set your own criteria and only gives example scales in an annex. The 1–5 scales, their wording and the level thresholds here are CYPHER-Risk defaults, not those examples.",
       "bands": [
         { "id": "low", "label": "Low", "min": 0, "color": "#2e7d32", "action": "Acceptable; risk owner may retain.", "reviewDays": 365 },
         { "id": "medium", "label": "Medium", "min": 0.2, "color": "#9a6700", "action": "Treat or formally accept.", "reviewDays": 180 },

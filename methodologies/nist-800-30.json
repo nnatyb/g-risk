@@ -9,9 +9,9 @@
   "strengths": ["Rigorous threat-based identification", "Maps directly to NIST RMF and CSF", "Explicit risk lookup table"],
   "limitations": ["Documentation-heavy", "Qualitative scales still need calibration"],
   "fit": {
-    "domain": { "enterprise": 1, "cyber": 3, "engineering": 0, "safety": 0, "project": 0, "general": 1 },
+    "domain": { "enterprise": 1, "cyber": 3, "engineering": 0, "safety": 0, "project": 0, "general": 1, "privacy": 1, "ai": 1, "financial": 0 },
     "quant": { "yes": 1, "unsure": 2, "no": 3 },
-    "alignment": { "iso31000": 0, "iso27001": 1, "nist": 3, "coso": 0, "iec60812": 0, "anssi": 1, "clusif": 1, "none": 1 },
+    "alignment": { "iso31000": 0, "iso27001": 1, "nist": 3, "coso": 0, "iec60812": 0, "anssi": 1, "clusif": 1, "none": 1, "gdpr": 0, "iso42001": 1, "basel": 0 },
     "data": { "low": 2, "medium": 3, "high": 2 },
     "size": { "small": 1, "medium": 2, "large": 3 },
     "effort": { "light": 1, "thorough": 3 }

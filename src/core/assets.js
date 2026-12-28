@@ -163,9 +163,12 @@ export function suggestedThreats(typeIds) {
 // ---------- from assets to a risk ----------
 const levelsOf = (factor) => [...(factor.scale?.levels ?? [])].sort((a, b) => a.value - b.value);
 
-/** Map an asset value (1..scaleSize) onto a factor's ordinal levels, keeping the same proportion. */
+/**
+ * Map an asset value (1..scaleSize) onto a factor's ordinal levels, keeping the same proportion. A level worth
+ * 0 means "does not apply" and would cancel the whole score, so a rated value never maps to it.
+ */
 export function mapValue(value, scaleSize, factor) {
-  const lv = levelsOf(factor);
+  const lv = levelsOf(factor).filter((l) => l.value > 0);
   if (!value || !lv.length || factor.scale?.type === 'range') return null;
   // Linear: the lowest value maps to the lowest level and the highest to the highest.
   const v = Math.min(scaleSize, Math.max(1, value));
@@ -296,7 +299,7 @@ export function guessMapping(headers, config, t = EN) {
   for (const h of headers) {
     const n = norm(h);
     let target = null;
-    // Usual header names, and the column names of G-Risk's own export and template (in the reader's language).
+    // Usual header names, and the column names of CYPHER-Risk's own export and template (in the reader's language).
     for (const tg of IMPORT_TARGETS) if (!used.has(tg.id) && [...tg.aliases, tg.label, t(tg.label)].map(norm).includes(n)) target = tg.id;
     if (!target) {
       for (const c of config.criteria) {
@@ -441,7 +444,7 @@ export function tableToObjects(table) {
   return { headers, rows };
 }
 
-/** A JSON export (G-Risk's own, or a plain list of objects). */
+/** A JSON export (CYPHER-Risk's own, or a plain list of objects). */
 export function parseJsonAssets(text) {
   const doc = JSON.parse(text);
   const list = Array.isArray(doc) ? doc : Array.isArray(doc?.assets) ? doc.assets : null;

@@ -1,0 +1,154 @@
+{
+ "format": "cypher-risk-library/1",
+ "id": "iso-27001",
+ "name": {
+  "en": "ISO/IEC 27001 Annex A",
+  "fr": "ISO/IEC 27001, annexe A"
+ },
+ "version": "1.0.0",
+ "frameworks": [
+  {
+   "id": "iso-27001",
+   "name": {
+    "en": "ISO/IEC 27001 Annex A",
+    "fr": "ISO/IEC 27001, annexe A"
+   },
+   "reference": "ISO/IEC 27001:2022, ISO/IEC 27002:2022",
+   "note": {
+    "en": "The 93 controls by number, with short labels written for CYPHER-Risk. Read the standard for the requirements themselves.",
+    "fr": "Les 93 mesures par numéro, avec des libellés courts rédigés pour CYPHER-Risk. Lisez la norme pour les exigences elles-mêmes."
+   },
+   "groups": [
+    {
+     "id": "A.5",
+     "name": {
+      "en": "Organizational",
+      "fr": "Organisationnelles"
+     },
+     "items": [
+      { "id": "A.5.1", "title": { "en": "Security policies, approved and shared", "fr": "Politiques de sécurité, approuvées et diffusées" }, "controls": ["gov-policy"] },
+      { "id": "A.5.2", "title": { "en": "Who is responsible for security", "fr": "Responsabilités en matière de sécurité" }, "controls": ["gov-roles"] },
+      { "id": "A.5.3", "title": { "en": "Conflicting duties kept apart", "fr": "Séparation des tâches incompatibles" }, "controls": ["cmp-sod"] },
+      { "id": "A.5.4", "title": { "en": "Managers ask for security to be applied", "fr": "La direction demande l’application de la sécurité" }, "controls": ["gov-policy", "gov-board-oversight"] },
+      { "id": "A.5.5", "title": { "en": "Who to contact among the authorities", "fr": "Contacts avec les autorités" }, "controls": ["res-incident-response", "gov-stakeholder"] },
+      { "id": "A.5.6", "title": { "en": "Links with security communities", "fr": "Relations avec les communautés de sécurité" }, "controls": ["sec-soc"] },
+      { "id": "A.5.7", "title": { "en": "Knowledge of current threats", "fr": "Connaissance des menaces actuelles" }, "controls": ["sec-soc"] },
+      { "id": "A.5.8", "title": { "en": "Security in every project", "fr": "La sécurité dans chaque projet" }, "controls": ["gov-project-governance"] },
+      { "id": "A.5.9", "title": { "en": "Inventory of information and equipment", "fr": "Inventaire des informations et des équipements" }, "controls": ["sec-asset-inventory"] },
+      { "id": "A.5.10", "title": { "en": "Rules for using information and equipment", "fr": "Règles d’usage des informations et des équipements" }, "controls": ["gov-policy", "ppl-awareness"] },
+      { "id": "A.5.11", "title": { "en": "Equipment handed back on leaving", "fr": "Restitution du matériel au départ" }, "controls": ["ppl-joiner-leaver"] },
+      { "id": "A.5.12", "title": { "en": "Classification of information", "fr": "Classification des informations" }, "controls": ["data-classification"] },
+      { "id": "A.5.13", "title": { "en": "Marking of information", "fr": "Marquage des informations" }, "controls": ["data-classification"] },
+      { "id": "A.5.14", "title": { "en": "Safe transfer of information", "fr": "Transfert sûr des informations" }, "controls": ["data-encryption", "data-dlp"] },
+      { "id": "A.5.15", "title": { "en": "Rules for access", "fr": "Règles d’accès" }, "controls": ["iam-least-privilege"] },
+      { "id": "A.5.16", "title": { "en": "Identities managed from creation to removal", "fr": "Gestion des identités, de la création à la suppression" }, "controls": ["ppl-joiner-leaver", "iam-access-review"] },
+      { "id": "A.5.17", "title": { "en": "Protection of passwords and secrets", "fr": "Protection des mots de passe et des secrets" }, "controls": ["sec-secrets"] },
+      { "id": "A.5.18", "title": { "en": "Access rights given, reviewed and removed", "fr": "Droits d’accès accordés, revus et retirés" }, "controls": ["iam-access-review", "ppl-joiner-leaver"] },
+      { "id": "A.5.19", "title": { "en": "Security with suppliers", "fr": "Sécurité avec les fournisseurs" }, "controls": ["tp-due-diligence"] },
+      { "id": "A.5.20", "title": { "en": "Security in supplier contracts", "fr": "Sécurité dans les contrats fournisseurs" }, "controls": ["tp-contract-clauses"] },
+      { "id": "A.5.21", "title": { "en": "Security of the technology supply chain", "fr": "Sécurité de la chaîne d’approvisionnement technologique" }, "controls": ["sec-supply-chain"] },
+      { "id": "A.5.22", "title": { "en": "Follow-up of supplier services", "fr": "Suivi des services des fournisseurs" }, "controls": ["tp-monitoring"] },
+      { "id": "A.5.23", "title": { "en": "Security of cloud services", "fr": "Sécurité des services en nuage" }, "controls": ["sec-cloud-posture"] },
+      { "id": "A.5.24", "title": { "en": "Preparation for incidents", "fr": "Préparation aux incidents" }, "controls": ["res-incident-response"] },
+      { "id": "A.5.25", "title": { "en": "Sorting of security events", "fr": "Tri des événements de sécurité" }, "controls": ["res-incident-response", "sec-soc"] },
+      { "id": "A.5.26", "title": { "en": "Response to incidents", "fr": "Réponse aux incidents" }, "controls": ["res-incident-response"] },
+      { "id": "A.5.27", "title": { "en": "Lessons from incidents", "fr": "Enseignements tirés des incidents" }, "controls": ["res-incident-response", "qa-capa"] },
+      { "id": "A.5.28", "title": { "en": "Collection of evidence", "fr": "Collecte des preuves" }, "controls": ["res-incident-response", "sec-logging"] },
+      { "id": "A.5.29", "title": { "en": "Security during a disruption", "fr": "Sécurité pendant une perturbation" }, "controls": ["res-bcp"] },
+      { "id": "A.5.30", "title": { "en": "Technology ready for continuity", "fr": "Technologies prêtes pour la continuité" }, "controls": ["res-drp"] },
+      { "id": "A.5.31", "title": { "en": "Laws, rules and contracts that apply", "fr": "Lois, règles et contrats applicables" }, "controls": ["gov-compliance-register", "cmp-regulatory-watch"] },
+      { "id": "A.5.32", "title": { "en": "Respect for intellectual property", "fr": "Respect de la propriété intellectuelle" }, "controls": ["gov-compliance-register"] },
+      { "id": "A.5.33", "title": { "en": "Protection of records", "fr": "Protection des enregistrements" }, "controls": ["cmp-records"] },
+      { "id": "A.5.34", "title": { "en": "Privacy and personal data", "fr": "Vie privée et données personnelles" }, "controls": ["priv-ropa", "priv-dpia", "priv-by-design"] },
+      { "id": "A.5.35", "title": { "en": "Independent review of security", "fr": "Revue indépendante de la sécurité" }, "controls": ["gov-internal-audit"] },
+      { "id": "A.5.36", "title": { "en": "Checks that policies are followed", "fr": "Contrôle du respect des politiques" }, "controls": ["gov-internal-audit"] },
+      { "id": "A.5.37", "title": { "en": "Written operating procedures", "fr": "Procédures d’exploitation écrites" }, "controls": ["gov-policy", "res-change-mgmt"] }
+     ]
+    },
+    {
+     "id": "A.6",
+     "name": {
+      "en": "People",
+      "fr": "Personnes"
+     },
+     "items": [
+      { "id": "A.6.1", "title": { "en": "Checks before hiring", "fr": "Vérifications avant l’embauche" }, "controls": ["ppl-screening"] },
+      { "id": "A.6.2", "title": { "en": "Security in employment contracts", "fr": "Sécurité dans les contrats de travail" }, "controls": ["ppl-screening", "ppl-disciplinary"] },
+      { "id": "A.6.3", "title": { "en": "Awareness and training", "fr": "Sensibilisation et formation" }, "controls": ["ppl-awareness"] },
+      { "id": "A.6.4", "title": { "en": "Consequences when rules are broken", "fr": "Conséquences en cas de manquement" }, "controls": ["ppl-disciplinary"] },
+      { "id": "A.6.5", "title": { "en": "Duties that last after leaving", "fr": "Obligations après le départ" }, "controls": ["ppl-joiner-leaver"] },
+      { "id": "A.6.6", "title": { "en": "Confidentiality agreements", "fr": "Accords de confidentialité" }, "controls": ["tp-contract-clauses"] },
+      { "id": "A.6.7", "title": { "en": "Remote work", "fr": "Travail à distance" }, "controls": ["sec-mdm", "iam-mfa"] },
+      { "id": "A.6.8", "title": { "en": "Easy reporting of security events", "fr": "Signalement facile des événements de sécurité" }, "controls": ["hse-incident-reporting", "ppl-awareness"] }
+     ]
+    },
+    {
+     "id": "A.7",
+     "name": {
+      "en": "Physical",
+      "fr": "Physiques"
+     },
+     "items": [
+      { "id": "A.7.1", "title": { "en": "Secured perimeters", "fr": "Périmètres sécurisés" }, "controls": ["phy-access"] },
+      { "id": "A.7.2", "title": { "en": "Controlled entry", "fr": "Contrôle des entrées" }, "controls": ["phy-access"] },
+      { "id": "A.7.3", "title": { "en": "Secured offices and rooms", "fr": "Bureaux et salles sécurisés" }, "controls": ["phy-access"] },
+      { "id": "A.7.4", "title": { "en": "Monitoring of premises", "fr": "Surveillance des locaux" }, "controls": ["phy-surveillance"] },
+      { "id": "A.7.5", "title": { "en": "Protection from fire, water and nature", "fr": "Protection contre le feu, l’eau et la nature" }, "controls": ["phy-fire", "phy-environment"] },
+      { "id": "A.7.6", "title": { "en": "Work in secure areas", "fr": "Travail dans les zones sécurisées" }, "controls": ["phy-access"] },
+      { "id": "A.7.7", "title": { "en": "Clear desks and locked screens", "fr": "Bureaux rangés et écrans verrouillés" }, "controls": ["ppl-awareness"] },
+      { "id": "A.7.8", "title": { "en": "Safe location of equipment", "fr": "Emplacement sûr du matériel" }, "controls": ["phy-environment"] },
+      { "id": "A.7.9", "title": { "en": "Equipment outside the premises", "fr": "Matériel hors des locaux" }, "controls": ["sec-mdm", "data-encryption"] },
+      { "id": "A.7.10", "title": { "en": "Storage media, from purchase to disposal", "fr": "Supports de stockage, de l’achat à la mise au rebut" }, "controls": ["phy-disposal"] },
+      { "id": "A.7.11", "title": { "en": "Power and other utilities", "fr": "Électricité et autres services généraux" }, "controls": ["res-power"] },
+      { "id": "A.7.12", "title": { "en": "Protected cabling", "fr": "Câblage protégé" }, "controls": ["phy-environment"] },
+      { "id": "A.7.13", "title": { "en": "Maintenance of equipment", "fr": "Entretien du matériel" }, "controls": ["res-maintenance"] },
+      { "id": "A.7.14", "title": { "en": "Safe disposal or reuse of equipment", "fr": "Mise au rebut ou réemploi sûr du matériel" }, "controls": ["phy-disposal"] }
+     ]
+    },
+    {
+     "id": "A.8",
+     "name": {
+      "en": "Technological",
+      "fr": "Technologiques"
+     },
+     "items": [
+      { "id": "A.8.1", "title": { "en": "Computers and phones of users", "fr": "Ordinateurs et téléphones des utilisateurs" }, "controls": ["sec-mdm"] },
+      { "id": "A.8.2", "title": { "en": "Administrator rights", "fr": "Droits d’administration" }, "controls": ["iam-pam"] },
+      { "id": "A.8.3", "title": { "en": "Access limited to what is needed", "fr": "Accès limité au nécessaire" }, "controls": ["iam-least-privilege"] },
+      { "id": "A.8.4", "title": { "en": "Access to source code", "fr": "Accès au code source" }, "controls": ["iam-least-privilege", "sec-sdlc"] },
+      { "id": "A.8.5", "title": { "en": "Strong sign-in", "fr": "Connexion forte" }, "controls": ["iam-mfa"] },
+      { "id": "A.8.6", "title": { "en": "Follow-up of capacity", "fr": "Suivi des capacités" }, "controls": ["res-capacity"] },
+      { "id": "A.8.7", "title": { "en": "Protection from malware", "fr": "Protection contre les logiciels malveillants" }, "controls": ["sec-edr"] },
+      { "id": "A.8.8", "title": { "en": "Handling of technical vulnerabilities", "fr": "Traitement des vulnérabilités techniques" }, "controls": ["sec-patch", "sec-testing"] },
+      { "id": "A.8.9", "title": { "en": "Safe configurations", "fr": "Configurations sûres" }, "controls": ["sec-hardening"] },
+      { "id": "A.8.10", "title": { "en": "Deletion of information no longer needed", "fr": "Suppression des informations devenues inutiles" }, "controls": ["data-retention"] },
+      { "id": "A.8.11", "title": { "en": "Masking of data", "fr": "Masquage des données" }, "controls": ["data-masking"] },
+      { "id": "A.8.12", "title": { "en": "Prevention of data leaks", "fr": "Prévention des fuites de données" }, "controls": ["data-dlp"] },
+      { "id": "A.8.13", "title": { "en": "Backups", "fr": "Sauvegardes" }, "controls": ["data-backup"] },
+      { "id": "A.8.14", "title": { "en": "Redundant equipment", "fr": "Équipements redondants" }, "controls": ["res-redundancy"] },
+      { "id": "A.8.15", "title": { "en": "Logs", "fr": "Journaux" }, "controls": ["sec-logging"] },
+      { "id": "A.8.16", "title": { "en": "Monitoring of activity", "fr": "Surveillance des activités" }, "controls": ["sec-logging", "sec-soc"] },
+      { "id": "A.8.17", "title": { "en": "Same time on every system", "fr": "Même heure sur tous les systèmes" }, "controls": ["sec-logging"] },
+      { "id": "A.8.18", "title": { "en": "Control of powerful utility programs", "fr": "Contrôle des programmes utilitaires puissants" }, "controls": ["iam-pam", "sec-hardening"] },
+      { "id": "A.8.19", "title": { "en": "Control of software installation", "fr": "Contrôle de l’installation des logiciels" }, "controls": ["sec-hardening", "res-change-mgmt"] },
+      { "id": "A.8.20", "title": { "en": "Security of networks", "fr": "Sécurité des réseaux" }, "controls": ["sec-segmentation"] },
+      { "id": "A.8.21", "title": { "en": "Security of network services", "fr": "Sécurité des services réseau" }, "controls": ["sec-segmentation", "tp-contract-clauses"] },
+      { "id": "A.8.22", "title": { "en": "Separation of networks", "fr": "Séparation des réseaux" }, "controls": ["sec-segmentation"] },
+      { "id": "A.8.23", "title": { "en": "Filtering of web sites", "fr": "Filtrage des sites web" }, "controls": ["sec-web-filter"] },
+      { "id": "A.8.24", "title": { "en": "Use of encryption", "fr": "Usage du chiffrement" }, "controls": ["data-encryption"] },
+      { "id": "A.8.25", "title": { "en": "Security at each stage of development", "fr": "Sécurité à chaque étape du développement" }, "controls": ["sec-sdlc"] },
+      { "id": "A.8.26", "title": { "en": "Security needs of applications", "fr": "Besoins de sécurité des applications" }, "controls": ["sec-sdlc", "sec-threat-model"] },
+      { "id": "A.8.27", "title": { "en": "Principles for building secure systems", "fr": "Principes de construction de systèmes sûrs" }, "controls": ["sec-threat-model", "sec-sdlc"] },
+      { "id": "A.8.28", "title": { "en": "Secure coding", "fr": "Programmation sécurisée" }, "controls": ["sec-sdlc"] },
+      { "id": "A.8.29", "title": { "en": "Security tests before release", "fr": "Tests de sécurité avant la mise en service" }, "controls": ["sec-testing", "qa-testing"] },
+      { "id": "A.8.30", "title": { "en": "Control of outsourced development", "fr": "Contrôle du développement externalisé" }, "controls": ["tp-contract-clauses", "sec-sdlc"] },
+      { "id": "A.8.31", "title": { "en": "Development, test and production kept apart", "fr": "Séparation du développement, des tests et de la production" }, "controls": ["sec-sdlc", "res-change-mgmt"] },
+      { "id": "A.8.32", "title": { "en": "Control of changes", "fr": "Maîtrise des changements" }, "controls": ["res-change-mgmt"] },
+      { "id": "A.8.33", "title": { "en": "Protection of test data", "fr": "Protection des données de test" }, "controls": ["data-masking"] },
+      { "id": "A.8.34", "title": { "en": "Systems protected during audits", "fr": "Protection des systèmes pendant les audits" }, "controls": ["gov-internal-audit"] }
+     ]
+    }
+   ]
+  }
+ ]
+}

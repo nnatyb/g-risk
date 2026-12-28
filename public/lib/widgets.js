@@ -23,9 +23,10 @@ export function heatmap(method, risks, which, title) {
           return html`<div class="cell ${refs.length ? '' : 'zero'}" style="background:${color};color:${textOn(color)}" title="${g.rows[li].label} × ${c.label}: ${res.band?.label ?? ''}${refs.length ? ` — ${refs.join(', ')}` : ''}">${refs.length || ''}</div>`;
         })}`,
       )}
-      <div></div>${g.cols.map((c) => html`<div class="axb" title="${c.label}">${c.value}</div>`)}
+      <div></div>${g.cols.map((c) => html`<div class="axb" title="${c.label}">${g.axes.impact.ranges ? c.label : c.value}</div>`)}
     </div>
     <div class="small muted" style="margin-top:4px">↑ ${g.axes.likelihood.label} · → ${g.axes.impact.label}</div>
+    ${g.modified.length && risks.length ? html`<div class="small muted">${t('Placed before adjustment by: {names}. The level of each risk includes it.', { names: g.modified.join(', ') })}</div>` : ''}
   </div>`;
 }
 

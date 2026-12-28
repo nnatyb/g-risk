@@ -6,9 +6,10 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { freePort } from './helpers/port.js';
 import { makeT } from '../src/core/i18n.js';
 import { assess } from '../src/core/engine.js';
-import { THREATS } from '../src/core/assets.js';
+import { THREATS, mapValue } from '../src/core/assets.js';
 import fr from '../src/core/locales/fr.js';
 import {
   SCENARIOS,
@@ -95,7 +96,7 @@ test('scenarios fill every methodology’s fields and rate its ordinal factors',
       assert.ok(Object.keys(data).length >= 1, `${m.id} gets at least one field from ${s.id}`);
       if (assess(m, scenarioRatings(m, s)).complete) rated++;
     }
-    const ordinalOnly = m.components.factors.filter((f) => f.inScore !== false).every((f) => f.scale.type !== 'range' && ['likelihood', 'occurrence', 'impact'].includes(f.role));
+    const ordinalOnly = m.components.factors.filter((f) => f.inScore !== false && f.effect !== 'modifier').every((f) => f.scale.type !== 'range' && ['likelihood', 'occurrence', 'impact', 'vulnerability'].includes(f.role));
     if (ordinalOnly) assert.equal(rated, SCENARIOS.length, `${m.id}: typical ratings give a complete assessment`);
     assert.ok(scenariosForMethod(m).length >= 40, `${m.id} has sample risks`);
   }
@@ -158,7 +159,42 @@ test('controls proposed for a risk, options, actions and the residual estimate',
   assert.deepEqual(estimateResidual(m, inherent, acts), { likelihood: 3, impact: { availability: 4, integrity: 2 } });
   assert.deepEqual(estimateResidual(m, { likelihood: 1, impact: { availability: 1 } }, [...acts, ...acts, ...acts]), { likelihood: 1, impact: { availability: 1 } });
   const fair = estimateResidual(method('fair'), { tef: { min: 1, likely: 2, max: 4 }, primary_loss: { min: 1000, likely: 2000, max: 5000 } }, acts);
-  assert.deepEqual(fair.tef, { min: 0.5, likely: 1, max: 2 });
+  assert.deepEqual(fair.tef, { min: 1, likely: 2, max: 4 }, 'a preventive control does not make attackers rarer');
+  assert.deepEqual(fair.primary_loss, { min: 750, likely: 1500, max: 3750 });
+});
+
+test('residual estimates stay plausible: each control counts once, insurance pays but does not protect', () => {
+  const act = (strategy, type, n = 1) => Array(n).fill({ strategy, type, status: 'planned' });
+  // FAIR: what is left of the yearly loss.
+  const m = method('fair');
+  const inputs = { tef: { min: 1, likely: 3, max: 9 }, vulnerability: { min: 0.1, likely: 0.3, max: 0.6 }, primary_loss: { min: 1e4, likely: 5e4, max: 4e5 } };
+  const before = assess(m, inputs, { seed: 'a' }).score;
+  const left = (acts) => assess(m, estimateResidual(m, inputs, acts), { seed: 'a' }).score / before;
+  assert.ok(left(act('likelihood', 'preventive')) > 0.65, 'one control does not remove most of the risk');
+  assert.ok(left(act('likelihood', 'preventive', 5)) > 0.4);
+  assert.ok(left(act('likelihood', 'directive')) < 1, 'a small effect is visible');
+  // Small probabilities keep their digits.
+  assert.deepEqual(estimateResidual(m, { vulnerability: { min: 0.0001, likely: 0.0004, max: 0.001 } }, act('likelihood', 'preventive')).vulnerability, { min: 0.000075, likely: 0.0003, max: 0.00075 });
+  // Insurance: financial loss only, never harm to people or the likelihood.
+  assert.deepEqual(estimateResidual(method('cnil-pia'), { severity: 4, likelihood: 2 }, act('transfer', 'corrective', 3)), { severity: 4, likelihood: 2 });
+  assert.deepEqual(estimateResidual(method('iso-31000'), { likelihood: 4, impact: { financial: 5, people: 5 } }, act('transfer', 'corrective')), { likelihood: 4, impact: { financial: 4, people: 5 } });
+  // Detection acts on the detection rating where there is one; rules alone do not move a level.
+  assert.deepEqual(estimateResidual(method('fmea'), { severity: 8, occurrence: 5, detection: 7 }, act('impact', 'detective')), { severity: 8, occurrence: 5, detection: 6 });
+  assert.deepEqual(estimateResidual(method('lightweight-3x3'), { likelihood: 3, impact: 3 }, act('likelihood', 'directive')), { likelihood: 3, impact: 3 });
+});
+
+test('no rated value becomes 0, which would cancel the whole score', () => {
+  const m = method('monarc');
+  for (const f of m.components.factors) for (let v = 1; v <= 5; v++) assert.ok(mapValue(v, 5, f) > 0, `${f.id} ${v}`);
+  for (const s of SCENARIOS) {
+    const r = assess(m, scenarioRatings(m, s));
+    if (r.complete) assert.ok(r.score > 0, s.id);
+  }
+  const acts = Array(5).fill({ strategy: 'likelihood', type: 'preventive', status: 'planned' });
+  assert.equal(estimateResidual(m, { impact: { integrity: 4 }, threat_probability: 4, vulnerability_level: 2 }, acts).vulnerability_level, 1);
+  // Allegro: areas a scenario does not harm are rated Low, so the score covers them all.
+  const a = method('octave-allegro');
+  assert.equal(Object.keys(scenarioRatings(a, SCENARIOS[0]).impact).length, 5);
 });
 
 test('advice follows the risk from identification to monitoring', () => {
@@ -186,14 +222,14 @@ test('advice follows the risk from identification to monitoring', () => {
 });
 
 // ---------- API ----------
-const PORT = 5800 + Math.floor(Math.random() * 400);
+const PORT = await freePort();
 const BASE = `http://127.0.0.1:${PORT}`;
-const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'g-risk-kb-'));
+const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cypher-risk-kb-'));
 let proc;
 class Client {
   cookie = '';
   async req(method, url, body) {
-    const res = await fetch(BASE + url, { method, headers: { 'content-type': 'application/json', 'x-grisk': '1', cookie: this.cookie }, body: body === undefined ? undefined : JSON.stringify(body) });
+    const res = await fetch(BASE + url, { method, headers: { 'content-type': 'application/json', 'x-cypher-risk': '1', cookie: this.cookie }, body: body === undefined ? undefined : JSON.stringify(body) });
     const set = res.headers.get('set-cookie');
     if (set) this.cookie = set.split(';')[0];
     const text = await res.text();
@@ -210,7 +246,7 @@ class Client {
   put = (u, b = {}) => this.req('PUT', u, b);
 }
 before(async () => {
-  proc = spawn(process.execPath, ['server.js'], { cwd: ROOT, env: { ...process.env, GRISK_PORT: String(PORT), GRISK_DATA: dataDir, GRISK_LOG: '' }, stdio: ['ignore', 'pipe', 'pipe'] });
+  proc = spawn(process.execPath, ['server.js'], { cwd: ROOT, env: { ...process.env, CYPHER_RISK_PORT: String(PORT), CYPHER_RISK_DATA: dataDir, CYPHER_RISK_LOG: '' }, stdio: ['ignore', 'pipe', 'pipe'] });
   let err = '';
   proc.stderr.on('data', (d) => (err += d));
   for (let i = 0; i < 100; i++) {

@@ -2,8 +2,17 @@
 // first worksheet. Enough for importing inventories; formulas give their last computed value.
 import zlib from 'node:zlib';
 
-/** Files inside a ZIP archive: name -> Buffer (stored or deflated entries). */
-export function unzip(buf) {
+// A small file can describe a huge one. These limits are far above real workbooks and feeds.
+const MAX_COLUMNS = 16384; // Excel's own limit (column XFD)
+const MAX_CELLS = 3_000_000;
+const tooLarge = () => Object.assign(new Error('Too large once decompressed'), { code: 'ERR_BUFFER_TOO_LARGE' });
+
+/**
+ * Files inside a ZIP archive: name -> Buffer (stored or deflated entries).
+ * @param wanted  only read the files whose name passes this test
+ * @param maxTotal  bytes allowed for all of them together, once decompressed
+ */
+export function unzip(buf, { wanted = () => true, maxTotal = 600_000_000 } = {}) {
   // End of central directory: last 22+ bytes, signature 0x06054b50.
   let eocd = -1;
   for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) {
@@ -16,6 +25,7 @@ export function unzip(buf) {
   const count = buf.readUInt16LE(eocd + 10);
   let p = buf.readUInt32LE(eocd + 16);
   const files = new Map();
+  let total = 0;
   for (let n = 0; n < count; n++) {
     if (buf.readUInt32LE(p) !== 0x02014b50) throw new Error('Damaged ZIP directory');
     const method = buf.readUInt16LE(p + 10);
@@ -25,11 +35,17 @@ export function unzip(buf) {
     const commentLen = buf.readUInt16LE(p + 32);
     const local = buf.readUInt32LE(p + 42);
     const name = buf.subarray(p + 46, p + 46 + nameLen).toString('utf8');
+    p += 46 + nameLen + extraLen + commentLen;
+    if (!wanted(name)) continue;
     const dataStart = local + 30 + buf.readUInt16LE(local + 26) + buf.readUInt16LE(local + 28);
     const data = buf.subarray(dataStart, dataStart + compSize);
-    if (method === 0) files.set(name, data);
-    else if (method === 8) files.set(name, zlib.inflateRawSync(data, { maxOutputLength: 200 * 1024 * 1024 }));
-    p += 46 + nameLen + extraLen + commentLen;
+    const left = Math.min(maxTotal - total, 200 * 1024 * 1024);
+    if (left <= 0) throw tooLarge();
+    const out = method === 0 ? data : method === 8 ? zlib.inflateRawSync(data, { maxOutputLength: left }) : null;
+    if (!out) continue;
+    total += out.length;
+    if (total > maxTotal) throw tooLarge();
+    files.set(name, out);
   }
   return files;
 }
@@ -50,12 +66,13 @@ const richText = (xml) => decode([...xml.replace(/<rPh\b[\s\S]*?<\/rPh>/g, '').m
 const colIndex = (ref) => {
   let n = 0;
   for (const ch of ref.replace(/\d+$/, '')) n = n * 26 + (ch.charCodeAt(0) - 64);
+  if (!(n >= 1 && n <= MAX_COLUMNS)) throw new Error('Damaged workbook: impossible column');
   return n - 1;
 };
 
 /** The first worksheet as a table of strings (rows of cells). */
 export function readXlsx(buf) {
-  const files = unzip(buf);
+  const files = unzip(buf, { wanted: (name) => /^xl\/(workbook\.xml|_rels\/workbook\.xml\.rels|sharedStrings\.xml|worksheets\/[^/]+\.xml)$/.test(name), maxTotal: 250_000_000 });
   const text = (name) => files.get(name)?.toString('utf8');
   const workbook = text('xl/workbook.xml');
   if (!workbook) throw new Error('This file is not an Excel workbook (.xlsx)');
@@ -70,6 +87,7 @@ export function readXlsx(buf) {
   if (!sheet) throw new Error('The workbook has no worksheet');
 
   const table = [];
+  let cells = 0;
   for (const rm of sheet.matchAll(/<row\b[^>]*?(?:\/>|>([\s\S]*?)<\/row>)/g)) {
     const row = [];
     for (const cm of (rm[1] ?? '').matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
@@ -87,6 +105,8 @@ export function readXlsx(buf) {
       while (row.length < idx) row.push('');
       row[idx] = value;
     }
+    cells += row.length;
+    if (cells > MAX_CELLS) throw tooLarge();
     table.push(row);
   }
   return table.filter((r) => r.some((c) => String(c).trim() !== ''));

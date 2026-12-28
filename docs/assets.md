@@ -2,7 +2,7 @@
 
 # Asset registers and the asset-based approach
 
-Many methods start risk analysis from what the organization values: ISO/IEC 27005, EBIOS Risk Manager (business values and supporting assets), MEHARI, OCTAVE Allegro and OCTAVE-S (critical assets), NIST SP 800-30. G-Risk supports this with **asset registers**, kept apart from risk registers so that one inventory can serve several risk registers.
+Many methods start risk analysis from what the organization values: ISO/IEC 27005, EBIOS Risk Manager (business values and supporting assets), MEHARI, OCTAVE Allegro and OCTAVE-S (critical assets), NIST SP 800-30. CYPHER-Risk supports this with **asset registers**, kept apart from risk registers so that one inventory can serve several risk registers.
 
 ## 1. Create or import the inventory
 
@@ -21,15 +21,19 @@ Each asset has:
 | Relies on | The supporting assets it needs: the application behind a process, the server behind the application. |
 | More information | Your own columns (serial number, hosting, contract end…). |
 
+### From your CMDB or ITSM platform
+
+**Connect a platform** (administrators) fills the register from GLPI, ServiceNow, BMC Remedy, UCMDB and others, and keeps it up to date. See [integrations.md](integrations.md).
+
 ### Importing
 
 **Import…** accepts:
 
 - **CSV**, separated by commas, semicolons or tabs, UTF-8 or the Windows encoding Excel uses;
 - **Excel workbooks (.xlsx)**, first sheet;
-- **JSON** exported by G-Risk, or a plain list of objects.
+- **JSON** exported by CYPHER-Risk, or a plain list of objects.
 
-The first row holds the column names. G-Risk suggests what each column is (it recognizes usual English and French names such as *Asset ID*, *Hostname*, *Propriétaire*, *C / I / A* or *D*), and you can change each choice. Columns you do not map can become "more information" fields.
+The first row holds the column names. CYPHER-Risk suggests what each column is (it recognizes usual English and French names such as *Asset ID*, *Hostname*, *Propriétaire*, *C / I / A* or *D*), and you can change each choice. Columns you do not map can become "more information" fields.
 
 - Types are matched by name; unknown types are added to the register settings.
 - Values can be numbers (`1`–`4`) or words (`High`, `élevé`, `critical`…).
@@ -60,11 +64,11 @@ Changing the link later removes the existing links between that register's risks
 In the asset register, tick the assets and choose **Assess risks…**:
 
 1. choose the risk register;
-2. pick threats: G-Risk pre-selects those usually relevant to the selected asset types, from a catalog of 18 generic threats inspired by ISO/IEC 27005, EBIOS RM and MEHARI. Add your own, one per line;
+2. pick threats: CYPHER-Risk pre-selects those usually relevant to the selected asset types, from a catalog of 18 generic threats inspired by ISO/IEC 27005, EBIOS RM and MEHARI. Add your own, one per line;
 3. choose **one risk per asset and threat** (the detailed approach) or **one risk per threat** for a group of similar assets;
 4. keep **Pre-fill the inherent impact** to rate the impact from the assets' values.
 
-G-Risk creates draft risks:
+CYPHER-Risk creates draft risks:
 
 - the title is *threat – assets*, and the risk is linked to the assets;
 - the methodology's fields are filled in: the asset, the threat, and for EBIOS RM the business value and supporting assets, found through dependencies;

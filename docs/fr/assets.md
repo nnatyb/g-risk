@@ -2,7 +2,7 @@
 
 # Registres des actifs et approche par les actifs
 
-De nombreuses méthodes partent de ce qui a de la valeur pour l'organisation : ISO/IEC 27005, EBIOS Risk Manager (valeurs métier et biens supports), MEHARI, OCTAVE Allegro et OCTAVE-S (actifs critiques), NIST SP 800-30. G-Risk le permet avec des **registres des actifs**, distincts des registres des risques, pour qu'un même inventaire serve à plusieurs registres des risques.
+De nombreuses méthodes partent de ce qui a de la valeur pour l'organisation : ISO/IEC 27005, EBIOS Risk Manager (valeurs métier et biens supports), MEHARI, OCTAVE Allegro et OCTAVE-S (actifs critiques), NIST SP 800-30. CYPHER-Risk le permet avec des **registres des actifs**, distincts des registres des risques, pour qu'un même inventaire serve à plusieurs registres des risques.
 
 ## 1. Créer ou importer l'inventaire
 
@@ -21,15 +21,19 @@ Chaque actif comporte :
 | Dépend de | Les actifs supports dont il a besoin : l'application derrière un processus, le serveur derrière l'application. |
 | Informations complémentaires | Vos propres colonnes (numéro de série, hébergement, fin de contrat…). |
 
+### Depuis votre CMDB ou votre plateforme ITSM
+
+**Connecter une plateforme** (administrateurs) remplit le registre depuis GLPI, ServiceNow, BMC Remedy, UCMDB et d’autres, et le garde à jour. Voir [integrations.md](integrations.md).
+
 ### Importer
 
 **Importer…** accepte :
 
 - le **CSV**, séparé par des virgules, des points-virgules ou des tabulations, en UTF-8 ou dans l'encodage Windows utilisé par Excel ;
 - les **classeurs Excel (.xlsx)**, première feuille ;
-- le **JSON** exporté par G-Risk, ou une simple liste d'objets.
+- le **JSON** exporté par CYPHER-Risk, ou une simple liste d'objets.
 
-La première ligne contient les noms des colonnes. G-Risk propose ce que contient chaque colonne (il reconnaît les noms usuels en français et en anglais, comme *Propriétaire*, *Asset ID*, *Hostname*, *C / I / D* ou *A*), et vous pouvez modifier chaque choix. Les colonnes non associées peuvent devenir des champs d'information complémentaire.
+La première ligne contient les noms des colonnes. CYPHER-Risk propose ce que contient chaque colonne (il reconnaît les noms usuels en français et en anglais, comme *Propriétaire*, *Asset ID*, *Hostname*, *C / I / D* ou *A*), et vous pouvez modifier chaque choix. Les colonnes non associées peuvent devenir des champs d'information complémentaire.
 
 - Les types sont reconnus par leur nom ; les types inconnus sont ajoutés aux paramètres du registre.
 - Les valeurs peuvent être des nombres (`1` à `4`) ou des mots (`élevé`, `High`, `critique`…).
@@ -60,11 +64,11 @@ Changer ce lien par la suite retire les liens existants entre les risques de ce 
 Dans le registre des actifs, cochez les actifs et choisissez **Apprécier les risques…** :
 
 1. choisissez le registre des risques ;
-2. choisissez les menaces : G-Risk présélectionne celles habituellement pertinentes pour les types d'actifs sélectionnés, à partir d'un catalogue de 18 menaces génériques inspiré d'ISO/IEC 27005, d'EBIOS RM et de MEHARI. Ajoutez les vôtres, une par ligne ;
+2. choisissez les menaces : CYPHER-Risk présélectionne celles habituellement pertinentes pour les types d'actifs sélectionnés, à partir d'un catalogue de 18 menaces génériques inspiré d'ISO/IEC 27005, d'EBIOS RM et de MEHARI. Ajoutez les vôtres, une par ligne ;
 3. choisissez **un risque par actif et par menace** (l'approche détaillée) ou **un risque par menace** pour un groupe d'actifs similaires ;
 4. gardez **Pré-remplir l'impact inhérent** pour coter l'impact à partir de la valeur des actifs.
 
-G-Risk crée des brouillons de risques :
+CYPHER-Risk crée des brouillons de risques :
 
 - le titre est *menace – actifs*, et le risque est relié aux actifs ;
 - les champs de la méthodologie sont remplis : l'actif, la menace et, pour EBIOS RM, la valeur métier et les biens supports, retrouvés par les dépendances ;

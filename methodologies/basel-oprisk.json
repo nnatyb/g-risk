@@ -1,0 +1,323 @@
+{
+  "id": "basel-oprisk",
+  "name": "Basel operational risk (loss distribution)",
+  "version": "1.0.0",
+  "kind": "builtin",
+  "reference": "Basel Committee on Banking Supervision: Basel II advanced measurement approaches (2004); Basel Framework, chapters OPE10 and OPE25 (in force since 1 January 2023)",
+  "summary": "Operational risk in money, the way banks learned to do it. Each risk is described by how often losses occur and how large they are; a simulation combines the two into an expected yearly loss, a 1-in-1,000-year loss and the unexpected loss between them. Key risk indicators raise or lower the frequency as conditions change.",
+  "tags": [
+    "finance",
+    "quantitative",
+    "Basel",
+    "operational risk",
+    "LDA",
+    "key risk indicators"
+  ],
+  "strengths": [
+    "Shows both ordinary yearly losses and rare extreme ones",
+    "Uses the event types of the Basel Framework and the business lines of Basel II that loss databases still use",
+    "Key risk indicators keep the figures current between two reviews"
+  ],
+  "limitations": [
+    "Not a regulatory capital calculation: since the Basel III reforms a standardised approach replaces internal models (AMA) for that. Use this for internal management, scenario analysis and ICAAP discussions",
+    "Extreme results depend heavily on the maximum loss you enter: document where it comes from",
+    "Risks are simulated one by one; adding their extreme losses overstates the total"
+  ],
+  "fit": {
+    "domain": {
+      "enterprise": 2,
+      "cyber": 1,
+      "engineering": 0,
+      "safety": 0,
+      "project": 1,
+      "general": 1,
+      "privacy": 0,
+      "ai": 0,
+      "financial": 3
+    },
+    "quant": {
+      "yes": 3,
+      "unsure": 2,
+      "no": 0
+    },
+    "alignment": {
+      "iso31000": 1,
+      "iso27001": 0,
+      "nist": 0,
+      "coso": 2,
+      "iec60812": 0,
+      "anssi": 0,
+      "clusif": 0,
+      "gdpr": 0,
+      "iso42001": 0,
+      "basel": 3,
+      "none": 1
+    },
+    "data": {
+      "low": 0,
+      "medium": 2,
+      "high": 3
+    },
+    "size": {
+      "small": 0,
+      "medium": 2,
+      "large": 3
+    },
+    "effort": {
+      "light": 1,
+      "thorough": 3
+    }
+  },
+  "components": {
+    "process": {
+      "phases": [
+        {
+          "id": "identify",
+          "name": "Identify: risk and control self-assessment",
+          "description": "Walk through each business line and event type with the people who run the process."
+        },
+        {
+          "id": "loss_data",
+          "name": "Collect loss data",
+          "description": "Internal losses, near misses and external events. The Basel Framework works with ten years of internal data."
+        },
+        {
+          "id": "measure",
+          "name": "Measure frequency and severity",
+          "description": "Estimate ranges from data and scenario analysis, then simulate the yearly loss."
+        },
+        {
+          "id": "treatment_kri",
+          "name": "Control, treat and watch key indicators",
+          "description": "Improve controls, buy insurance, set key risk indicators with alert thresholds."
+        },
+        {
+          "id": "capital_reporting",
+          "name": "Capital and reporting",
+          "description": "Report exposure against appetite, and feed the internal capital assessment."
+        }
+      ]
+    },
+    "fields": [
+      {
+        "id": "business_line",
+        "label": "Business line",
+        "type": "select",
+        "options": [
+          "Corporate finance",
+          "Trading and sales",
+          "Retail banking",
+          "Commercial banking",
+          "Payment and settlement",
+          "Agency services",
+          "Asset management",
+          "Retail brokerage",
+          "Corporate functions / not a bank"
+        ]
+      },
+      {
+        "id": "loss_event_type",
+        "label": "Loss event type",
+        "type": "select",
+        "required": true,
+        "options": [
+          "Internal fraud",
+          "External fraud",
+          "Employment practices and workplace safety",
+          "Clients, products and business practices",
+          "Damage to physical assets",
+          "Business disruption and system failures",
+          "Execution, delivery and process management"
+        ],
+        "prompts": [
+          "Could someone inside steal, hide positions, forge records or misuse their access?",
+          "Could outsiders steal, forge, impersonate customers or break into your systems?",
+          "Could a dispute, discrimination claim, accident or strike lead to losses?",
+          "Could you fail a duty to customers: unsuitable advice, misuse of confidential data, money laundering, faulty products?",
+          "Could a natural disaster, vandalism or terrorism damage buildings or equipment?",
+          "What if systems, telecoms, power or a key provider stopped working?",
+          "Where could processing go wrong: data entry, settlement, reporting, missing documents, supplier disputes?"
+        ]
+      },
+      {
+        "id": "description",
+        "label": "Loss scenario",
+        "type": "textarea",
+        "required": true
+      },
+      {
+        "id": "process",
+        "label": "Process or activity",
+        "type": "text",
+        "fill": "asset"
+      },
+      {
+        "id": "cause",
+        "label": "Causes",
+        "type": "textarea",
+        "help": "People, processes, systems or external events."
+      },
+      {
+        "id": "consequence",
+        "label": "Effects",
+        "type": "textarea",
+        "help": "Write-offs, compensation, penalties, recovery costs, lost income."
+      },
+      {
+        "id": "loss_basis",
+        "label": "Where the figures come from",
+        "type": "textarea",
+        "help": "Internal losses, external data, scenario workshop. Note the period covered."
+      },
+      {
+        "id": "existing_controls",
+        "label": "Key controls",
+        "type": "textarea"
+      },
+      {
+        "id": "kri",
+        "label": "Key risk indicators",
+        "type": "textarea",
+        "help": "What you measure, with its alert threshold."
+      }
+    ],
+    "factors": [
+      {
+        "id": "loss_frequency",
+        "label": "Loss frequency",
+        "role": "loss_frequency",
+        "help": "How many loss events you expect in a year. One event every 20 years is 0.05.",
+        "scale": {
+          "type": "range",
+          "unit": "per_year"
+        }
+      },
+      {
+        "id": "loss_severity",
+        "label": "Loss severity",
+        "role": "loss_severity",
+        "help": "What one event costs, net of recoveries. “Most likely” is the typical loss; the maximum is what you would exceed only once in twenty events. Larger losses are simulated beyond it. The minimum must be above 0.",
+        "scale": {
+          "type": "range",
+          "unit": "currency"
+        }
+      },
+      {
+        "id": "kri_status",
+        "label": "Key risk indicators",
+        "role": "kri",
+        "effect": "modifier",
+        "help": "What your indicators say today. It adjusts the frequency; leave it blank if you have none yet.",
+        "scale": {
+          "type": "ordinal",
+          "levels": [
+            {
+              "value": 1,
+              "label": "Improving",
+              "description": "Better than the period the estimate is based on.",
+              "multiplier": 0.8
+            },
+            {
+              "value": 2,
+              "label": "Normal",
+              "description": "Within the normal range.",
+              "multiplier": 1
+            },
+            {
+              "value": 3,
+              "label": "Warning",
+              "description": "At least one indicator has passed its warning threshold.",
+              "multiplier": 1.25
+            },
+            {
+              "value": 4,
+              "label": "Breached",
+              "description": "At least one indicator has passed its limit.",
+              "multiplier": 1.5
+            }
+          ]
+        }
+      }
+    ],
+    "scoring": {
+      "model": "lda",
+      "params": {
+        "iterations": 20000,
+        "currency": "USD",
+        "bandStat": "mean",
+        "note": "Yearly events follow a Poisson distribution and losses a lognormal one fitted to your range. The indicator multipliers are CYPHER-Risk defaults: adjust them to your own data."
+      }
+    },
+    "levels": {
+      "basis": "currency",
+      "appetite": "moderate",
+      "note": "Thresholds apply to the expected yearly loss. Set them from your risk appetite statement.",
+      "bands": [
+        {
+          "id": "low",
+          "label": "Low",
+          "min": 0,
+          "color": "#2e7d32",
+          "action": "Accept; keep collecting loss data.",
+          "reviewDays": 365
+        },
+        {
+          "id": "moderate",
+          "label": "Moderate",
+          "min": 50000,
+          "color": "#9a6700",
+          "action": "Improve controls when they cost less than the loss they prevent.",
+          "reviewDays": 180
+        },
+        {
+          "id": "high",
+          "label": "High",
+          "min": 500000,
+          "color": "#c2410c",
+          "action": "Action plan followed by the risk committee.",
+          "reviewDays": 90
+        },
+        {
+          "id": "critical",
+          "label": "Critical",
+          "min": 5000000,
+          "color": "#991b1b",
+          "action": "Escalate to the board; review the activity itself.",
+          "reviewDays": 30
+        }
+      ]
+    },
+    "treatment": {
+      "options": [
+        {
+          "id": "mitigate",
+          "label": "Mitigate",
+          "description": "Stronger controls to make losses rarer or smaller."
+        },
+        {
+          "id": "transfer",
+          "label": "Transfer",
+          "description": "Insurance or outsourcing with contractual liability."
+        },
+        {
+          "id": "avoid",
+          "label": "Avoid",
+          "description": "Leave the activity, product or market."
+        },
+        {
+          "id": "accept",
+          "label": "Accept",
+          "description": "Absorb the expected loss in pricing or budget, within appetite."
+        }
+      ]
+    },
+    "monitoring": {
+      "practices": [
+        "Record every loss above your collection threshold, with its dates and recoveries",
+        "Follow key risk indicators monthly and update their rating here",
+        "Compare simulated and actual losses every year",
+        "Run scenario workshops for rare, severe events"
+      ]
+    }
+  }
+}

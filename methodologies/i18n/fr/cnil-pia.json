@@ -1,0 +1,186 @@
+{
+  "id": "cnil-pia",
+  "name": "PIA de la CNIL / AIPD (RGPD)",
+  "summary": "L’analyse d’impact relative à la protection des données telle que la publie la CNIL. Elle vérifie d’abord que le traitement respecte les principes fondamentaux, puis évalue les risques pour les personnes – et non pour l’organisme – en gravité et en vraisemblance, pour trois événements redoutés : accès illégitime, modification non désirée et disparition de données personnelles.",
+  "reference": "CNIL, Analyse d’impact relative à la protection des données : méthode, modèles et bases de connaissances (édition de février 2018) ; règlement (UE) 2016/679 (RGPD), articles 35 et 36",
+  "tags": [
+    "vie privée",
+    "RGPD",
+    "AIPD",
+    "CNIL",
+    "qualitatif",
+    "Europe"
+  ],
+  "strengths": [
+    "Suit la structure que le RGPD demande pour une analyse d’impact",
+    "Examine le préjudice pour les personnes, souvent absent des méthodes de sécurité",
+    "Échelles simples, partagées par les juristes, les équipes projet et l’informatique"
+  ],
+  "limitations": [
+    "Elle ne dit pas si une analyse est obligatoire : vérifiez d’abord l’article 35 et la liste de votre autorité",
+    "Ne couvre que la vie privée ; à associer à une méthode de sécurité pour les risques propres à l’organisme",
+    "La méthode laisse la décision d’acceptation au responsable du traitement : la grille fournie est un point de départ à ajuster"
+  ],
+  "phases": {
+    "context": {
+      "name": "Contexte du traitement",
+      "description": "Décrire le traitement, ses finalités et ses enjeux, les données personnelles, leur cycle de vie et les supports sur lesquels elles reposent."
+    },
+    "principles": {
+      "name": "Principes fondamentaux",
+      "description": "Vérifier les mesures qui garantissent la nécessité et la proportionnalité, et celles qui protègent les droits des personnes."
+    },
+    "risks": {
+      "name": "Risques pour les personnes",
+      "description": "Évaluer les mesures existantes, puis la gravité et la vraisemblance de chaque événement redouté."
+    },
+    "validation": {
+      "name": "Validation et plan d’action",
+      "description": "Cartographier les risques initiaux et résiduels, planifier les mesures complémentaires, recueillir l’avis du DPO et le point de vue des personnes concernées, puis décider : validé, à améliorer ou refusé."
+    }
+  },
+  "fields": {
+    "processing": {
+      "label": "Traitement concerné",
+      "help": "Le traitement auquel se rattache ce risque, tel que nommé dans votre registre des traitements."
+    },
+    "feared_event_type": {
+      "label": "Événement redouté",
+      "help": "",
+      "options": [
+        "Accès illégitime à des données personnelles",
+        "Modification non désirée de données personnelles",
+        "Disparition de données personnelles"
+      ],
+      "prompts": [
+        "Qui pourrait voir ces données sans besoin légitime ? Pensez aux tiers, au personnel, aux sous-traitants, aux erreurs d’envoi, aux appareils perdus.",
+        "Et si les données devenaient fausses ? Pensez aux erreurs, aux altérations, aux dossiers confondus et aux décisions prises sur des données erronées.",
+        "Et si les données étaient perdues ou inaccessibles ? Pensez aux pannes, aux suppressions, aux rançongiciels et aux services dont les personnes seraient privées."
+      ]
+    },
+    "description": {
+      "label": "Scénario de risque",
+      "help": ""
+    },
+    "personal_data": {
+      "label": "Données personnelles concernées",
+      "help": "Catégories de données et de personnes. Signalez les données sensibles (santé, opinions, biométrie…) et les enfants."
+    },
+    "legal_basis": {
+      "label": "Finalité et base légale",
+      "help": "p. ex. exécution d’un contrat, obligation légale, consentement, intérêt légitime."
+    },
+    "supporting_assets": {
+      "label": "Supports des données",
+      "help": "Matériels, logiciels, réseaux, personnes et documents papier sur lesquels reposent les données."
+    },
+    "risk_sources": {
+      "label": "Sources de risques",
+      "help": "Internes ou externes, humaines ou non, accidentelles ou délibérées."
+    },
+    "threats": {
+      "label": "Menaces : comment cela pourrait arriver",
+      "help": ""
+    },
+    "consequences": {
+      "label": "Impacts potentiels sur les personnes",
+      "help": "Ce qui pourrait arriver aux personnes concernées : préjudice corporel, matériel ou moral."
+    },
+    "existing_controls": {
+      "label": "Mesures existantes ou prévues",
+      "help": "Sur les données (chiffrement, pseudonymisation…), sur le système, et organisationnelles."
+    }
+  },
+  "factors": {
+    "severity": {
+      "label": "Gravité pour les personnes",
+      "help": "L’ampleur du préjudice que l’événement pourrait causer aux personnes concernées, compte tenu des données et des mesures existantes.",
+      "levels": {
+        "1": {
+          "label": "Négligeable",
+          "description": "Les personnes ne sont pas touchées, ou subissent quelques désagréments vite surmontés."
+        },
+        "2": {
+          "label": "Limitée",
+          "description": "Désagréments significatifs, surmontables avec quelques difficultés (frais, stress, refus d’accès à un service)."
+        },
+        "3": {
+          "label": "Importante",
+          "description": "Conséquences sérieuses, surmontées avec de réelles difficultés (détournement d’argent, perte d’emploi ou de logement, santé dégradée)."
+        },
+        "4": {
+          "label": "Maximale",
+          "description": "Conséquences graves, voire irréversibles, parfois insurmontables (incapacité de travail, maladie durable, décès)."
+        }
+      }
+    },
+    "likelihood": {
+      "label": "Vraisemblance",
+      "help": "La faisabilité, compte tenu des vulnérabilités des supports et des capacités des sources de risques.",
+      "levels": {
+        "1": {
+          "label": "Négligeable",
+          "description": "Il ne semble pas possible que les sources de risques y parviennent."
+        },
+        "2": {
+          "label": "Limitée",
+          "description": "Il semble difficile pour les sources de risques d’y parvenir."
+        },
+        "3": {
+          "label": "Importante",
+          "description": "Il semble possible pour les sources de risques d’y parvenir."
+        },
+        "4": {
+          "label": "Maximale",
+          "description": "Il semble extrêmement facile pour les sources de risques d’y parvenir."
+        }
+      }
+    }
+  },
+  "levels": {
+    "note": "",
+    "bands": {
+      "low": {
+        "label": "Faible",
+        "action": "Acceptable avec les mesures existantes."
+      },
+      "limited": {
+        "label": "Limité",
+        "action": "Acceptable si justifié ; améliorer les mesures lorsque c’est raisonnable."
+      },
+      "high": {
+        "label": "Élevé",
+        "action": "À réduire avant de lancer ou de poursuivre le traitement."
+      },
+      "maximum": {
+        "label": "Maximal",
+        "action": "Ne pas poursuivre en l’état. Si le risque résiduel reste élevé, consulter l’autorité de contrôle (article 36 du RGPD)."
+      }
+    }
+  },
+  "treatment": {
+    "reduce": {
+      "label": "Réduire",
+      "description": "Ajouter des mesures sur les données, le système ou l’organisation, puis évaluer le risque résiduel."
+    },
+    "avoid": {
+      "label": "Éviter",
+      "description": "Modifier le traitement ou y renoncer : collecter moins, conserver moins longtemps, abandonner une finalité."
+    },
+    "share": {
+      "label": "Partager",
+      "description": "Engagements contractuels des sous-traitants et partenaires. Le responsable du traitement reste responsable envers les personnes."
+    },
+    "accept": {
+      "label": "Accepter",
+      "description": "Le risque est acceptable au vu des mesures, et les raisons en sont consignées."
+    }
+  },
+  "monitoring": [
+    "Réexaminer l’analyse lorsque le traitement, les données ou le contexte changent (article 35, paragraphe 11, du RGPD)",
+    "Consigner l’avis du DPO et la décision du responsable du traitement",
+    "Vérifier que les mesures prévues sont en place et efficaces",
+    "Réinjecter les violations de données et les demandes des personnes dans les évaluations"
+  ],
+  "scoringNote": "Grille indicative : la méthode de la CNIL demande une cartographie mais laisse la ligne d’acceptation au responsable du traitement. Un préjudice très grave reste au-dessus du niveau acceptable même s’il est peu vraisemblable. Lignes : vraisemblance 1 → 4. Colonnes : gravité 1 → 4."
+}

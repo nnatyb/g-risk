@@ -1,0 +1,348 @@
+{
+  "id": "monarc",
+  "name": "MONARC",
+  "version": "1.0.0",
+  "kind": "builtin",
+  "reference": "NC3 Luxembourg, MONARC method guide (Optimised Risk Analysis Method), aligned with ISO/IEC 27005",
+  "summary": "The lightweight European method from Luxembourg’s National Cybersecurity Competence Center. Impact is set once on the assets that matter and inherited by everything that supports them; each risk then multiplies impact, threat and vulnerability. Models are reused from one organization to the next, so small teams get results quickly.",
+  "tags": [
+    "cyber",
+    "NC3 Luxembourg",
+    "asset-based",
+    "lightweight",
+    "qualitative",
+    "Europe"
+  ],
+  "strengths": [
+    "Quick to apply: impact is inherited instead of rated again for each asset",
+    "Separates threat and vulnerability, so you see what you can act on",
+    "Follows ISO/IEC 27005 and supports certification work"
+  ],
+  "limitations": [
+    "Covers MONARC’s information risks (impact × threat × vulnerability); its separate operational risks (impact × probability) are not included",
+    "Qualitative: no financial figures",
+    "MONARC’s own object library stays in the MONARC tool; here the CYPHER-Risk library and asset register play that role"
+  ],
+  "fit": {
+    "domain": {
+      "enterprise": 1,
+      "cyber": 3,
+      "engineering": 0,
+      "safety": 0,
+      "project": 1,
+      "general": 1,
+      "privacy": 2,
+      "ai": 1,
+      "financial": 0
+    },
+    "quant": {
+      "yes": 0,
+      "unsure": 1,
+      "no": 3
+    },
+    "alignment": {
+      "iso31000": 2,
+      "iso27001": 3,
+      "nist": 1,
+      "coso": 0,
+      "iec60812": 0,
+      "anssi": 2,
+      "clusif": 1,
+      "gdpr": 1,
+      "iso42001": 0,
+      "basel": 0,
+      "none": 2
+    },
+    "data": {
+      "low": 3,
+      "medium": 3,
+      "high": 1
+    },
+    "size": {
+      "small": 3,
+      "medium": 3,
+      "large": 2
+    },
+    "effort": {
+      "light": 3,
+      "thorough": 2
+    }
+  },
+  "components": {
+    "process": {
+      "phases": [
+        {
+          "id": "context_establishment",
+          "name": "Context establishment",
+          "description": "Scope, trends and threats, organization of risk management, scales and acceptance thresholds."
+        },
+        {
+          "id": "context_modeling",
+          "name": "Context modeling",
+          "description": "Identify primary assets and the supporting assets behind them, and set the impacts that flow down."
+        },
+        {
+          "id": "evaluation_treatment",
+          "name": "Evaluation and treatment of risks",
+          "description": "Rate threats and vulnerabilities, compare with the thresholds and plan the treatment."
+        },
+        {
+          "id": "implementation_monitoring",
+          "name": "Implementation and monitoring",
+          "description": "Carry out the recommendations, keep their history and start the next iteration."
+        }
+      ]
+    },
+    "fields": [
+      {
+        "id": "primary_asset",
+        "label": "Primary asset",
+        "type": "text",
+        "fill": "primaryAsset",
+        "help": "The service, process or information that gives the risk its impact."
+      },
+      {
+        "id": "asset",
+        "label": "Supporting asset",
+        "type": "text",
+        "required": true,
+        "fill": "supportingAsset",
+        "help": "The hardware, software, site, network or people exposed."
+      },
+      {
+        "id": "description",
+        "label": "Risk description",
+        "type": "textarea"
+      },
+      {
+        "id": "threat",
+        "label": "Threat",
+        "type": "text",
+        "required": true,
+        "fill": "threat"
+      },
+      {
+        "id": "vulnerability",
+        "label": "Vulnerability",
+        "type": "textarea",
+        "help": "The weakness this threat would use."
+      },
+      {
+        "id": "existing_controls",
+        "label": "Existing controls",
+        "type": "textarea",
+        "help": "Describe them factually: they justify the vulnerability rating."
+      },
+      {
+        "id": "consequence",
+        "label": "Consequences",
+        "type": "textarea",
+        "help": "Reputation, operation, legal, financial, and effects on people."
+      },
+      {
+        "id": "recommendation",
+        "label": "Recommendation",
+        "type": "textarea"
+      }
+    ],
+    "factors": [
+      {
+        "id": "impact",
+        "label": "Impact",
+        "role": "impact",
+        "help": "Inherited from the primary asset. For each criterion, keep the worst consequence. The highest criterion counts.",
+        "dimensions": [
+          {
+            "id": "confidentiality",
+            "label": "Confidentiality"
+          },
+          {
+            "id": "integrity",
+            "label": "Integrity"
+          },
+          {
+            "id": "availability",
+            "label": "Availability"
+          }
+        ],
+        "aggregation": "max",
+        "scale": {
+          "type": "ordinal",
+          "levels": [
+            {
+              "value": 0,
+              "label": "None",
+              "description": "No consequence."
+            },
+            {
+              "value": 1,
+              "label": "Low",
+              "description": "Minor consequences, absorbed without difficulty."
+            },
+            {
+              "value": 2,
+              "label": "Moderate",
+              "description": "Noticeable consequences; some objectives are delayed."
+            },
+            {
+              "value": 3,
+              "label": "High",
+              "description": "Serious consequences for the activity, partners or people."
+            },
+            {
+              "value": 4,
+              "label": "Critical",
+              "description": "The organization or people’s safety is threatened."
+            }
+          ]
+        }
+      },
+      {
+        "id": "threat_probability",
+        "label": "Threat",
+        "role": "likelihood",
+        "help": "How probable the threat is in your context, whatever your own controls.",
+        "scale": {
+          "type": "ordinal",
+          "levels": [
+            {
+              "value": 0,
+              "label": "Impossible",
+              "description": "Cannot happen in this context."
+            },
+            {
+              "value": 1,
+              "label": "Very unlikely",
+              "description": "Has never happened and is not expected."
+            },
+            {
+              "value": 2,
+              "label": "Unlikely",
+              "description": "Has happened elsewhere; could happen here."
+            },
+            {
+              "value": 3,
+              "label": "Likely",
+              "description": "Happens from time to time in organizations like yours."
+            },
+            {
+              "value": 4,
+              "label": "Very likely",
+              "description": "Happens regularly or is under way."
+            }
+          ]
+        }
+      },
+      {
+        "id": "vulnerability_level",
+        "label": "Vulnerability",
+        "role": "vulnerability",
+        "help": "How exposed the supporting asset is, given the controls in place. This is the factor you can act on.",
+        "scale": {
+          "type": "ordinal",
+          "levels": [
+            {
+              "value": 0,
+              "label": "None",
+              "description": "The weakness does not exist."
+            },
+            {
+              "value": 1,
+              "label": "Very low",
+              "description": "Best practice is applied, checked and improved."
+            },
+            {
+              "value": 2,
+              "label": "Low",
+              "description": "Effective controls are in place."
+            },
+            {
+              "value": 3,
+              "label": "Medium",
+              "description": "Controls exist but are incomplete or uneven."
+            },
+            {
+              "value": 4,
+              "label": "High",
+              "description": "Few controls, depending on individuals."
+            },
+            {
+              "value": 5,
+              "label": "Very high",
+              "description": "No control, or controls known not to work."
+            }
+          ]
+        }
+      }
+    ],
+    "scoring": {
+      "model": "product",
+      "params": {
+        "note": "Risk = impact × threat × vulnerability, from 0 to 80. The scales and the thresholds (8 and 27) are those of MONARC’s blank model; adjust them to your context."
+      }
+    },
+    "levels": {
+      "basis": "normalized",
+      "appetite": "low",
+      "note": "0–8 acceptable, 9–27 to be examined, 28–80 to be treated.",
+      "bands": [
+        {
+          "id": "low",
+          "label": "Low",
+          "min": 0,
+          "color": "#2e7d32",
+          "action": "Acceptable: no action needed.",
+          "reviewDays": 365
+        },
+        {
+          "id": "medium",
+          "label": "Medium",
+          "min": 0.1125,
+          "color": "#9a6700",
+          "action": "Treat when the effort is reasonable; otherwise accept with a justification.",
+          "reviewDays": 180
+        },
+        {
+          "id": "high",
+          "label": "High",
+          "min": 0.35,
+          "color": "#c2410c",
+          "action": "Treat as a priority.",
+          "reviewDays": 60
+        }
+      ]
+    },
+    "treatment": {
+      "options": [
+        {
+          "id": "modify",
+          "label": "Modify / reduce",
+          "description": "Put controls in place and rate the vulnerability again for the residual risk."
+        },
+        {
+          "id": "accept",
+          "label": "Accept",
+          "description": "Keep the risk as it is; no further action."
+        },
+        {
+          "id": "share",
+          "label": "Share",
+          "description": "Insurance or a partner: it lowers the impact, not the vulnerability."
+        },
+        {
+          "id": "deny",
+          "label": "Deny",
+          "description": "Remove the cause, so that the risk no longer exists."
+        }
+      ]
+    },
+    "monitoring": {
+      "practices": [
+        "Follow the implementation plan and record who did what and when",
+        "Once a recommendation is applied, its residual risk becomes the current risk",
+        "Start a new iteration when the context, the threats or the assets change",
+        "Widen or deepen the model at each iteration"
+      ]
+    }
+  }
+}

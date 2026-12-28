@@ -3,7 +3,7 @@
 // sites, people, suppliers); each is valued on security criteria, and supporting assets inherit the value of
 // what relies on them. From the register, risks are assessed per asset and threat in a linked risk register.
 import { api } from '../lib/api.js';
-import { html, raw, mount, $, $$, on, chip, toast, modal, confirmBox, formData, download } from '../lib/dom.js';
+import { html, raw, mount, $, $$, on, chip, toast, modal, confirmBox, formData, download, textOn } from '../lib/dom.js';
 import { t, getLang } from '../lib/i18n.js';
 import { N_ } from '/core/i18n.js';
 import { state, setCrumbs, liveScoped, onQueryChange, timeAgo, can, go } from '../lib/shell.js';
@@ -11,6 +11,11 @@ import { ASSET_CATEGORIES, ASSET_STATUSES, EXTRA_CRITERIA, IMPORT_TARGETS, THREA
 import { mapInto } from '../lib/widgets.js';
 import { mountDiscussion } from '../lib/discussion.js';
 import { renderPeople, renderActivity } from './registers.js';
+import { connectDialog, sourceStrip } from './integrations.js';
+import { createPager } from '../lib/pager.js';
+import { CONNECTORS, CONNECTOR_GROUPS } from '/core/connectors.js';
+import { tierChip } from './suppliers.js';
+import { gallery, bindGallerySearch } from '../lib/connect-ui.js';
 import { techFields, bindTech, weakPanel, showItem, platformById } from '../lib/weak-ui.js';
 
 const ROLE_LABEL = { viewer: N_('Viewer'), contributor: N_('Contributor'), editor: N_('Editor'), owner: N_('Owner') };
@@ -26,8 +31,10 @@ function valueColor(v, n) {
 function valuePill(v, config, title = '') {
   if (!v) return html`<span class="muted small">—</span>`;
   const label = config.scale[v - 1]?.label ?? v;
-  return html`<span class="chip" style="background:${valueColor(v, config.scale.length)}" title="${title || label}">${v} · ${label}</span>`;
+  return html`<span class="chip" style="background:${valueColor(v, config.scale.length)};color:${textOn(valueColor(v, config.scale.length))}" title="${title || label}">${v} · ${label}</span>`;
 }
+// Only web addresses become links, whatever the platform sent.
+const webUrl = (u) => (/^https?:\/\//i.test(u ?? '') ? u : '');
 const typeLabel = (config, id) => config.types.find((x) => x.id === id)?.label ?? id ?? '';
 
 // ---------- list ----------
@@ -65,6 +72,7 @@ export async function newAssetRegisterModal() {
       <fieldset class="field" style="border:0;padding:0"><span>${t('Start with')}</span>
         <label class="check"><input type="radio" name="start" value="empty" checked> <div><b>${t('An empty register')}</b><div class="small muted">${t('Add assets one by one, or import a spreadsheet next.')}</div></div></label>
         <label class="check"><input type="radio" name="start" value="import"> <div><b>${t('An import from a file')}</b><div class="small muted">${t('CSV or Excel (.xlsx) from your CMDB, inventory tool or spreadsheet.')}</div></div></label>
+        ${state.me.isAdmin ? html`<label class="check"><input type="radio" name="start" value="connect"> <div><b>${t('A connected platform')}</b><div class="small muted">${t('GLPI, ServiceNow, BMC Helix or Remedy, Jira… The assets come in and stay up to date.')}</div></div></label>` : ''}
         <label class="check"><input type="radio" name="start" value="sample"> <div><b>${t('An example to learn from')}</b><div class="small muted">${t('A small online shop: its data, processes and what they rely on.')}</div></div></label>
       </fieldset>
       <p class="help">${t('You become the owner of the register. Share it from its People tab.')}</p>
@@ -92,7 +100,7 @@ export async function newAssetRegisterModal() {
   });
   if (r?.reg) {
     toast(t('Asset register created'));
-    go(`#/assets/${r.reg.id}${r.start === 'import' ? '?import=1' : ''}`);
+    go(`#/assets/${r.reg.id}${r.start === 'import' ? '?import=1' : r.start === 'connect' ? '?connect=1' : ''}`);
   }
 }
 
@@ -112,7 +120,10 @@ export async function renderAssetRegister(view, [id], query) {
   let tab = TABS.some(([k]) => k === query.view) ? query.view : 'assets';
   const role = reg.myRole;
   const selected = new Set();
-  let filter = { q: '', type: '', category: '', status: '', coverage: '', sort: 'ref', dir: 1 };
+  let filter = { q: '', type: '', category: '', status: '', coverage: '', source: query.missing ? 'missing' : query.source ?? '', sort: 'ref', dir: 1 };
+  let strip = null;
+  let redraw = () => {};
+  const pager = createPager('assets', () => redraw());
 
   const byId = () => new Map(reg.assets.map((a) => [a.id, a]));
   async function reload() {
@@ -128,6 +139,7 @@ export async function renderAssetRegister(view, [id], query) {
           <div style="margin-top:6px"><span class="tag blue">${t('Asset register')}</span><span class="tag">${t('Your role: {role}', { role: roleLabel(role) })}</span>${reg.owner ? html`<span class="tag">${t('Owner: {name}', { name: reg.owner })}</span>` : ''}</div></div>
         <div class="actions">
           ${can(role, 'editor') ? html`<button class="btn" id="import">${t('Import…')}</button>` : ''}
+          ${state.me.isAdmin ? html`<button class="btn" id="connect">🔗 ${t('Connect a platform')}</button>` : ''}
           <button class="btn" id="export">${t('Export…')}</button>
           ${can(role, 'contributor') ? html`<button class="btn primary" id="add">${t('+ Add asset')}</button>` : ''}
         </div>
@@ -137,6 +149,7 @@ export async function renderAssetRegister(view, [id], query) {
     $('#add')?.addEventListener('click', () => editAsset(null));
     $('#import')?.addEventListener('click', importWizard);
     $('#export')?.addEventListener('click', exportMenu);
+    $('#connect')?.addEventListener('click', connect);
     renderTab();
   }
 
@@ -151,17 +164,33 @@ export async function renderAssetRegister(view, [id], query) {
     await fn(host);
   }
 
+  // ----- platforms that fill the register -----
+  async function connect() {
+    const kind = await modal({
+      title: t('Connect a platform'),
+      wide: true,
+      body: html`<p>${t('Choose the platform that holds your assets. You test the connection and see a sample before anything is saved.')}</p><input type="search" id="cp-q" aria-label="${t('Search a platform…')}" placeholder="${t('Search a platform…')}"><div id="cp" style="margin-top:12px">${gallery(CONNECTORS, CONNECTOR_GROUPS)}</div>`,
+      onMount: (root, close) => {
+        bindGallerySearch($('#cp-q', root), $('#cp', root));
+        on(root, 'click', '[data-kind]', (e, b) => close(b.dataset.kind));
+      },
+      actions: [{ label: t('Cancel'), value: () => null }],
+    });
+    if (kind && (await connectDialog({ kind, registerId: reg.id }))) renderTab();
+  }
+
   // ----- assets -----
-  function assets(host) {
+  async function assets(host) {
     const c = reg.config;
-    mount(host, html`
+    mount(host, html`<div id="src"></div>
       ${reg.linked.length ? '' : html`<div class="card notice small">${raw(t('To analyze risks from these assets, link a risk register to this asset register: in the risk register, open {settings}, or create a new risk register from the {analysis} tab.', { settings: html`<b>${t('Settings')}</b>`, analysis: html`<b>${t('Risk analysis')}</b>` }))}</div>`}
       <div class="toolbar">
-        <input type="search" id="q" placeholder="${t('Search assets…')}" value="${filter.q}">
-        <select id="f-type"><option value="">${t('All types')}</option>${c.types.map((x) => html`<option value="${x.id}" ${filter.type === x.id ? 'selected' : ''}>${x.label}</option>`)}</select>
-        <select id="f-cat"><option value="">${t('Primary and supporting')}</option>${Object.entries(ASSET_CATEGORIES).map(([k, l]) => html`<option value="${k}" ${filter.category === k ? 'selected' : ''}>${t(l)}</option>`)}</select>
-        <select id="f-status"><option value="">${t('All statuses')}</option>${Object.entries(ASSET_STATUSES).map(([k, l]) => html`<option value="${k}" ${filter.status === k ? 'selected' : ''}>${t(l)}</option>`)}</select>
-        <select id="f-cov"><option value="">${t('With or without risks')}</option><option value="none" ${filter.coverage === 'none' ? 'selected' : ''}>${t('No risk assessed yet')}</option><option value="some" ${filter.coverage === 'some' ? 'selected' : ''}>${t('With risks')}</option></select>
+        <input type="search" id="q" aria-label="${t('Search assets…')}" placeholder="${t('Search assets…')}" value="${filter.q}">
+        <select id="f-type" aria-label="${t('All types')}"><option value="">${t('All types')}</option>${c.types.map((x) => html`<option value="${x.id}" ${filter.type === x.id ? 'selected' : ''}>${x.label}</option>`)}</select>
+        <select id="f-cat" aria-label="${t('Primary and supporting')}"><option value="">${t('Primary and supporting')}</option>${Object.entries(ASSET_CATEGORIES).map(([k, l]) => html`<option value="${k}" ${filter.category === k ? 'selected' : ''}>${t(l)}</option>`)}</select>
+        <select id="f-status" aria-label="${t('All statuses')}"><option value="">${t('All statuses')}</option>${Object.entries(ASSET_STATUSES).map(([k, l]) => html`<option value="${k}" ${filter.status === k ? 'selected' : ''}>${t(l)}</option>`)}</select>
+        <select id="f-cov" aria-label="${t('With or without risks')}"><option value="">${t('With or without risks')}</option><option value="none" ${filter.coverage === 'none' ? 'selected' : ''}>${t('No risk assessed yet')}</option><option value="some" ${filter.coverage === 'some' ? 'selected' : ''}>${t('With risks')}</option></select>
+        <select id="f-src" aria-label="${t('Any origin')}" hidden></select>
         <span style="flex:1"></span>
         <span class="small muted" id="sel-n"></span>
         ${can(role, 'editor') ? html`<button class="btn danger hidden" id="del-sel">${t('Delete selected')}</button>` : ''}
@@ -170,7 +199,7 @@ export async function renderAssetRegister(view, [id], query) {
       <div class="table-wrap"><table class="data"><thead><tr>
         <th style="width:28px"><input type="checkbox" id="all" aria-label="${t('Select all')}"></th>
         ${[['ref', t('Ref')], ['name', t('Asset')], ['type', t('Type')], ['owner', t('Owner')], ...c.criteria.map((x) => [`v:${x.id}`, x.label]), ['crit', t('Criticality')], ['risks', t('Risks')]].map(([k, l]) => html`<th class="sortable" data-sort="${k}">${l}${filter.sort === k ? (filter.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`)}
-      </tr></thead><tbody id="rows"></tbody></table></div>
+      </tr></thead><tbody id="rows"></tbody></table></div><div id="pg"></div>
       <p class="help">${t('Criticality is the highest value over the criteria. A value in italics is inherited from an asset that relies on this one.')}</p>`);
     const draw = () => {
       const q = filter.q.toLowerCase();
@@ -179,6 +208,7 @@ export async function renderAssetRegister(view, [id], query) {
         if (filter.type && a.type !== filter.type) return false;
         if (filter.category && a.category !== filter.category) return false;
         if (filter.status && a.status !== filter.status) return false;
+        if (filter.source === 'missing' ? !a.source_missing : filter.source === 'manual' ? a.source_id : filter.source && a.source_id !== filter.source) return false;
         if (filter.coverage === 'none' && a.risks.length) return false;
         if (filter.coverage === 'some' && !a.risks.length) return false;
         return true;
@@ -188,12 +218,13 @@ export async function renderAssetRegister(view, [id], query) {
         if (s.startsWith('v:')) return a.effective[s.slice(2)] ?? 0;
         return { ref: a.ref, name: a.name.toLowerCase(), type: typeLabel(c, a.type), owner: a.owner ?? '', crit: a.effective_criticality, risks: a.risks.length }[s];
       };
-      rows = rows.sort((x, y) => (key(x) > key(y) ? 1 : key(x) < key(y) ? -1 : 0) * filter.dir);
+      rows = pager.slice(rows.sort((x, y) => (key(x) > key(y) ? 1 : key(x) < key(y) ? -1 : 0) * filter.dir));
+      mount($('#pg', host), pager.bar('bottom'));
       mount($('#rows', host), rows.length
         ? rows.map((a) => html`<tr class="row-link ${a.status === 'retired' ? 'muted' : ''}" data-id="${a.id}">
             <td><input type="checkbox" data-sel="${a.id}" ${selected.has(a.id) ? 'checked' : ''} aria-label="${t('Select')}"></td>
             <td class="nowrap"><b>${a.ref}</b></td>
-            <td>${a.name}${a.status !== 'active' ? html` <span class="tag">${t(ASSET_STATUSES[a.status])}</span>` : ''}<div class="small muted">${t(ASSET_CATEGORIES[a.category])}${a.supported_by.length ? ` · ${t('relies on {n}', { n: a.supported_by.length })}` : ''}</div></td>
+            <td>${a.name}${a.status !== 'active' ? html` <span class="tag">${t(ASSET_STATUSES[a.status])}</span>` : ''}${a.source_missing ? html` <span class="tag amber" title="${t('The last synchronization no longer found it on the platform. Check it, then retire or delete it.')}">${t('No longer on the platform')}</span>` : ''}<div class="small muted">${t(ASSET_CATEGORIES[a.category])}${a.supported_by.length ? ` · ${t('relies on {n}', { n: a.supported_by.length })}` : ''}</div></td>
             <td class="small">${typeLabel(c, a.type)}</td>
             <td class="small">${a.owner || html`<span class="muted">—</span>`}</td>
             ${c.criteria.map((x) => {
@@ -212,9 +243,44 @@ export async function renderAssetRegister(view, [id], query) {
       const boxes = $$('input[data-sel]', host);
       $('#all', host).checked = boxes.length > 0 && boxes.every((b) => b.checked);
     };
+    redraw = draw;
+    pager.bind(host);
     draw();
-    $('#q', host).addEventListener('input', (e) => ((filter.q = e.target.value), draw()));
-    for (const [sel, k] of [['#f-type', 'type'], ['#f-cat', 'category'], ['#f-status', 'status'], ['#f-cov', 'coverage']]) $(sel, host).addEventListener('change', (e) => ((filter[k] = e.target.value), draw()));
+    const refilter = () => {
+      pager.reset();
+      draw();
+    };
+    $('#q', host).addEventListener('input', (e) => ((filter.q = e.target.value), refilter()));
+    for (const [sel, k] of [['#f-type', 'type'], ['#f-cat', 'category'], ['#f-status', 'status'], ['#f-cov', 'coverage'], ['#f-src', 'source']]) $(sel, host).addEventListener('change', (e) => ((filter[k] = e.target.value), refilter()));
+    // Where the assets come from: the state of each platform, and a filter by origin.
+    const origins = () => {
+      const list = strip.sources();
+      const sel = $('#f-src', host);
+      sel.hidden = !list.length;
+      if (!list.length) return;
+      mount(sel, html`<option value="">${t('Any origin')}</option>${list.map((s) => html`<option value="${s.id}">${s.name}</option>`)}<option value="manual">${t('Entered or imported here')}</option><option value="missing">${t('No longer on the platform')}</option>`);
+      sel.value = filter.source;
+    };
+    strip = null;
+    const made = await sourceStrip($('#src', host), reg, {
+      canSync: can(role, 'editor'),
+      onFilter: (f) => {
+        filter.source = f;
+        origins();
+        refilter();
+      },
+      onDone: async () => {
+        await reload();
+        if (!host.isConnected) return;
+        origins();
+        draw();
+        const n = $('.tabs .badge');
+        if (n) n.textContent = reg.assets.length;
+      },
+    });
+    if (!host.isConnected) return;
+    strip = made;
+    origins();
     on(host, 'click', 'th[data-sort]', (e, th) => {
       filter.dir = filter.sort === th.dataset.sort ? -filter.dir : 1;
       filter.sort = th.dataset.sort;
@@ -278,10 +344,10 @@ export async function renderAssetRegister(view, [id], query) {
         ${techFields(a)}
         <h3 style="margin-top:6px">${t('Value')}</h3>
         <p class="help" style="margin-top:-4px">${t('How serious would it be if this asset lost each property? Value primary assets; supporting assets inherit the value of what relies on them.')}</p>
-        ${c.criteria.map((x) => html`<div class="dim-row"><span class="small">${x.label}</span><select name="v.${x.id}"><option value="">—</option>${c.scale.map((l) => html`<option value="${l.value}" ${Number(a.valuation?.[x.id]) === l.value ? 'selected' : ''}>${l.value} · ${l.label}</option>`)}</select>${asset && (a.effective?.[x.id] ?? 0) > (a.valuation?.[x.id] ?? 0) ? html`<span class="small muted">${t('inherited: {value}', { value: c.scale[a.effective[x.id] - 1]?.label })}</span>` : ''}</div>`)}
+        ${c.criteria.map((x) => html`<div class="dim-row"><span class="small">${x.label}</span><select name="v.${x.id}" aria-label="${x.label}"><option value="">—</option>${c.scale.map((l) => html`<option value="${l.value}" ${Number(a.valuation?.[x.id]) === l.value ? 'selected' : ''}>${l.value} · ${l.label}</option>`)}</select>${asset && (a.effective?.[x.id] ?? 0) > (a.valuation?.[x.id] ?? 0) ? html`<span class="small muted">${t('inherited: {value}', { value: c.scale[a.effective[x.id] - 1]?.label })}</span>` : ''}</div>`)}
         <h3 style="margin-top:12px">${t('Relies on')}</h3>
         <p class="help" style="margin-top:-4px">${t('The supporting assets this asset needs: the application behind a process, the server behind an application…')}</p>
-        ${others.length ? html`<input type="search" id="dep-q" placeholder="${t('Filter…')}" style="margin-bottom:6px"><div class="dep-list" style="max-height:200px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:6px 10px">${others.map((o) => html`<label class="check small" data-name="${`${o.ref} ${o.name}`.toLowerCase()}"><input type="checkbox" name="dep" value="${o.id}" ${a.supported_by?.includes(o.id) ? 'checked' : ''}> <span><b>${o.ref}</b> ${o.name} <span class="muted">· ${typeLabel(c, o.type)}</span></span></label>`)}</div>` : html`<p class="muted small">${t('Add other assets first.')}</p>`}
+        ${others.length ? html`<input type="search" id="dep-q" aria-label="${t('Filter…')}" placeholder="${t('Filter…')}" style="margin-bottom:6px"><div class="dep-list" style="max-height:200px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:6px 10px">${others.map((o) => html`<label class="check small" data-name="${`${o.ref} ${o.name}`.toLowerCase()}"><input type="checkbox" name="dep" value="${o.id}" ${a.supported_by?.includes(o.id) ? 'checked' : ''}> <span><b>${o.ref}</b> ${o.name} <span class="muted">· ${typeLabel(c, o.type)}</span></span></label>`)}</div>` : html`<p class="muted small">${t('Add other assets first.')}</p>`}
         ${c.fields.length ? html`<h3 style="margin-top:12px">${t('More information')}</h3><div class="grid2">${c.fields.map((f) => html`<label class="field"><span>${f.label}</span><input type="text" name="d.${f.id}" value="${a.data?.[f.id] ?? ''}"></label>`)}</div>` : ''}
       </form>`,
       actions: [
@@ -343,7 +409,7 @@ export async function renderAssetRegister(view, [id], query) {
     const pick = await modal({
       title: t('Import assets'),
       wide: true,
-      body: html`<p>${t('Choose a CSV file, an Excel workbook (.xlsx, first sheet) or a G-Risk JSON export. The first row must hold the column names. Nothing is saved until you confirm.')}</p>
+      body: html`<p>${t('Choose a CSV file, an Excel workbook (.xlsx, first sheet) or a CYPHER-Risk JSON export. The first row must hold the column names. Nothing is saved until you confirm.')}</p>
         <label class="field"><span>${t('File')}</span><input type="file" id="imp-file" accept=".csv,.txt,.tsv,.xlsx,.json,text/csv,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>
         <p class="help">${raw(t('Not sure how to lay it out? {template} with the expected columns.', { template: html`<a href="/api/asset-registers/${reg.id}/export?format=template&lang=${getLang()}">${t('Download a template')}</a>` }))}</p>
         <div class="imp-err"></div>`,
@@ -381,7 +447,7 @@ export async function renderAssetRegister(view, [id], query) {
     const result = await modal({
       title: t('Match the columns'),
       wide: true,
-      body: html`<p>${t.n(preview.total, '{n} row found in {file}. Tell G-Risk what each column holds; suggestions are pre-selected.', '{n} rows found in {file}. Tell G-Risk what each column holds; suggestions are pre-selected.', { file: file.name })}</p>
+      body: html`<p>${t.n(preview.total, '{n} row found in {file}. Tell CYPHER-Risk what each column holds; suggestions are pre-selected.', '{n} rows found in {file}. Tell CYPHER-Risk what each column holds; suggestions are pre-selected.', { file: file.name })}</p>
         <div class="table-wrap" style="max-height:340px"><table class="data"><thead><tr><th>${t('Column in the file')}</th><th>${t('Imported as')}</th><th>${t('First values')}</th></tr></thead><tbody>
           ${preview.headers.map((h, i) => html`<tr><td><b>${h}</b></td><td><select data-col="${i}">${targets.map(([v, l]) => html`<option value="${v}" ${preview.mapping[h] === v ? 'selected' : ''}>${l}</option>`)}</select></td><td class="small muted">${preview.rows.slice(0, 3).map((r) => r[h]).filter(Boolean).join(' · ').slice(0, 120)}</td></tr>`)}
         </tbody></table></div>
@@ -519,7 +585,7 @@ export async function renderAssetRegister(view, [id], query) {
       return null;
     }
     const lib = await api.get('/api/methodologies');
-    const assetBased = ['iso-27005', 'ebios-rm', 'mehari', 'octave-allegro', 'octave-s', 'nist-800-30', 'fair'];
+    const assetBased = ['iso-27005', 'ebios-rm', 'mehari', 'octave-allegro', 'octave-s', 'nist-800-30', 'fair', 'monarc', 'stride-pasta', 'cnil-pia', 'nist-ai-rmf'];
     const r = await modal({
       title: t('Create a risk register for these assets'),
       body: html`<form id="lr"><p class="muted">${t('Risks are kept in a risk register, which follows one methodology. This one will work from "{name}".', { name: reg.name })}</p>
@@ -650,18 +716,18 @@ export async function renderAssetRegister(view, [id], query) {
           <label class="field"><span>${t('Owner (as shown on reports)')}</span><input type="text" name="owner" value="${reg.owner ?? ''}"></label>
           <label class="field"><span>${t('Description')}</span><textarea name="description" rows="2">${reg.description ?? ''}</textarea></label>
           <h3>${t('Asset types')}</h3>
-          ${listEditor('types', c.types, (x, i) => html`<input type="text" data-k="types:${i}:label" value="${x.label}" required><select data-k="types:${i}:category">${Object.entries(ASSET_CATEGORIES).map(([k, l]) => html`<option value="${k}" ${x.category === k ? 'selected' : ''}>${t(l)}</option>`)}</select>`)}
+          ${listEditor('types', c.types, (x, i) => html`<input type="text" aria-label="${t('Asset types')} ${i + 1}" data-k="types:${i}:label" value="${x.label}" required><select aria-label="${t('Category')}: ${x.label}" data-k="types:${i}:category">${Object.entries(ASSET_CATEGORIES).map(([k, l]) => html`<option value="${k}" ${x.category === k ? 'selected' : ''}>${t(l)}</option>`)}</select>`)}
           <h3 style="margin-top:14px">${t('Valuation criteria')}</h3>
           <p class="help">${t('Criteria named Confidentiality, Integrity, Availability, Privacy, Traceability or Authenticity are matched to the impact dimensions of methodologies that use them.')}</p>
-          ${listEditor('criteria', c.criteria, (x, i) => html`<input type="text" data-k="criteria:${i}:label" value="${x.label}" required>`)}
+          ${listEditor('criteria', c.criteria, (x, i) => html`<input type="text" aria-label="${t('Valuation criteria')} ${i + 1}" data-k="criteria:${i}:label" value="${x.label}" required>`)}
           <div class="small" style="margin-top:4px">${EXTRA_CRITERIA.filter((x) => !c.criteria.some((y) => y.id === x.id)).map((x) => html`<button type="button" class="btn small" data-extra="${x.id}">${t('+ {criterion}', { criterion: t(x.label) })}</button> `)}</div>
           <h3 style="margin-top:14px">${t('Value scale (lowest first)')}</h3>
-          ${listEditor('scale', c.scale, (x, i) => html`<span class="small muted" style="width:20px">${i + 1}</span><input type="text" data-k="scale:${i}:label" value="${x.label}" required>`)}
+          ${listEditor('scale', c.scale, (x, i) => html`<span class="small muted" style="width:20px">${i + 1}</span><input type="text" aria-label="${t('Value scale (lowest first)')} ${i + 1}" data-k="scale:${i}:label" value="${x.label}" required>`)}
           <h3 style="margin-top:14px">${t('Classification levels')}</h3>
-          ${listEditor('classifications', c.classifications, (x, i) => html`<input type="text" data-k="classifications:${i}" value="${x}" required>`)}
+          ${listEditor('classifications', c.classifications, (x, i) => html`<input type="text" aria-label="${t('Classification levels')} ${i + 1}" data-k="classifications:${i}" value="${x}" required>`)}
           <h3 style="margin-top:14px">${t('More information fields')}</h3>
           <p class="help">${t('Extra columns for your inventory: serial number, hosting, contract end…')}</p>
-          ${listEditor('fields', c.fields, (x, i) => html`<input type="text" data-k="fields:${i}:label" value="${x.label}" required>`)}
+          ${listEditor('fields', c.fields, (x, i) => html`<input type="text" aria-label="${t('More information fields')} ${i + 1}" data-k="fields:${i}:label" value="${x.label}" required>`)}
           <p class="help" style="margin-top:12px">${t('Changing a scale or criteria does not change values already given; check them after a change.')}</p>
           <button class="btn primary">${t('Save')}</button>
         </form>
@@ -721,8 +787,9 @@ export async function renderAssetRegister(view, [id], query) {
     renderTab();
   });
 
+  liveScoped('sync', (d) => d.registerId === reg.id && strip?.live(d));
   liveScoped('assets', async (d) => {
-    if (d.registerId !== reg.id || d.byId === state.user.id) return;
+    if (d.registerId !== reg.id || d.byId === state.user.id || !d.byId) return; // a synchronization shows itself
     await reload();
     toast(t('{name} changed the asset register', { name: d.by }), 'info');
     const m = $('#tab')?.firstElementChild?._map;
@@ -732,6 +799,7 @@ export async function renderAssetRegister(view, [id], query) {
 
   shell();
   if (query.import && can(role, 'editor')) importWizard();
+  if (query.connect && state.me.isAdmin) connect();
   // From an asset's page: edit it or assess it here, then go back to it.
   const one = reg.assets.find((a) => a.id === (query.edit || query.assess));
   if (one && query.edit) {
@@ -749,6 +817,7 @@ export async function renderAsset(view, [registerId, assetId]) {
   const a = reg.assets.find((x) => x.id === assetId);
   if (!a) return go(`#/assets/${registerId}`);
   const c = reg.config;
+  const sources = a.source_id ? await api.get(`/api/asset-registers/${registerId}/sources`).catch(() => []) : [];
   const byId = new Map(reg.assets.map((x) => [x.id, x]));
   const reliedOnBy = reg.supports.filter((s) => s.supported_by === a.id).map((s) => byId.get(s.asset_id)).filter(Boolean);
   const reliesOn = a.supported_by.map((id) => byId.get(id)).filter(Boolean);
@@ -770,6 +839,7 @@ export async function renderAsset(view, [registerId, assetId]) {
           <tr><th>${t('Custodian')}</th><td>${a.custodian || '—'}</td></tr>
           <tr><th>${t('Location')}</th><td>${a.location || '—'}</td></tr>
           <tr><th>${t('Classification')}</th><td>${a.classification || '—'}</td></tr>
+          ${a.source_id ? html`<tr><th>${t('Comes from')}</th><td>${sources.find((s) => s.id === a.source_id)?.name ?? '—'}${webUrl(a.source_url) ? html` · <a href="${webUrl(a.source_url)}" target="_blank" rel="noopener noreferrer">${t('Open it there')} ↗</a>` : ''}<div class="small muted">${t('Seen there {time}', { time: timeAgo(a.source_seen) })}</div>${a.source_missing ? html`<span class="tag amber">${t('No longer on the platform')}</span>` : ''}</td></tr>` : ''}
           ${a.tags ? html`<tr><th>${t('Tags')}</th><td>${a.tags.split(',').map((x) => html`<span class="tag">${x.trim()}</span>`)}</td></tr>` : ''}
           ${c.fields.filter((f) => a.data[f.id]).map((f) => html`<tr><th>${f.label}</th><td>${a.data[f.id]}</td></tr>`)}
           ${a.tech?.platform || a.tech?.product ? html`<tr><th>${t('Technology')}</th><td>${[platformById.get(a.tech.platform)?.label, [a.tech.vendor, a.tech.product].filter(Boolean).join(' '), a.tech.version].filter(Boolean).join(' · ')}${a.tech.cpe ? html`<div class="small mono muted">${a.tech.cpe}</div>` : ''}</td></tr>` : ''}
@@ -786,10 +856,15 @@ export async function renderAsset(view, [registerId, assetId]) {
         <table class="data"><tbody>${c.criteria.map((x) => html`<tr><td>${x.label}</td><td class="right">${(a.effective[x.id] ?? 0) > (a.valuation[x.id] ?? 0) ? html`<i>${valuePill(a.effective[x.id], c)}</i><div class="small muted">${t('Inherited from {assets}', { assets: (a.inherited[x.id] ?? []).map((i) => byId.get(i)?.name).filter(Boolean).join(', ') })}</div>` : valuePill(a.valuation[x.id], c)}</td></tr>`)}
           <tr><th>${t('Criticality')}</th><td class="right">${valuePill(a.effective_criticality, c)}</td></tr></tbody></table>
       </div>
+      <div id="asset-sup"></div>
       <div class="card"><h3>${t('Relies on')}</h3>${reliesOn.length ? html`<ul class="plain">${reliesOn.map((x) => html`<li>${assetLink(x)}</li>`)}</ul>` : html`<p class="muted small">${t('Nothing recorded.')}</p>`}</div>
       <div class="card"><h3>${t('Relied on by')}</h3>${reliedOnBy.length ? html`<ul class="plain">${reliedOnBy.map((x) => html`<li>${assetLink(x)}</li>`)}</ul>` : html`<p class="muted small">${t('Nothing recorded.')}</p>`}</div>
     </aside></div>`);
   on(view, 'click', 'tr[data-href]', (e, tr) => go(tr.dataset.href));
+  api.get(`/api/assets/${a.id}/suppliers`).then((list) => {
+    const host = $('#asset-sup');
+    if (host && list.length) mount(host, html`<div class="card"><h3>${t('Supplier')}</h3><ul class="plain">${list.map((s) => html`<li><a href="#/suppliers/${s.id}"><b>${s.name}</b></a> ${tierChip(s.tier)}</li>`)}</ul></div>`);
+  }, () => {});
   api.get(`/api/assets/${a.id}/weaknesses`).then((w) => {
     const data = { assets: [w] };
     const host = $('#asset-weak');

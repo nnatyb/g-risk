@@ -5,9 +5,10 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import zlib from 'node:zlib';
+import { freePort } from './helpers/port.js';
 import { normalizeAssetConfig, criticality, effectiveValuations, suggestImpact, fieldFill, guessMapping, rowsToAssets, parseCsv, parseLevel, suggestedThreats, DEFAULT_ASSET_CONFIG } from '../src/core/assets.js';
 import { readXlsx } from '../src/server/xlsx.js';
+import { zipSync } from './helpers/zip.js';
 import { makeT } from '../src/core/i18n.js';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
@@ -55,9 +56,9 @@ test('impact is suggested on each methodology from the asset values', () => {
   assert.equal(suggestImpact(light, [{ availability: 4 }], config)[li.id], Math.max(...li.scale.levels.map((l) => l.value)));
   // FAIR impact is a money range: nothing is suggested.
   assert.deepEqual(suggestImpact(method('fair'), [{ confidentiality: 4 }], config), {});
-  // Every built-in gets something for a valued asset, except FAIR.
+  // Every built-in gets something for a valued asset, except those that rate impact in money.
   for (const id of fs.readdirSync(path.join(ROOT, 'methodologies')).filter((f) => f.endsWith('.json')).map((f) => f.replace('.json', ''))) {
-    if (id === 'fair') continue;
+    if (['fair', 'basel-oprisk'].includes(id)) continue;
     assert.ok(Object.keys(suggestImpact(method(id), [{ confidentiality: 3, integrity: 3, availability: 3 }], config)).length, id);
   }
 });
@@ -108,47 +109,7 @@ test('CSV: delimiters, quotes, BOM, line endings; column guessing and row conver
 });
 
 // A small .xlsx written here: shared strings, an inline string, a number, a gap and a deflated entry.
-function zip(files) {
-  const locals = [];
-  const central = [];
-  let offset = 0;
-  for (const [name, text] of Object.entries(files)) {
-    const raw = Buffer.from(text, 'utf8');
-    const data = zlib.deflateRawSync(raw);
-    const nameBuf = Buffer.from(name);
-    const crc = zlib.crc32(raw);
-    const local = Buffer.alloc(30);
-    local.writeUInt32LE(0x04034b50, 0);
-    local.writeUInt16LE(20, 4);
-    local.writeUInt16LE(8, 8);
-    local.writeUInt32LE(crc, 14);
-    local.writeUInt32LE(data.length, 18);
-    local.writeUInt32LE(raw.length, 22);
-    local.writeUInt16LE(nameBuf.length, 26);
-    const cen = Buffer.alloc(46);
-    cen.writeUInt32LE(0x02014b50, 0);
-    cen.writeUInt16LE(20, 4);
-    cen.writeUInt16LE(20, 6);
-    cen.writeUInt16LE(8, 10);
-    cen.writeUInt32LE(crc, 16);
-    cen.writeUInt32LE(data.length, 20);
-    cen.writeUInt32LE(raw.length, 24);
-    cen.writeUInt16LE(nameBuf.length, 28);
-    cen.writeUInt32LE(offset, 42);
-    locals.push(local, nameBuf, data);
-    central.push(cen, nameBuf);
-    offset += 30 + nameBuf.length + data.length;
-  }
-  const cd = Buffer.concat(central);
-  const end = Buffer.alloc(22);
-  end.writeUInt32LE(0x06054b50, 0);
-  end.writeUInt16LE(Object.keys(files).length, 8);
-  end.writeUInt16LE(Object.keys(files).length, 10);
-  end.writeUInt32LE(cd.length, 12);
-  end.writeUInt32LE(offset, 16);
-  return Buffer.concat([...locals, cd, end]);
-}
-const XLSX = zip({
+const XLSX = zipSync({
   'xl/workbook.xml': '<workbook xmlns:r="r"><sheets><sheet name="Inventory" sheetId="1" r:id="rId7"/></sheets></workbook>',
   'xl/_rels/workbook.xml.rels': '<Relationships><Relationship Id="rId7" Type="worksheet" Target="worksheets/inv.xml"/></Relationships>',
   'xl/sharedStrings.xml': '<sst><si><t>Name</t></si><si><t>Type</t></si><si><r><t>Payroll </t></r><r><t>&amp; HR data</t></r></si><si><t>Information</t></si><si><t>Confidentiality</t></si></sst>',
@@ -165,15 +126,15 @@ test('XLSX: first sheet through the relationships, shared and inline strings, ga
 });
 
 // ---------- API ----------
-const PORT = 5400 + Math.floor(Math.random() * 400);
+const PORT = await freePort();
 const BASE = `http://127.0.0.1:${PORT}`;
-const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'g-risk-assets-'));
+const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cypher-risk-assets-'));
 let proc;
 
 class Client {
   cookie = '';
   async req(method, url, body) {
-    const res = await fetch(BASE + url, { method, headers: { 'content-type': 'application/json', 'x-grisk': '1', cookie: this.cookie }, body: body === undefined ? undefined : JSON.stringify(body) });
+    const res = await fetch(BASE + url, { method, headers: { 'content-type': 'application/json', 'x-cypher-risk': '1', cookie: this.cookie }, body: body === undefined ? undefined : JSON.stringify(body) });
     const set = res.headers.get('set-cookie');
     if (set) this.cookie = set.split(';')[0];
     const text = await res.text();
@@ -192,7 +153,7 @@ class Client {
 }
 
 before(async () => {
-  proc = spawn(process.execPath, ['server.js'], { cwd: ROOT, env: { ...process.env, GRISK_PORT: String(PORT), GRISK_DATA: dataDir, GRISK_LOG: '' }, stdio: ['ignore', 'pipe', 'pipe'] });
+  proc = spawn(process.execPath, ['server.js'], { cwd: ROOT, env: { ...process.env, CYPHER_RISK_PORT: String(PORT), CYPHER_RISK_DATA: dataDir, CYPHER_RISK_LOG: '' }, stdio: ['ignore', 'pipe', 'pipe'] });
   let err = '';
   proc.stderr.on('data', (d) => (err += d));
   for (let i = 0; i < 100; i++) {

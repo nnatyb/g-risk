@@ -23,7 +23,7 @@ export function pageNumbers(page, pages) {
  * @param onChange called when the page or the size changes
  */
 export function createPager(key, onChange) {
-  const store = `g-risk:page-size:${key}`;
+  const store = `cypher-risk:page-size:${key}`;
   let size = 25;
   try {
     const saved = Number(localStorage.getItem(store));

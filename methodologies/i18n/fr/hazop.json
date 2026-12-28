@@ -1,0 +1,209 @@
+{
+  "id": "hazop",
+  "name": "HAZOP (Étude de danger et d’exploitabilité)",
+  "summary": "Examen en équipe d’un système, nœud par nœud : des mots-guides comme « pas de », « plus de » ou « inverse » sont appliqués à chaque paramètre pour trouver les déviations, leurs causes, leurs conséquences et les protections.",
+  "reference": "IEC 61882:2016 Études de danger et d’exploitabilité (études HAZOP)",
+  "tags": [
+    "sécurité des procédés",
+    "ingénierie",
+    "atelier",
+    "déviations",
+    "qualitatif"
+  ],
+  "strengths": [
+    "Systématique : aucun paramètre d’un nœud n’est oublié",
+    "Conçue pour des ateliers en équipe",
+    "Fonctionne pour des procédures et des automatismes comme pour des installations"
+  ],
+  "limitations": [
+    "Demande du temps, des plans à jour et un animateur expérimenté",
+    "Étudie une déviation à la fois : des défaillances combinées peuvent échapper"
+  ],
+  "phases": {
+    "define": {
+      "name": "Définition",
+      "description": "Périmètre, objectifs, équipe et responsabilités."
+    },
+    "prepare": {
+      "name": "Préparation",
+      "description": "Plans, données, découpage en nœuds, liste des paramètres et des mots-guides."
+    },
+    "examine": {
+      "name": "Examen",
+      "description": "Nœud par nœud : appliquer chaque mot-guide à chaque paramètre, puis trouver causes et conséquences."
+    },
+    "treat": {
+      "name": "Recommandations",
+      "description": "Décider des protections à ajouter et de qui les suit."
+    },
+    "close": {
+      "name": "Documentation et suivi",
+      "description": "Publier le compte rendu, solder les actions, étudier les modifications ultérieures."
+    }
+  },
+  "fields": {
+    "node": {
+      "label": "Nœud",
+      "help": "La partie étudiée du système : une ligne, une cuve, une étape de procédure, un flux de données."
+    },
+    "intention": {
+      "label": "Intention de conception",
+      "help": "Ce que ce nœud doit faire, avec ses valeurs normales."
+    },
+    "parameter": {
+      "label": "Paramètre",
+      "help": "Débit, pression, température, niveau, composition, vitesse, séquence, signal…"
+    },
+    "guide_word": {
+      "label": "Mot-guide",
+      "help": "",
+      "options": [
+        "Non / pas de",
+        "Plus de",
+        "Moins de",
+        "En plus de",
+        "En partie",
+        "Inverse",
+        "Autre que",
+        "Plus tôt",
+        "Plus tard",
+        "Avant",
+        "Après"
+      ],
+      "prompts": [
+        "Et si l’intention n’est pas du tout réalisée : pas de débit, pas de signal, étape omise ?",
+        "Et s’il y en a plus que prévu : débit, pression, température, quantité, durée ?",
+        "Et s’il y en a moins que prévu : obstruction partielle, niveau bas, signal faible ?",
+        "Et si autre chose s’y ajoute : impureté, phase supplémentaire, autre opération en même temps ?",
+        "Et si une partie seulement est réalisée : composant manquant, transfert ou message incomplet ?",
+        "Et si le contraire se produit : retour de débit, rotation inverse, réaction inverse ?",
+        "Et si tout autre chose se produit : mauvais produit, mauvais endroit, autre mode de marche comme le démarrage ou la maintenance ?",
+        "Et si cela arrive plus tôt que l’heure prévue ?",
+        "Et si cela arrive plus tard que l’heure prévue ?",
+        "Et si cela arrive trop tôt dans la séquence, avant l’étape qui doit précéder ?",
+        "Et si cela arrive trop tard dans la séquence, après l’étape qui doit suivre ?"
+      ]
+    },
+    "deviation": {
+      "label": "Déviation",
+      "help": "Mot-guide + paramètre, par exemple « pas de débit » ou « plus de pression »."
+    },
+    "cause": {
+      "label": "Causes",
+      "help": ""
+    },
+    "consequence": {
+      "label": "Conséquences",
+      "help": "Comme si aucune protection ne fonctionnait."
+    },
+    "safeguards": {
+      "label": "Protections existantes",
+      "help": "Ce qui empêche, détecte ou limite la déviation aujourd’hui."
+    }
+  },
+  "factors": {
+    "severity": {
+      "label": "Gravité",
+      "help": "",
+      "dimensions": {
+        "people": "Personnes",
+        "environment": "Environnement",
+        "assets": "Équipements et bâtiments",
+        "production": "Production"
+      },
+      "levels": {
+        "1": {
+          "label": "1 — Négligeable",
+          "description": "Aucune blessure, aucun effet durable."
+        },
+        "2": {
+          "label": "2 — Mineure",
+          "description": "Premiers soins, petit rejet contenu sur le site."
+        },
+        "3": {
+          "label": "3 — Sérieuse",
+          "description": "Accident avec arrêt, dommages locaux, production arrêtée plusieurs jours."
+        },
+        "4": {
+          "label": "4 — Majeure",
+          "description": "Blessure irréversible, rejet hors du site, perte d’un équipement majeur."
+        },
+        "5": {
+          "label": "5 — Catastrophique",
+          "description": "Un ou plusieurs décès, atteinte durable à l’environnement, perte de l’installation."
+        }
+      }
+    },
+    "likelihood": {
+      "label": "Vraisemblance",
+      "help": "En tenant compte des protections existantes.",
+      "levels": {
+        "1": {
+          "label": "1 — Improbable",
+          "description": "Pas attendu pendant la vie de l’installation."
+        },
+        "2": {
+          "label": "2 — Peu probable",
+          "description": "Pourrait arriver une fois pendant la vie de l’installation."
+        },
+        "3": {
+          "label": "3 — Possible",
+          "description": "Pourrait arriver environ une fois tous les dix ans."
+        },
+        "4": {
+          "label": "4 — Probable",
+          "description": "Pourrait arriver environ chaque année."
+        },
+        "5": {
+          "label": "5 — Fréquente",
+          "description": "Arrive plusieurs fois par an."
+        }
+      }
+    }
+  },
+  "levels": {
+    "note": "Une étude HAZOP trouve les déviations ; elle n’impose pas de cotation. L’échelle 5 × 5, ses libellés et ses seuils sont des valeurs par défaut de CYPHER-Risk : remplacez-les par la matrice de votre site. L’issue la plus grave n’est jamais cotée sous Moyen.",
+    "bands": {
+      "low": {
+        "label": "Faible",
+        "action": "Pas d’action supplémentaire. Maintenir les protections en état."
+      },
+      "medium": {
+        "label": "Moyen",
+        "action": "Réduire autant que raisonnablement possible."
+      },
+      "high": {
+        "label": "Élevé",
+        "action": "Ajouter des protections dans un délai convenu."
+      },
+      "critical": {
+        "label": "Critique",
+        "action": "Ne pas exploiter le nœud tant que le risque n’est pas réduit."
+      }
+    }
+  },
+  "treatment": {
+    "eliminate": {
+      "label": "Supprimer la cause",
+      "description": "Modifier la conception pour que la déviation ne puisse pas se produire."
+    },
+    "prevent": {
+      "label": "Ajouter une protection préventive",
+      "description": "Verrouillage, arrêt automatique, procédure, formation."
+    },
+    "mitigate": {
+      "label": "Ajouter une protection d’atténuation",
+      "description": "Détection, décharge, confinement, intervention d’urgence."
+    },
+    "accept": {
+      "label": "Accepter avec les protections existantes",
+      "description": "Noter pourquoi elles suffisent."
+    }
+  },
+  "monitoring": [
+    "Réétudier le nœud avant toute modification de conception, de produit ou de procédure",
+    "Suivre chaque recommandation jusqu’à sa clôture",
+    "Refaire toute l’étude à la fréquence fixée par votre réglementation ou votre politique"
+  ],
+  "scoringNote": ""
+}

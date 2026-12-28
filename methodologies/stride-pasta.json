@@ -1,0 +1,376 @@
+{
+  "id": "stride-pasta",
+  "name": "STRIDE / PASTA threat modeling",
+  "version": "1.0.0",
+  "kind": "builtin",
+  "reference": "STRIDE threat categories (Microsoft); PASTA, Process for Attack Simulation and Threat Analysis (UcedaVélez & Morana, 2015)",
+  "summary": "Threat modeling for applications and systems. PASTA’s seven stages go from business objectives to attack simulation and impact; STRIDE’s six categories make sure no kind of threat is forgotten. Each threat is rated by exploitability and impact, then adjusted for the strength of the controls already in place.",
+  "tags": [
+    "cyber",
+    "threat modeling",
+    "application security",
+    "STRIDE",
+    "PASTA",
+    "DevSecOps"
+  ],
+  "strengths": [
+    "Finds design flaws before the code ships, when they cost least to fix",
+    "The STRIDE checklist works for people who are not security experts",
+    "Ties technical attacks to business objectives"
+  ],
+  "limitations": [
+    "Works per application or system, not for a whole organization",
+    "Needs an up-to-date picture of components and data flows",
+    "Neither framework prescribes a score: the scales and control multipliers here are CYPHER-Risk defaults to adjust"
+  ],
+  "fit": {
+    "domain": {
+      "enterprise": 0,
+      "cyber": 3,
+      "engineering": 2,
+      "safety": 0,
+      "project": 1,
+      "general": 0,
+      "privacy": 1,
+      "ai": 2,
+      "financial": 0
+    },
+    "quant": {
+      "yes": 0,
+      "unsure": 1,
+      "no": 3
+    },
+    "alignment": {
+      "iso31000": 1,
+      "iso27001": 2,
+      "nist": 2,
+      "coso": 0,
+      "iec60812": 0,
+      "anssi": 1,
+      "clusif": 0,
+      "gdpr": 1,
+      "iso42001": 1,
+      "basel": 0,
+      "none": 2
+    },
+    "data": {
+      "low": 2,
+      "medium": 3,
+      "high": 2
+    },
+    "size": {
+      "small": 3,
+      "medium": 2,
+      "large": 2
+    },
+    "effort": {
+      "light": 1,
+      "thorough": 3
+    }
+  },
+  "components": {
+    "process": {
+      "phases": [
+        {
+          "id": "objectives",
+          "name": "1. Define objectives",
+          "description": "Business objectives, security and compliance requirements, and what an incident would cost."
+        },
+        {
+          "id": "technical_scope",
+          "name": "2. Define the technical scope",
+          "description": "Components, services, dependencies and infrastructure: the attack surface."
+        },
+        {
+          "id": "decomposition",
+          "name": "3. Decompose the application",
+          "description": "Data flows, trust boundaries, entry points, roles and existing controls."
+        },
+        {
+          "id": "threat_analysis",
+          "name": "4. Analyze threats",
+          "description": "Walk through the STRIDE categories for each element, with threat intelligence and past incidents."
+        },
+        {
+          "id": "weakness_analysis",
+          "name": "5. Analyze vulnerabilities and weaknesses",
+          "description": "Match threats with known vulnerabilities and design weaknesses."
+        },
+        {
+          "id": "attack_modeling",
+          "name": "6. Model attacks",
+          "description": "Build attack paths and check how far they could go against current controls."
+        },
+        {
+          "id": "risk_treatment",
+          "name": "7. Analyze risk and impact, choose countermeasures",
+          "description": "Rate each threat, decide on countermeasures and rate the residual risk."
+        }
+      ]
+    },
+    "fields": [
+      {
+        "id": "asset",
+        "label": "Component or data flow",
+        "type": "text",
+        "required": true,
+        "fill": "asset",
+        "help": "The element under threat: a process, a data store, a flow or an external entity."
+      },
+      {
+        "id": "stride_category",
+        "label": "STRIDE category",
+        "type": "select",
+        "required": true,
+        "options": [
+          "Spoofing",
+          "Tampering",
+          "Repudiation",
+          "Information disclosure",
+          "Denial of service",
+          "Elevation of privilege"
+        ],
+        "prompts": [
+          "Can someone pretend to be another user, service or device? Look at logins, sessions, tokens, service accounts and callbacks.",
+          "Can data or code be changed without permission – in transit, in storage, in the build or in settings?",
+          "Could someone deny an action because nothing proves it? Look at logs, signatures and approvals.",
+          "Can data reach someone who should not see it – through errors, logs, storage, interfaces or backups?",
+          "Can the service be slowed or stopped – by volume, costly requests, full queues or a failed dependency?",
+          "Can someone gain more rights than intended? Look at access checks on every request, admin functions and injection."
+        ]
+      },
+      {
+        "id": "description",
+        "label": "Threat description",
+        "type": "textarea",
+        "required": true
+      },
+      {
+        "id": "threat_source",
+        "label": "Attacker profile",
+        "type": "text",
+        "help": "Who would do it and with what means."
+      },
+      {
+        "id": "trust_boundary",
+        "label": "Entry point and trust boundary",
+        "type": "text",
+        "help": "Where the attack enters and which boundary it crosses, e.g. internet → web front end."
+      },
+      {
+        "id": "vulnerability",
+        "label": "Weakness exploited",
+        "type": "textarea",
+        "help": "Design flaw, missing control or known vulnerability (CWE or CVE reference if you have it)."
+      },
+      {
+        "id": "attack_path",
+        "label": "Attack path",
+        "type": "textarea",
+        "help": "The steps from entry to objective."
+      },
+      {
+        "id": "consequence",
+        "label": "Business impact",
+        "type": "textarea"
+      },
+      {
+        "id": "existing_controls",
+        "label": "Controls in place",
+        "type": "textarea"
+      }
+    ],
+    "factors": [
+      {
+        "id": "exploitability",
+        "label": "Exploitability",
+        "role": "likelihood",
+        "help": "How easily the attack could be carried out, leaving aside the controls rated below.",
+        "scale": {
+          "type": "ordinal",
+          "levels": [
+            {
+              "value": 1,
+              "label": "Theoretical",
+              "description": "No known technique; would take exceptional means and access."
+            },
+            {
+              "value": 2,
+              "label": "Difficult",
+              "description": "Needs expert skills, inside knowledge or rare conditions."
+            },
+            {
+              "value": 3,
+              "label": "Feasible",
+              "description": "A skilled attacker with ordinary access could do it."
+            },
+            {
+              "value": 4,
+              "label": "Easy",
+              "description": "Public tools or instructions exist; little skill is needed."
+            },
+            {
+              "value": 5,
+              "label": "Trivial",
+              "description": "Can be automated from the internet, or is already being exploited."
+            }
+          ]
+        }
+      },
+      {
+        "id": "impact",
+        "label": "Impact",
+        "role": "impact",
+        "help": "Damage to the business objectives set in stage 1 if the attack succeeds.",
+        "scale": {
+          "type": "ordinal",
+          "levels": [
+            {
+              "value": 1,
+              "label": "Negligible",
+              "description": "No visible effect on users or the business."
+            },
+            {
+              "value": 2,
+              "label": "Minor",
+              "description": "A few users affected; fixed in normal operations."
+            },
+            {
+              "value": 3,
+              "label": "Moderate",
+              "description": "A feature or some sensitive data affected; customers notice."
+            },
+            {
+              "value": 4,
+              "label": "Major",
+              "description": "Large breach or outage; legal, contractual or financial consequences."
+            },
+            {
+              "value": 5,
+              "label": "Severe",
+              "description": "Full compromise of the system or of critical data; the business itself is threatened."
+            }
+          ]
+        }
+      },
+      {
+        "id": "control_strength",
+        "label": "Control strength",
+        "role": "control_strength",
+        "effect": "modifier",
+        "help": "How well today’s controls would stop this attack. It raises or lowers the score; leave it blank if you do not know yet.",
+        "scale": {
+          "type": "ordinal",
+          "levels": [
+            {
+              "value": 1,
+              "label": "None",
+              "description": "Nothing in place against this threat.",
+              "multiplier": 1.25
+            },
+            {
+              "value": 2,
+              "label": "Weak",
+              "description": "Partial, or easy to bypass.",
+              "multiplier": 1.1
+            },
+            {
+              "value": 3,
+              "label": "Adequate",
+              "description": "Standard practice, applied but not tested against this attack.",
+              "multiplier": 1
+            },
+            {
+              "value": 4,
+              "label": "Strong",
+              "description": "Several layers of defence, tested.",
+              "multiplier": 0.75
+            },
+            {
+              "value": 5,
+              "label": "Proven",
+              "description": "Layered, monitored, and confirmed by a recent attack simulation.",
+              "multiplier": 0.5
+            }
+          ]
+        }
+      }
+    ],
+    "scoring": {
+      "model": "product",
+      "params": {
+        "note": "Score = exploitability × impact, adjusted by the control strength multiplier. The multipliers are CYPHER-Risk defaults: adjust them to your own practice."
+      }
+    },
+    "levels": {
+      "basis": "normalized",
+      "appetite": "medium",
+      "bands": [
+        {
+          "id": "low",
+          "label": "Low",
+          "min": 0,
+          "color": "#2e7d32",
+          "action": "Accept or fix in the normal backlog.",
+          "reviewDays": 365
+        },
+        {
+          "id": "medium",
+          "label": "Medium",
+          "min": 0.2,
+          "color": "#9a6700",
+          "action": "Plan a countermeasure in an upcoming release.",
+          "reviewDays": 180
+        },
+        {
+          "id": "high",
+          "label": "High",
+          "min": 0.4,
+          "color": "#c2410c",
+          "action": "Fix before release, or in the current iteration.",
+          "reviewDays": 60
+        },
+        {
+          "id": "critical",
+          "label": "Critical",
+          "min": 0.64,
+          "color": "#991b1b",
+          "action": "Stop the release; fix or switch off now.",
+          "reviewDays": 14
+        }
+      ]
+    },
+    "treatment": {
+      "options": [
+        {
+          "id": "mitigate",
+          "label": "Mitigate",
+          "description": "Add or strengthen countermeasures, then test them against the attack path."
+        },
+        {
+          "id": "eliminate",
+          "label": "Eliminate",
+          "description": "Redesign or remove the feature, flow or data that creates the threat."
+        },
+        {
+          "id": "transfer",
+          "label": "Transfer",
+          "description": "Hand the function to a specialized provider, or cover the loss by contract or insurance."
+        },
+        {
+          "id": "accept",
+          "label": "Accept",
+          "description": "Documented decision by the owner of the application."
+        }
+      ]
+    },
+    "monitoring": {
+      "practices": [
+        "Update the threat model with every significant design change",
+        "Turn countermeasures into security tests that run with each release",
+        "Compare the model with penetration test results and incidents",
+        "Review new vulnerabilities in the components in scope"
+      ]
+    }
+  }
+}

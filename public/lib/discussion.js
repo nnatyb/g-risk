@@ -24,7 +24,7 @@ export async function mountDiscussion(host, { registerId, riskId = null, role, m
   mount(host, html`
     <div class="comments"></div>
     <form class="composer">
-      <textarea name="body" rows="3" placeholder="${t('Write a comment… type @ to mention someone')}"></textarea>
+      <textarea name="body" rows="3" aria-label="${t('Comment')}" placeholder="${t('Write a comment… type @ to mention someone')}"></textarea>
       <div class="inline" style="justify-content:space-between;margin-top:6px"><span class="small muted">${t('Mentioned people get a notification. Ctrl+Enter to send.')}</span><button class="btn primary flex-none">${t('Comment')}</button></div>
     </form>`);
   const form = $('.composer', host);

@@ -1,0 +1,191 @@
+{
+  "id": "basel-oprisk",
+  "name": "Risque opérationnel Bâle (distribution des pertes)",
+  "summary": "Le risque opérationnel chiffré, comme les banques ont appris à le faire. Chaque risque est décrit par la fréquence des pertes et leur ampleur ; une simulation combine les deux en une perte annuelle attendue, une perte d’une année sur mille et la perte inattendue entre les deux. Les indicateurs clés de risque augmentent ou réduisent la fréquence selon l’évolution de la situation.",
+  "reference": "Comité de Bâle sur le contrôle bancaire : approches de mesure avancées de Bâle II (2004) ; cadre de Bâle, chapitres OPE10 et OPE25 (en vigueur depuis le 1er janvier 2023)",
+  "tags": [
+    "finance",
+    "quantitatif",
+    "Bâle",
+    "risque opérationnel",
+    "LDA",
+    "indicateurs clés de risque"
+  ],
+  "strengths": [
+    "Montre à la fois les pertes annuelles ordinaires et les pertes extrêmes rares",
+    "Utilise les types d’événements du dispositif de Bâle et les lignes de métier de Bâle II, toujours employées par les bases de pertes",
+    "Les indicateurs clés de risque tiennent les chiffres à jour entre deux revues"
+  ],
+  "limitations": [
+    "Ce n’est pas un calcul de fonds propres réglementaires : depuis les réformes de Bâle III, une approche standard y remplace les modèles internes (AMA). À utiliser pour le pilotage interne, l’analyse de scénarios et l’ICAAP",
+    "Les résultats extrêmes dépendent fortement de la perte maximale saisie : documentez son origine",
+    "Les risques sont simulés un par un ; additionner leurs pertes extrêmes surestime le total"
+  ],
+  "phases": {
+    "identify": {
+      "name": "Identifier : auto-évaluation des risques et contrôles",
+      "description": "Parcourir chaque ligne de métier et type d’événement avec ceux qui exécutent le processus."
+    },
+    "loss_data": {
+      "name": "Collecter les données de pertes",
+      "description": "Pertes internes, quasi-incidents et événements externes. Le cadre de Bâle s’appuie sur dix ans de données internes."
+    },
+    "measure": {
+      "name": "Mesurer fréquence et sévérité",
+      "description": "Estimer des fourchettes à partir des données et de l’analyse de scénarios, puis simuler la perte annuelle."
+    },
+    "treatment_kri": {
+      "name": "Maîtriser, traiter et suivre les indicateurs clés",
+      "description": "Améliorer les contrôles, s’assurer, définir des indicateurs clés de risque avec des seuils d’alerte."
+    },
+    "capital_reporting": {
+      "name": "Fonds propres et reporting",
+      "description": "Rendre compte de l’exposition au regard de l’appétence et alimenter l’évaluation interne des fonds propres."
+    }
+  },
+  "fields": {
+    "business_line": {
+      "label": "Ligne de métier",
+      "help": "",
+      "options": [
+        "Financement des entreprises",
+        "Négociation et vente",
+        "Banque de détail",
+        "Banque commerciale",
+        "Paiements et règlements",
+        "Fonctions d’agent",
+        "Gestion d’actifs",
+        "Courtage de détail",
+        "Fonctions centrales / hors banque"
+      ]
+    },
+    "loss_event_type": {
+      "label": "Type d’événement de perte",
+      "help": "",
+      "options": [
+        "Fraude interne",
+        "Fraude externe",
+        "Pratiques en matière d’emploi et sécurité au travail",
+        "Clients, produits et pratiques commerciales",
+        "Dommages aux actifs corporels",
+        "Interruptions d’activité et dysfonctionnements des systèmes",
+        "Exécution, livraison et gestion des processus"
+      ],
+      "prompts": [
+        "Une personne de l’intérieur pourrait-elle voler, dissimuler des positions, falsifier des documents ou abuser de ses accès ?",
+        "Des tiers pourraient-ils voler, falsifier, usurper l’identité de clients ou s’introduire dans vos systèmes ?",
+        "Un litige, une plainte pour discrimination, un accident ou une grève pourraient-ils causer des pertes ?",
+        "Pourriez-vous manquer à une obligation envers les clients : conseil inadapté, usage abusif de données confidentielles, blanchiment, produits défectueux ?",
+        "Une catastrophe naturelle, du vandalisme ou un acte terroriste pourraient-ils endommager bâtiments ou équipements ?",
+        "Et si les systèmes, les télécoms, l’électricité ou un prestataire clé s’arrêtaient ?",
+        "Où le traitement peut-il déraper : saisie, règlement, déclarations, documents manquants, litiges avec des fournisseurs ?"
+      ]
+    },
+    "description": {
+      "label": "Scénario de perte",
+      "help": ""
+    },
+    "process": {
+      "label": "Processus ou activité",
+      "help": ""
+    },
+    "cause": {
+      "label": "Causes",
+      "help": "Personnes, processus, systèmes ou événements extérieurs."
+    },
+    "consequence": {
+      "label": "Effets",
+      "help": "Pertes comptables, indemnisations, sanctions, coûts de rétablissement, manque à gagner."
+    },
+    "loss_basis": {
+      "label": "Origine des chiffres",
+      "help": "Pertes internes, données externes, atelier de scénarios. Précisez la période couverte."
+    },
+    "existing_controls": {
+      "label": "Contrôles clés",
+      "help": ""
+    },
+    "kri": {
+      "label": "Indicateurs clés de risque",
+      "help": "Ce que vous mesurez, avec son seuil d’alerte."
+    }
+  },
+  "factors": {
+    "loss_frequency": {
+      "label": "Fréquence des pertes",
+      "help": "Combien d’événements de perte vous attendez par an. Un événement tous les 20 ans s’écrit 0,05."
+    },
+    "loss_severity": {
+      "label": "Sévérité des pertes",
+      "help": "Ce que coûte un événement, net des récupérations. « La plus probable » est la perte typique ; le maximum n’est dépassé qu’une fois sur vingt. Des pertes plus grandes sont simulées au-delà. Le minimum doit être supérieur à 0."
+    },
+    "kri_status": {
+      "label": "Indicateurs clés de risque",
+      "help": "Ce que disent vos indicateurs aujourd’hui. Ajuste la fréquence ; laissez vide si vous n’en avez pas encore.",
+      "levels": {
+        "1": {
+          "label": "En amélioration",
+          "description": "Meilleurs que sur la période ayant servi à l’estimation."
+        },
+        "2": {
+          "label": "Normaux",
+          "description": "Dans la plage normale."
+        },
+        "3": {
+          "label": "Alerte",
+          "description": "Au moins un indicateur a dépassé son seuil d’alerte."
+        },
+        "4": {
+          "label": "Dépassés",
+          "description": "Au moins un indicateur a dépassé sa limite."
+        }
+      }
+    }
+  },
+  "levels": {
+    "note": "Les seuils s’appliquent à la perte annuelle attendue. Fixez-les d’après votre déclaration d’appétence au risque.",
+    "bands": {
+      "low": {
+        "label": "Faible",
+        "action": "Accepter ; continuer à collecter les pertes."
+      },
+      "moderate": {
+        "label": "Modéré",
+        "action": "Améliorer les contrôles lorsqu’ils coûtent moins que la perte évitée."
+      },
+      "high": {
+        "label": "Élevé",
+        "action": "Plan d’action suivi par le comité des risques."
+      },
+      "critical": {
+        "label": "Critique",
+        "action": "Remonter au conseil ; réexaminer l’activité elle-même."
+      }
+    }
+  },
+  "treatment": {
+    "mitigate": {
+      "label": "Atténuer",
+      "description": "Des contrôles renforcés pour des pertes plus rares ou plus faibles."
+    },
+    "transfer": {
+      "label": "Transférer",
+      "description": "Assurance ou externalisation avec responsabilité contractuelle."
+    },
+    "avoid": {
+      "label": "Éviter",
+      "description": "Quitter l’activité, le produit ou le marché."
+    },
+    "accept": {
+      "label": "Accepter",
+      "description": "Absorber la perte attendue dans les prix ou le budget, dans la limite de l’appétence."
+    }
+  },
+  "monitoring": [
+    "Enregistrer chaque perte au-dessus de votre seuil de collecte, avec ses dates et récupérations",
+    "Suivre chaque mois les indicateurs clés de risque et mettre à jour leur évaluation ici",
+    "Comparer chaque année pertes simulées et pertes réelles",
+    "Organiser des ateliers de scénarios pour les événements rares et graves"
+  ],
+  "scoringNote": "Le nombre annuel d’événements suit une loi de Poisson et les pertes une loi log-normale ajustée à votre fourchette. Les coefficients des indicateurs sont des valeurs par défaut de CYPHER-Risk : adaptez-les à vos données."
+}

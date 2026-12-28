@@ -1,12 +1,13 @@
 // Vulnerability database (imports from public feeds), weaknesses of assets on risks, and email settings.
 import { HttpError } from '../http.js';
 import { L, makeT } from '../../core/i18n.js';
-import { WEAKNESSES } from '../../core/kb/weaknesses.js';
+import { weaknessById as WEAKNESS_IDS } from '../../core/kb/weaknesses.js';
 import { SEVERITIES } from '../../core/vulns.js';
 import { WEAKNESS_STATUSES } from '../vulnservice.js';
 import { DEFAULT_MAIL, publicMail, cleanMail, sendMail } from '../mail.js';
 
-const WEAKNESS_IDS = new Set(WEAKNESSES.map((w) => w.id));
+
+const RETYPE = 'The server address changed: enter the password again. A saved password is only sent to the server it was given for.';
 
 export function vulnRoutes(router, ctx) {
   const { store, vulns, mailer, iam } = ctx;
@@ -102,8 +103,9 @@ export function vulnRoutes(router, ctx) {
   router.put('/api/admin/mail', { auth: 'admin' }, async ({ auth, body }) => {
     const { mail, problems } = cleanMail(await body(), store.getSetting('mail', DEFAULT_MAIL));
     if (problems.includes('host')) throw new HttpError(400, 'Enter the name or address of the mail server');
-    if (problems.includes('from')) throw new HttpError(400, 'Enter the sender address, e.g. grisk@your-company.com');
-    if (problems.includes('baseUrl')) throw new HttpError(400, 'The address of G-Risk must start with https:// or http://');
+    if (problems.includes('from')) throw new HttpError(400, 'Enter the sender address, e.g. cypher-risk@your-company.com');
+    if (problems.includes('password')) throw new HttpError(400, RETYPE);
+    if (problems.includes('baseUrl')) throw new HttpError(400, 'The address of CYPHER-Risk must start with https:// or http://');
     store.setSetting('mail', mail, auth.user.id);
     return { ...publicMail(mail), defaultBaseUrl: ctx.defaultBaseUrl() };
   });
@@ -112,11 +114,12 @@ export function vulnRoutes(router, ctx) {
   router.post('/api/admin/mail/test', { auth: 'admin' }, async ({ req, auth, body }) => {
     const b = await body();
     const { mail, problems } = cleanMail({ ...b, enabled: true }, store.getSetting('mail', DEFAULT_MAIL));
+    if (problems.includes('password')) throw new HttpError(400, RETYPE);
     if (problems.length) throw new HttpError(400, 'Complete the mail server and sender address first');
     const to = String(b.to || auth.user.email || '').trim();
     if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(to)) throw new HttpError(400, 'Enter the address to send the test to');
     const t = makeT(ctx.lang(req, auth));
-    const title = t('Test email from G-Risk: the mail server settings work.');
+    const title = t('Test email from CYPHER-Risk: the mail server settings work.');
     const prev = mailer.settings;
     mailer.settings = () => mail;
     try {

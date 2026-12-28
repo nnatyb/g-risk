@@ -2,12 +2,12 @@
 
 # Faiblesses et vulnérabilités des actifs
 
-G-Risk relie ce qui peut mal tourner sur un actif aux risques qui en dépendent :
+CYPHER-Risk relie ce qui peut mal tourner sur un actif aux risques qui en dépendent :
 
 - **Faiblesses habituelles.** Un catalogue intégré des faiblesses que présentent habituellement les actifs courants : système d’exploitation en fin de support, mots de passe par défaut sur une imprimante, boîtier VPN exposé, site alimenté par une seule arrivée électrique, fournisseur sans plan de réversibilité… Chaque faiblesse indique les menaces qui l’exploitent et les mesures qui la traitent.
-- **Vulnérabilités connues.** Les CVE et avis que vous importez depuis des bases publiques (CISA KEV, NVD, OSV) ou depuis votre scanner. G-Risk les rapproche de vos actifs par produit et par version.
+- **Vulnérabilités connues.** Les CVE et avis que vous importez depuis des bases publiques (CISA KEV, NVD, OSV) ou depuis votre scanner. CYPHER-Risk les rapproche de vos actifs par produit et par version.
 
-Tout reste sur votre serveur. G-Risk ne télécharge jamais rien lui-même : vous téléchargez les flux, puis vous les importez.
+Tout reste sur votre serveur. CYPHER-Risk ne télécharge jamais rien lui-même : vous téléchargez les flux, puis vous les importez.
 
 ## 1. Indiquer de quoi chaque actif est fait
 
@@ -20,7 +20,7 @@ Dans le registre des actifs, ouvrez un actif et renseignez **Technologie** :
 | Version | `2.4.58` | Vérifier si la version utilisée est concernée |
 | Nom CPE | `cpe:2.3:a:apache:http_server:2.4.58:*:*:*:*:*:*:*` | Le rapprochement le plus précis |
 
-La plateforme suffit pour les faiblesses habituelles. Si rien n’est renseigné, G-Risk tente de deviner la plateforme à partir du nom de l’actif (« Serveur de fichiers (Windows Server 2019) ») et signale ce qu’il trouve comme *deviné*.
+La plateforme suffit pour les faiblesses habituelles. Si rien n’est renseigné, CYPHER-Risk tente de deviner la plateforme à partir du nom de l’actif (« Serveur de fichiers (Windows Server 2019) ») et signale ce qu’il trouve comme *deviné*.
 
 À l’import d’un inventaire, les colonnes *Plateforme*, *Éditeur*, *Produit*, *Version* et *CPE* sont reconnues. Les exports les contiennent.
 
@@ -68,7 +68,7 @@ Les gros fichiers peuvent être importés compressés (`.gz` ou `.zip`, jusqu’
    - la version utilisée est concernée ;
    - ou le produit est renseigné et la vulnérabilité est élevée, critique ou exploitée ;
    - ou la plateforme n’est que devinée mais la vulnérabilité est exploitée.
-3. Les personnes concernées sont alertées, dans G-Risk et par e-mail s’il est configuré :
+3. Les personnes concernées sont alertées, dans CYPHER-Risk et par e-mail s’il est configuré :
    - le propriétaire du risque ;
    - le responsable du traitement ;
    - les responsables des actions de traitement ;
@@ -87,7 +87,7 @@ Les administrateurs configurent le serveur de messagerie dans **Administration �
 - le serveur, le port et la sécurité de connexion : STARTTLS, TLS ou aucune ;
 - un nom d’utilisateur et un mot de passe facultatifs ;
 - l’adresse d’expéditeur ;
-- l’adresse de G-Risk utilisée dans les liens.
+- l’adresse de CYPHER-Risk utilisée dans les liens.
 
 **Envoyer un e-mail de test** vérifie les paramètres avant de les enregistrer. Le mot de passe est stocké uniquement sur le serveur et n’est plus jamais affiché.
 

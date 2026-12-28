@@ -5,12 +5,13 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { freePort } from './helpers/port.js';
 import { L, localize } from '../src/core/i18n.js';
 import fr from '../src/core/locales/fr.js';
 
-const PORT = 4900 + Math.floor(Math.random() * 500);
+const PORT = await freePort();
 const BASE = `http://127.0.0.1:${PORT}`;
-const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'g-risk-test-'));
+const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cypher-risk-test-'));
 let proc;
 
 class Client {
@@ -21,7 +22,7 @@ class Client {
   async req(method, url, body) {
     const res = await fetch(BASE + url, {
       method,
-      headers: { 'content-type': 'application/json', 'x-grisk': '1', cookie: this.cookie, ...this.headers },
+      headers: { 'content-type': 'application/json', 'x-cypher-risk': '1', cookie: this.cookie, ...this.headers },
       body: body === undefined ? undefined : JSON.stringify(body),
       redirect: 'manual',
     });
@@ -51,7 +52,7 @@ class Client {
 }
 
 before(async () => {
-  proc = spawn(process.execPath, ['server.js'], { env: { ...process.env, GRISK_PORT: String(PORT), GRISK_DATA: dataDir }, stdio: ['ignore', 'pipe', 'pipe'] });
+  proc = spawn(process.execPath, ['server.js'], { env: { ...process.env, CYPHER_RISK_PORT: String(PORT), CYPHER_RISK_DATA: dataDir }, stdio: ['ignore', 'pipe', 'pipe'] });
   let err = '';
   proc.stderr.on('data', (d) => (err += d));
   for (let i = 0; i < 100; i++) {
@@ -190,7 +191,7 @@ test('each person sees the interface, methodology and messages in their language
   assert.ok(notes.some((n) => n.title === localize('fr', shared)), JSON.stringify(notes.map((n) => n.title)));
 
   // The language shown on the page wins (header), e.g. right after switching.
-  ana.headers = { 'x-grisk-lang': 'en' };
+  ana.headers = { 'x-cypher-risk-lang': 'en' };
   const english = (await admin.get(`/api/registers/${register.id}`)).data.methodology.components.process.phases[0].name;
   assert.notEqual(english, phase.name);
   assert.equal((await ana.get(`/api/registers/${register.id}`)).data.methodology.components.process.phases[0].name, english);

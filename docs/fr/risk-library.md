@@ -2,7 +2,7 @@
 
 # Bibliothèque de risques et assistance guidée
 
-G-Risk intègre une base de connaissances de **162 scénarios de risque** répartis en **18 catégories** et **129 mesures de traitement**. Elle s’appuie sur les pratiques décrites par des normes et méthodes reconnues : ISO 31000, ISO/IEC 27001, 27002 et 27005, NIST SP 800-30 et le Cybersecurity Framework, EBIOS Risk Manager, MEHARI, OCTAVE, FAIR, COSO ERM, ISO 22301, ISO 45001, ISO 14001 et ISO 9001, entre autres. Les textes sont rédigés par G-Risk ; les normes ne sont citées que par leur référence. Tout fonctionne hors ligne, sans IA.
+CYPHER-Risk intègre une base de connaissances de **178 scénarios de risque** répartis en **18 catégories** et **137 mesures de traitement**. Elle s’appuie sur les pratiques décrites par des normes et méthodes reconnues : ISO 31000, ISO/IEC 27001, 27002 et 27005, NIST SP 800-30 et le Cybersecurity Framework, EBIOS Risk Manager, MEHARI, OCTAVE, FAIR, COSO ERM, ISO 22301, ISO 45001, ISO 14001 et ISO 9001, entre autres. Les textes sont rédigés par CYPHER-Risk ; les normes ne sont citées que par leur référence. Tout fonctionne hors ligne, sans IA.
 
 La bibliothèque aide à chaque étape : identifier les risques, les rédiger, les coter, choisir les mesures, suivre les actions et surveiller le registre.
 
@@ -64,11 +64,13 @@ Dans un registre, **✦ Identifier des risques** ouvre un atelier :
     Chacune indique pourquoi elle est proposée.
   - **Ajouter** transforme une mesure en action de traitement. Si aucune décision n’a encore été prise, elle est déduite de l’effet des mesures.
   - Chaque **action de traitement** a un intitulé, un responsable, une échéance et un statut (prévue, en cours, terminée, annulée). **+ Action personnalisée** ajoute une action hors bibliothèque.
-- **Risque résiduel.** **Estimer d’après les actions** abaisse les cotations initiales selon l’effet des actions prévues :
-  - la vraisemblance pour les mesures préventives et dissuasives ;
-  - l’impact pour les mesures détectives, correctives et de rétablissement.
+- **Risque résiduel.** **Estimer d’après les actions** abaisse les cotations initiales comme si les actions prévues étaient en place et efficaces. Chaque action compte une seule fois :
+  - la vraisemblance (ou la vulnérabilité, ou la solidité des mesures, quand la méthode les cote) pour les mesures préventives et dissuasives ;
+  - la détection, quand elle est cotée, pour les mesures détectives ;
+  - l’impact pour les mesures correctives et de rétablissement ;
+  - les pertes financières seulement pour les assurances et autres transferts.
 
-  Les actions annulées ne comptent pas. Pour FAIR, les fourchettes sont réduites. Vérifiez toujours le résultat.
+  Les politiques, la formation et la détection comptent pour moitié. Les actions annulées ne comptent pas. C’est un point de départ : vérifiez chaque cotation.
 
 ## 4. Suivre le registre
 

@@ -63,7 +63,7 @@
     },
     "category": {
       "label": "Catégorie",
-      "help": "",
+      "help": "Les quatre groupes d'objectifs du référentiel de 2004. L'édition 2017 vous laisse choisir les catégories : modifiez-les dans une copie de cette méthode.",
       "options": [
         "Stratégique",
         "Opérations",
@@ -139,7 +139,7 @@
     },
     "velocity": {
       "label": "Vélocité",
-      "help": "Rapidité avec laquelle l'impact se ferait sentir. Utilisée pour la priorisation, pas dans le score de sévérité.",
+      "help": "Vitesse à laquelle l'impact se ferait sentir. Place en premier le plus rapide de deux risques de même sévérité ; n'entre pas dans le score de sévérité.",
       "levels": {
         "1": {
           "label": "Lente",
@@ -157,7 +157,7 @@
     }
   },
   "levels": {
-    "note": "",
+    "note": "Le COSO décrit les éléments à considérer pour évaluer la sévérité, mais n'impose ni échelle, ni pourcentage, ni matrice. Les échelles et les seuils des niveaux sont des valeurs par défaut de CYPHER-Risk : fixez-les d'après votre appétence pour le risque. À sévérité égale, les risques les plus rapides sont présentés en premier.",
     "bands": {
       "low": {
         "label": "Faible",

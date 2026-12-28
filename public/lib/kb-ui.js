@@ -172,7 +172,7 @@ export async function identifyWizard(reg) {
     wide: true,
     body: html`<div class="wizard-identify">
       <div class="wz-top"><div class="field-label">${t('Your sector')}</div>${domainChecks(domains, { compact: true })}
-        <input type="search" id="wz-q" placeholder="${t('Search the library…')}"></div>
+        <input type="search" id="wz-q" aria-label="${t('Search the library…')}" placeholder="${t('Search the library…')}"></div>
       <div class="wz-cols"><nav class="wz-left"></nav><div class="wz-right"></div></div>
       <div class="wz-foot"><label class="check" style="margin:0"><input type="checkbox" id="wz-rate" checked> ${t('Use typical ratings as a starting point')}</label><span class="muted small" id="wz-count"></span></div>
     </div>`,

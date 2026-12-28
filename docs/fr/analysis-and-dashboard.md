@@ -64,12 +64,15 @@ La page d’un risque liste les **risques liés** : ceux qui partagent des actif
 
 **Personnaliser**, sur la page d’accueil, permet à chacun d’arranger son tableau de bord. Les widgets s’ajoutent, se déplacent en les faisant glisser par leur titre ou avec les flèches, se redimensionnent, se modifient (titre, registre, période, nombre d’éléments) et se suppriment. Les changements sont enregistrés au fur et à mesure.
 
-Il y a 18 widgets : chiffres clés, matrice des risques, risques par niveau, tendance, catégories, menaces, risques les plus élevés, mon travail, actions de traitement, revues, charge par propriétaire, actifs exposés, mesures partagées, vulnérabilités à examiner, registres, activité récente, carte mentale et note.
+Il y a 30 widgets : chiffres clés, fournisseurs à examiner, dépendance aux fournisseurs, contrats fournisseurs, constats fournisseurs, incidents fournisseurs, dépendances cachées, matrice des risques, risques par niveau, risques sur l’échelle commune, exposition aux pertes annuelles, tendance, catégories, menaces, risques les plus élevés, mon travail, actions de traitement, revues, charge par propriétaire, actifs exposés, mesures partagées, vulnérabilités à examiner, plateformes d’actifs, événements de sécurité (administrateurs), indicateurs, conformité, registres, activité récente, carte mentale et note.
 
+- **Partir d’un tableau prêt à l’emploi.** *Tableaux de bord prêts à l’emploi…* en propose un général, un pour la direction, un pour les tiers et un pour le travail quotidien.
 - **Cliquer pour filtrer.** Un niveau, une catégorie, une menace, un propriétaire, un actif, une mesure, un registre ou une case de la matrice filtre tous les autres widgets. Les filtres se combinent et s’affichent en haut.
+- **Comparer les méthodes.** *Risques sur l’échelle commune* place tous les registres sur une même échelle à cinq niveaux. Par défaut, le niveau le plus bas d’une méthode vaut 1, le plus haut 5, et les autres sont répartis régulièrement. Les administrateurs peuvent placer chaque niveau autrement dans *Administration → Devise et comparaison*. L’échelle compare ce que chaque méthode appelle élevé ; elle ne rend pas les méthodes équivalentes.
+- **Additionner les montants.** *Exposition aux pertes annuelles* fait la somme des pertes annuelles attendues des risques ouverts évalués en argent, dans la devise de l’organisation, avec les taux de change saisis par les administrateurs. Ce qui n’a pas de taux est listé à part, jamais deviné.
 - **Mettre à jour sur place.** Le statut d’une action peut être changé depuis le tableau de bord par son responsable ou les personnes qui peuvent modifier le risque. Le propriétaire du risque est prévenu quand une action est terminée.
 - **En direct.** Les changements des collègues apparaissent sans recharger.
-- **Tendance.** G-Risk garde un relevé par jour et par registre, à partir de cette version.
+- **Tendance.** CYPHER-Risk garde un relevé par jour et par registre, à partir de cette version.
 - **Un point de départ commun.** Les administrateurs et gestionnaires des risques peuvent faire de leur disposition celle par défaut des personnes qui n’ont pas la leur. Chacun ne voit toujours que les registres partagés avec lui.
 
 Les sauvegardes contiennent les cartes d’analyse. Elles ne contiennent ni les dispositions des tableaux de bord ni l’historique de la tendance ; une copie du dossier de données, oui.

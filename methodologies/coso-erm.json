@@ -1,7 +1,7 @@
 {
   "id": "coso-erm",
   "name": "COSO ERM 2017",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "kind": "builtin",
   "reference": "COSO, Enterprise Risk Management — Integrating with Strategy and Performance (2017)",
   "summary": "Enterprise risk management tied to strategy and objectives. Risks are linked to the objectives they threaten, assessed for severity, prioritized (including velocity) and viewed as a portfolio.",
@@ -9,9 +9,9 @@
   "strengths": ["Connects risk to strategy and performance", "Recognized by boards, audit committees and regulators", "Portfolio view across the organization"],
   "limitations": ["Principles-based: needs tailoring to become operational", "Heavier governance overhead"],
   "fit": {
-    "domain": { "enterprise": 3, "cyber": 1, "engineering": 0, "safety": 1, "project": 1, "general": 2 },
+    "domain": { "enterprise": 3, "cyber": 1, "engineering": 0, "safety": 1, "project": 1, "general": 2, "privacy": 0, "ai": 1, "financial": 2 },
     "quant": { "yes": 1, "unsure": 2, "no": 2 },
-    "alignment": { "iso31000": 1, "iso27001": 0, "nist": 0, "coso": 3, "iec60812": 0, "anssi": 0, "clusif": 0, "none": 1 },
+    "alignment": { "iso31000": 1, "iso27001": 0, "nist": 0, "coso": 3, "iec60812": 0, "anssi": 0, "clusif": 0, "none": 1, "gdpr": 0, "iso42001": 1, "basel": 2 },
     "data": { "low": 2, "medium": 3, "high": 3 },
     "size": { "small": 1, "medium": 2, "large": 3 },
     "effort": { "light": 1, "thorough": 3 }
@@ -32,7 +32,7 @@
     },
     "fields": [
       { "id": "objective", "label": "Business objective affected", "type": "text", "required": true },
-      { "id": "category", "label": "Category", "type": "select", "options": ["Strategic", "Operations", "Reporting", "Compliance"] },
+      { "id": "category", "label": "Category", "type": "select", "options": ["Strategic", "Operations", "Reporting", "Compliance"], "help": "The four groups of objectives of the 2004 framework. The 2017 edition leaves the categories to you: change them in a copy of this method." },
       { "id": "description", "label": "Risk description", "type": "textarea", "required": true },
       { "id": "drivers", "label": "Risk drivers", "type": "textarea", "help": "Internal and external factors behind the risk." },
       { "id": "kri", "label": "Key risk indicator", "type": "text", "help": "A metric that signals the risk is changing." }
@@ -60,7 +60,7 @@
       },
       {
         "id": "velocity", "label": "Velocity", "role": "velocity", "inScore": false,
-        "help": "How fast the impact would be felt. Used for prioritization, not in the severity score.",
+        "help": "How fast the impact would be felt. Puts the faster of two equally severe risks first; not part of the severity score.",
         "scale": { "type": "ordinal", "levels": [
           { "value": 1, "label": "Slow", "description": "Months or years." },
           { "value": 2, "label": "Moderate", "description": "Weeks." },
@@ -72,6 +72,7 @@
     "levels": {
       "basis": "normalized",
       "appetite": "moderate",
+      "note": "COSO describes what to consider when assessing severity, but prescribes no scale, percentage or matrix. The scales and the level thresholds here are CYPHER-Risk defaults: set them from your risk appetite. Among risks of equal severity, the faster ones are listed first.",
       "bands": [
         { "id": "low", "label": "Low", "min": 0, "color": "#2e7d32", "action": "Within appetite; manage in the business.", "reviewDays": 365 },
         { "id": "moderate", "label": "Moderate", "min": 0.2, "color": "#9a6700", "action": "Monitor against tolerance; respond if trending up.", "reviewDays": 180 },

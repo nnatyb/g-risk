@@ -1,0 +1,33 @@
+# Runs the tests on every change, on the three systems CYPHER-Risk supports.
+name: Tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Run the tests
+        run: npm test
+      - name: Check the translations
+        run: node scripts/i18n-check.mjs
+      - name: Check the methodologies and library packs
+        run: node scripts/validate.mjs

@@ -2,15 +2,18 @@
 import crypto from 'node:crypto';
 
 export class EventHub {
-  constructor() {
-    this.clients = new Map(); // clientId -> { id, user, res, path, at }
+  /** `visible(user)`: ids of the people a person may see, null for everyone. `alive(sessionHash)`: whether a session may still receive events (signed in, not expired, not disabled). */
+  constructor({ alive = () => true, visible = () => null } = {}) {
+    this.alive = alive;
+    this.visible = visible;
+    this.clients = new Map(); // clientId -> { id, user, session, res, path, at }
     this.heartbeat = setInterval(() => {
-      for (const c of this.clients.values()) c.res.write(': ping\n\n');
+      for (const c of this.clients.values()) if (this.#check(c)) c.res.write(': ping\n\n');
     }, 25000);
     this.heartbeat.unref();
   }
 
-  connect(req, res, user) {
+  connect(req, res, user, session = null) {
     const id = crypto.randomUUID();
     res.writeHead(200, {
       'content-type': 'text/event-stream',
@@ -18,7 +21,7 @@ export class EventHub {
       connection: 'keep-alive',
       'x-accel-buffering': 'no',
     });
-    const client = { id, user: { id: user.id, name: user.display_name }, res, path: '', at: Date.now() };
+    const client = { id, user: { id: user.id, name: user.display_name, role: user.role }, session, res, path: '', at: Date.now() };
     this.clients.set(id, client);
     this.#write(client, 'hello', { clientId: id });
     req.on('close', () => {
@@ -29,7 +32,21 @@ export class EventHub {
     return id;
   }
 
+  // A stream stays open for hours, so the session behind it is checked again before anything is sent.
+  #check(client) {
+    if (client.session === null || this.alive(client.session)) return true;
+    this.clients.delete(client.id);
+    client.res.end();
+    return false;
+  }
+
+  /** Close the streams whose session has ended: sign-out, password reset, account disabled. */
+  sweep() {
+    for (const c of this.clients.values()) this.#check(c);
+  }
+
   #write(client, type, data) {
+    if (!this.#check(client)) return;
     client.res.write(`event: ${type}\ndata: ${JSON.stringify(data)}\n\n`);
   }
 
@@ -69,7 +86,12 @@ export class EventHub {
       seen.add(c.user.id);
       people.push({ id: c.user.id, name: c.user.name, editing: Boolean(c.editing) });
     }
-    for (const c of here) this.#write(c, 'presence', { path, people });
+    // Everyone on a register has access to it. Elsewhere, people only see those they may know about.
+    const shared = /^#\/(registers|assets)\/[0-9a-f-]{36}/.test(path);
+    for (const c of here) {
+      const ids = shared ? null : this.visible(c.user);
+      this.#write(c, 'presence', { path, people: ids ? people.filter((p) => ids.has(p.id)) : people });
+    }
   }
 
   onlineUserIds() {

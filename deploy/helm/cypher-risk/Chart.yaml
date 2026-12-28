@@ -1,0 +1,9 @@
+apiVersion: v2
+name: cypher-risk
+description: Open-source risk management that runs on your own network
+type: application
+version: 0.2.0
+appVersion: "0.2.0"
+home: https://github.com/nnatyb/g-risk
+sources:
+  - https://github.com/nnatyb/g-risk

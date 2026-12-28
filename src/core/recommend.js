@@ -5,6 +5,21 @@ import { makeT, N_ } from './i18n.js';
 
 const EN = makeT('en');
 
+/** The built-in methodologies by purpose, to find one in a list. */
+export const METHOD_GROUPS = [
+  { label: N_('To start quickly'), ids: ['lightweight-3x3'] },
+  { label: N_('Information security'), ids: ['iso-27005', 'ebios-rm', 'nist-800-30', 'mehari', 'monarc', 'octave-allegro', 'octave-s'] },
+  { label: N_('Applications, personal data and AI'), ids: ['stride-pasta', 'cnil-pia', 'nist-ai-rmf'] },
+  { label: N_('Risk in money'), ids: ['fair', 'basel-oprisk'] },
+  { label: N_('Any risk, enterprise and strategy'), ids: ['iso-31000', 'coso-erm'] },
+  { label: N_('Safety, quality and engineering'), ids: ['hazop', 'bowtie', 'fmea'] },
+];
+/** [{ label, methods }] for these methodologies; one that is in no group ends up under "Other". */
+export function groupMethods(methods) {
+  const known = new Set(METHOD_GROUPS.flatMap((g) => g.ids));
+  return [...METHOD_GROUPS.map((g) => ({ label: g.label, methods: g.ids.map((id) => methods.find((m) => m.id === id)).filter(Boolean) })), { label: N_('Other'), methods: methods.filter((m) => !known.has(m.id)) }].filter((g) => g.methods.length);
+}
+
 // Texts are English; translate where shown (localizeQuestions, recommend).
 export const QUESTIONS = [
   {
@@ -14,6 +29,9 @@ export const QUESTIONS = [
     options: [
       { id: 'enterprise', label: N_('Enterprise / strategic risk') },
       { id: 'cyber', label: N_('Information security / cyber risk') },
+      { id: 'privacy', label: N_('Privacy / protection of personal data') },
+      { id: 'ai', label: N_('Artificial intelligence systems') },
+      { id: 'financial', label: N_('Banking, insurance and operational losses') },
       { id: 'engineering', label: N_('Product, design or process failures') },
       { id: 'safety', label: N_('Safety, health & environment hazards') },
       { id: 'project', label: N_('Project or programme risk') },
@@ -42,6 +60,9 @@ export const QUESTIONS = [
       { id: 'iec60812', label: N_('IEC 60812 / AIAG-VDA (FMEA)') },
       { id: 'anssi', label: N_('ANSSI (France) / NIS 2') },
       { id: 'clusif', label: N_('CLUSIF') },
+      { id: 'gdpr', label: N_('GDPR (impact assessments)') },
+      { id: 'iso42001', label: N_('ISO/IEC 42001 / EU AI Act') },
+      { id: 'basel', label: N_('Basel Framework (banking)') },
       { id: 'none', label: N_('None in particular') },
     ],
   },
@@ -216,6 +237,86 @@ const HYBRIDS = [
     },
   },
 ];
+
+HYBRIDS.push(
+  {
+    when: (a) => a.domain === 'ai' && a.quant === 'yes',
+    title: N_('NIST AI RMF identification + FAIR quantification'),
+    description: N_('Describe AI risks by trustworthiness characteristic and life cycle stage, and put a yearly cost on them with FAIR. Harm to people still needs its own judgement: money does not capture it.'),
+    spec: {
+      name: N_('AI RMF + FAIR hybrid'),
+      picks: {
+        process: 'nist-ai-rmf',
+        fields: ['asset', 'ai_role', 'lifecycle_stage', 'eu_ai_act', 'characteristic', 'description', 'affected_people', 'evidence', 'existing_controls'].map((id) => ({ from: 'nist-ai-rmf', id })),
+        factors: ['tef', 'vulnerability', 'primary_loss', 'secondary_probability', 'secondary_loss'].map((id) => ({ from: 'fair', id })),
+        scoring: 'fair',
+        levels: 'fair',
+        treatment: 'nist-ai-rmf',
+        monitoring: 'nist-ai-rmf',
+      },
+    },
+  },
+  {
+    when: (a) => (a.domain === 'ai' && a.alignment === 'gdpr') || (a.domain === 'privacy' && a.alignment === 'iso42001'),
+    title: N_('NIST AI RMF + CNIL PIA for AI that uses personal data'),
+    description: N_('One record for both duties: the AI risk with its trustworthiness profile, and the processing, legal basis and personal data an impact assessment asks for.'),
+    spec: {
+      name: N_('AI RMF + PIA hybrid'),
+      picks: {
+        process: 'nist-ai-rmf',
+        fields: [
+          ...['asset', 'ai_role', 'lifecycle_stage', 'eu_ai_act', 'characteristic', 'description', 'affected_people', 'cause', 'consequence', 'evidence', 'existing_controls'].map((id) => ({ from: 'nist-ai-rmf', id })),
+          ...['processing', 'legal_basis', 'personal_data'].map((id) => ({ from: 'cnil-pia', id })),
+        ],
+        factors: ['likelihood', 'impact', 'trustworthiness'].map((id) => ({ from: 'nist-ai-rmf', id })),
+        scoring: 'nist-ai-rmf',
+        levels: 'nist-ai-rmf',
+        treatment: 'nist-ai-rmf',
+        monitoring: 'nist-ai-rmf',
+      },
+    },
+  },
+  {
+    when: (a) => a.domain === 'financial' && (a.alignment === 'coso' || a.alignment === 'iso31000'),
+    title: N_('COSO ERM process + Basel loss distribution'),
+    description: N_('Keep COSO’s objectives and portfolio view for the board, and measure operational losses with Basel event types and a simulated yearly loss.'),
+    spec: {
+      name: N_('COSO + Basel hybrid'),
+      picks: {
+        process: 'coso-erm',
+        fields: [
+          ...['objective', 'category'].map((id) => ({ from: 'coso-erm', id })),
+          ...['business_line', 'loss_event_type', 'description', 'cause', 'consequence', 'loss_basis', 'existing_controls', 'kri'].map((id) => ({ from: 'basel-oprisk', id })),
+        ],
+        factors: ['loss_frequency', 'loss_severity', 'kri_status'].map((id) => ({ from: 'basel-oprisk', id })),
+        scoring: 'basel-oprisk',
+        levels: 'basel-oprisk',
+        treatment: 'coso-erm',
+        monitoring: 'basel-oprisk',
+      },
+    },
+  },
+  {
+    when: (a) => a.domain === 'cyber' && a.size === 'small' && a.alignment === 'gdpr',
+    title: N_('MONARC analysis + PIA privacy fields'),
+    description: N_('Run MONARC’s quick asset-based analysis and record, for each risk, the processing and personal data that a data protection impact assessment needs.'),
+    spec: {
+      name: N_('MONARC + PIA hybrid'),
+      picks: {
+        process: 'monarc',
+        fields: [
+          ...['primary_asset', 'asset', 'description', 'threat', 'vulnerability', 'existing_controls', 'consequence', 'recommendation'].map((id) => ({ from: 'monarc', id })),
+          ...['processing', 'legal_basis', 'personal_data'].map((id) => ({ from: 'cnil-pia', id })),
+        ],
+        factors: ['impact', 'threat_probability', 'vulnerability_level'].map((id) => ({ from: 'monarc', id })),
+        scoring: 'monarc',
+        levels: 'monarc',
+        treatment: 'monarc',
+        monitoring: 'monarc',
+      },
+    },
+  },
+);
 
 export function recommend(answers, library, t = EN) {
   const answered = QUESTIONS.filter((q) => answers[q.id]);

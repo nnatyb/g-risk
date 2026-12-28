@@ -57,8 +57,8 @@ export default {
   // ---------- selection guide ----------
   'Selection guide': 'Guide de sélection',
   'Which methodology fits your organization?': 'Quelle méthodologie convient à votre organisation ?',
-  'Answer a few questions. G-Risk ranks the methodologies and suggests hybrids that combine the strengths of several. Nothing is saved until you choose.':
-    "Répondez à quelques questions. G-Risk classe les méthodologies et propose des hybrides qui combinent les points forts de plusieurs d'entre elles. Rien n'est enregistré tant que vous n'avez pas choisi.",
+  'Answer a few questions. CYPHER-Risk ranks the methodologies and suggests hybrids that combine the strengths of several. Nothing is saved until you choose.':
+    "Répondez à quelques questions. CYPHER-Risk classe les méthodologies et propose des hybrides qui combinent les points forts de plusieurs d'entre elles. Rien n'est enregistré tant que vous n'avez pas choisi.",
   'Start over': 'Recommencer',
   'Pick answers on the left. Results update as you go.': 'Choisissez vos réponses à gauche. Les résultats se mettent à jour au fur et à mesure.',
   'Suggested combinations': 'Combinaisons suggérées',
@@ -79,8 +79,8 @@ export default {
   'Edit {name}': 'Modifier {name}',
   'Build your own methodology': 'Créer votre méthodologie',
   'Edit methodology': 'Modifier la méthodologie',
-  'Pick each part from the methodology that suits your environment. The map on the right updates as you go and shows where each part comes from. G-Risk checks that the parts fit together before you save.':
-    "Choisissez chaque partie dans la méthodologie adaptée à votre environnement. La carte à droite se met à jour au fur et à mesure et montre l'origine de chaque partie. G-Risk vérifie que les parties sont compatibles avant l'enregistrement.",
+  'Pick each part from the methodology that suits your environment. The map on the right updates as you go and shows where each part comes from. CYPHER-Risk checks that the parts fit together before you save.':
+    "Choisissez chaque partie dans la méthodologie adaptée à votre environnement. La carte à droite se met à jour au fur et à mesure et montre l'origine de chaque partie. CYPHER-Risk vérifie que les parties sont compatibles avant l'enregistrement.",
   'Save methodology': 'Enregistrer la méthodologie',
   'Choose a source…': 'Choisir une source…',
   Name: 'Nom',
@@ -103,8 +103,8 @@ export default {
   'Ready to save': 'Prête à enregistrer',
   'All parts fit together.': 'Toutes les parties sont compatibles.',
   'Fix these before saving:': 'Corrigez ces points avant d\'enregistrer :',
-  "Tip: a lookup matrix must match the number of levels of the likelihood and impact factors you picked. FAIR scoring needs FAIR's range factors and currency levels.":
-    "Conseil : une matrice de correspondance doit correspondre au nombre de niveaux des facteurs de vraisemblance et d'impact choisis. La notation FAIR nécessite les facteurs par intervalle de FAIR et des niveaux en devise.",
+  "Tip: a lookup matrix must match the number of levels of the likelihood and impact factors you picked. FAIR and loss distribution scoring need their own range factors and currency levels.":
+    "Conseil : une matrice de correspondance doit correspondre au nombre de niveaux des facteurs de vraisemblance et d'impact choisis. Les calculs FAIR et par distribution des pertes demandent leurs propres facteurs en fourchette et des niveaux en devise.",
   Untitled: 'Sans titre',
   'Give the methodology a name.': 'Donnez un nom à la méthodologie.',
   'Methodology saved. It is now available to every register creator.': 'Méthodologie enregistrée. Elle est désormais disponible pour toute personne qui crée un registre.',
@@ -143,7 +143,7 @@ export default {
   Administration: 'Administration',
 
   // people & groups
-  'People sign in with a local G-Risk account or through your directory / single sign-on.': "Les personnes se connectent avec un compte G-Risk local ou via votre annuaire / authentification unique (SSO).",
+  'People sign in with a local CYPHER-Risk account or through your directory / single sign-on.': "Les personnes se connectent avec un compte CYPHER-Risk local ou via votre annuaire / authentification unique (SSO).",
   'Directory users are created automatically at first sign-in.': "Les utilisateurs de l'annuaire sont créés automatiquement à leur première connexion.",
   'Directory users are created automatically at first sign-in once you <a href="#/admin/providers">connect a directory</a>.':
     "Les utilisateurs de l'annuaire sont créés automatiquement à leur première connexion, une fois que vous avez <a href=\"#/admin/providers\">connecté un annuaire</a>.",
@@ -162,8 +162,8 @@ export default {
   Disabled: 'Désactivé',
   Active: 'Actif',
   Manage: 'Gérer',
-  'Share registers with a group instead of person by person. Directory groups can fill G-Risk groups automatically through the mapping rules of a sign-in source.':
-    "Partagez les registres avec un groupe plutôt que personne par personne. Les groupes de l'annuaire peuvent alimenter automatiquement les groupes G-Risk grâce aux règles de correspondance d'une source de connexion.",
+  'Share registers with a group instead of person by person. Directory groups can fill CYPHER-Risk groups automatically through the mapping rules of a sign-in source.':
+    "Partagez les registres avec un groupe plutôt que personne par personne. Les groupes de l'annuaire peuvent alimenter automatiquement les groupes CYPHER-Risk grâce aux règles de correspondance d'une source de connexion.",
   'No groups yet.': "Aucun groupe pour l'instant.",
   Roles: 'Rôles',
   'Role updated': 'Rôle mis à jour',
@@ -203,8 +203,8 @@ export default {
   '{n} members': '{n} membres',
 
   // sign-in & directories
-  "Connect your organization's identity provider so people sign in with the account they already have. Group memberships can set their G-Risk role and groups automatically.":
-    "Connectez le fournisseur d'identité de votre organisation pour que les personnes se connectent avec le compte qu'elles ont déjà. L'appartenance aux groupes peut définir automatiquement leur rôle et leurs groupes G-Risk.",
+  "Connect your organization's identity provider so people sign in with the account they already have. Group memberships can set their CYPHER-Risk role and groups automatically.":
+    "Connectez le fournisseur d'identité de votre organisation pour que les personnes se connectent avec le compte qu'elles ont déjà. L'appartenance aux groupes peut définir automatiquement leur rôle et leurs groupes CYPHER-Risk.",
   'Single sign-on (OpenID Connect)': 'Authentification unique (OpenID Connect)',
   'Working without the internet.': 'Fonctionnement sans internet.',
   'LDAP / Active Directory, ADFS, Keycloak and other on-premises providers keep sign-in entirely on your network. Microsoft 365 (Entra ID) sign-in needs browsers and this server to reach login.microsoftonline.com. If your Microsoft 365 accounts are synchronized from on-premises Active Directory, connect that Active Directory over LDAP for the same accounts without internet access.':
@@ -219,9 +219,9 @@ export default {
   'Redirect URI:': 'URI de redirection :',
   Test: 'Tester',
   'No directory connected': 'Aucun annuaire connecté',
-  'People sign in with local G-Risk accounts only.': 'Les personnes se connectent uniquement avec des comptes G-Risk locaux.',
+  'People sign in with local CYPHER-Risk accounts only.': 'Les personnes se connectent uniquement avec des comptes CYPHER-Risk locaux.',
   'Security policy': 'Politique de sécurité',
-  'Allow local G-Risk accounts to sign in': 'Autoriser la connexion des comptes G-Risk locaux',
+  'Allow local CYPHER-Risk accounts to sign in': 'Autoriser la connexion des comptes CYPHER-Risk locaux',
   'Turn off once everyone uses the directory or single sign-on. Administrators should keep a working way in.':
     "Désactivez cette option une fois que tout le monde utilise l'annuaire ou l'authentification unique. Les administrateurs doivent conserver un moyen d'accès fonctionnel.",
   'Require two-factor authentication for local accounts': "Exiger l'authentification à deux facteurs pour les comptes locaux",
@@ -252,7 +252,7 @@ export default {
   'Timeout (seconds)': "Délai d'expiration (secondes)",
   'Include nested groups (Active Directory)': 'Inclure les groupes imbriqués (Active Directory)',
   'Issuer URL': "URL de l'émetteur (issuer)",
-  'G-Risk reads <issuer>/.well-known/openid-configuration.': 'G-Risk lit <issuer>/.well-known/openid-configuration.',
+  'CYPHER-Risk reads <issuer>/.well-known/openid-configuration.': 'CYPHER-Risk lit <issuer>/.well-known/openid-configuration.',
   'Client (application) ID': 'ID client (application)',
   'Client secret': 'Secret client',
   Scopes: 'Portées (scopes)',
@@ -278,30 +278,30 @@ export default {
   'Display name': "Nom d'affichage",
   'Corporate directory': "Annuaire de l'entreprise",
   'Who can sign in, and with which role': 'Qui peut se connecter, et avec quel rôle',
-  'Create G-Risk accounts at first sign-in': 'Créer les comptes G-Risk à la première connexion',
+  'Create CYPHER-Risk accounts at first sign-in': 'Créer les comptes CYPHER-Risk à la première connexion',
   'Role for new accounts': 'Rôle des nouveaux comptes',
   'Only people in a mapped group may sign in': 'Seules les personnes appartenant à un groupe associé peuvent se connecter',
   'Link to an existing account with the same email': 'Lier à un compte existant ayant le même e-mail',
   'Group mapping rules': 'Règles de correspondance de groupes',
   'Directory group (DN, name or ID)': "Groupe de l'annuaire (DN, nom ou ID)",
-  'G-Risk role': 'Rôle G-Risk',
-  'G-Risk group': 'Groupe G-Risk',
+  'CYPHER-Risk role': 'Rôle CYPHER-Risk',
+  'CYPHER-Risk group': 'Groupe CYPHER-Risk',
   'Add rule': 'Ajouter une règle',
   'When several rules match, the highest role wins. Roles set by hand on the People page are kept unless you let the directory manage them.':
     "Lorsque plusieurs règles correspondent, le rôle le plus élevé l'emporte. Les rôles définis manuellement sur la page Personnes sont conservés, sauf si vous laissez l'annuaire les gérer.",
   Enabled: 'Activé',
-  'Remove "{name}"? People who signed in through it keep their G-Risk accounts but can no longer sign in this way.':
-    'Retirer « {name} » ? Les personnes qui se sont connectées par ce biais conservent leur compte G-Risk mais ne peuvent plus se connecter de cette façon.',
+  'Remove "{name}"? People who signed in through it keep their CYPHER-Risk accounts but can no longer sign in this way.':
+    'Retirer « {name} » ? Les personnes qui se sont connectées par ce biais conservent leur compte CYPHER-Risk mais ne peuvent plus se connecter de cette façon.',
   'Saved. Use Test to check the connection.': 'Enregistré. Utilisez Tester pour vérifier la connexion.',
   'One more step': 'Encore une étape',
   "Register this redirect URI in your identity provider's application settings:": "Enregistrez cette URI de redirection dans les paramètres de l'application de votre fournisseur d'identité :",
   Done: 'Terminé',
-  "Without credentials, G-Risk checks it can reach the directory and that the service account can search. With a test person's username and password, it signs them in and lists their groups (nothing is saved).":
-    "Sans identifiants, G-Risk vérifie qu'il peut joindre l'annuaire et que le compte de service peut effectuer des recherches. Avec le nom d'utilisateur et le mot de passe d'une personne de test, il la connecte et liste ses groupes (rien n'est enregistré).",
+  "Without credentials, CYPHER-Risk checks it can reach the directory and that the service account can search. With a test person's username and password, it signs them in and lists their groups (nothing is saved).":
+    "Sans identifiants, CYPHER-Risk vérifie qu'il peut joindre l'annuaire et que le compte de service peut effectuer des recherches. Avec le nom d'utilisateur et le mot de passe d'une personne de test, il la connecte et liste ses groupes (rien n'est enregistré).",
   'Username (optional)': "Nom d'utilisateur (facultatif)",
   'Password (optional)': 'Mot de passe (facultatif)',
-  "G-Risk reads the provider's discovery document and signing keys. To test a full sign-in, sign out and use the sign-in button.":
-    'G-Risk lit le document de découverte et les clés de signature du fournisseur. Pour tester une connexion complète, déconnectez-vous et utilisez le bouton de connexion.',
+  "CYPHER-Risk reads the provider's discovery document and signing keys. To test a full sign-in, sign out and use the sign-in button.":
+    'CYPHER-Risk lit le document de découverte et les clés de signature du fournisseur. Pour tester une connexion complète, déconnectez-vous et utilisez le bouton de connexion.',
   'Test {name}': 'Tester {name}',
   'Run test': 'Lancer le test',
   'Testing…': 'Test en cours…',
@@ -328,7 +328,7 @@ export default {
   'Organization name': "Nom de l'organisation",
   'Report title': 'Titre des rapports',
   Logo: 'Logo',
-  'PNG, JPEG, SVG or WebP, up to 1 MB. Stored inside G-Risk; nothing is loaded from the internet.': "PNG, JPEG, SVG ou WebP, jusqu'à 1 Mo. Stocké dans G-Risk ; rien n'est chargé depuis internet.",
+  'PNG, JPEG, SVG or WebP, up to 1 MB. Stored inside CYPHER-Risk; nothing is loaded from the internet.': "PNG, JPEG, SVG ou WebP, jusqu'à 1 Mo. Stocké dans CYPHER-Risk ; rien n'est chargé depuis internet.",
   'Primary color': 'Couleur principale',
   'Accent color': "Couleur d'accent",
   'Report font': 'Police des rapports',
@@ -345,7 +345,7 @@ export default {
   "Each person's browser language": 'La langue du navigateur de chaque personne',
   "Sets the language for new visitors and for people who haven't chosen one. Everyone can still switch with the EN | FR buttons.":
     "Définit la langue des nouveaux visiteurs et des personnes qui n'en ont pas choisi. Chacun peut toujours changer avec les boutons EN | FR.",
-  'Show "Produced with G-Risk" on reports': 'Afficher « Produit avec G-Risk » sur les rapports',
+  'Show "Produced with CYPHER-Risk" on reports': 'Afficher « Produit avec CYPHER-Risk » sur les rapports',
   'Save branding': 'Enregistrer la charte graphique',
   Preview: 'Aperçu',
   'Your organization': 'Votre organisation',
@@ -392,9 +392,9 @@ export default {
 
   // system, backup, audit
   '{n} MB': '{n} Mo',
-  'Everything G-Risk needs and every connection it makes, so your IT and security teams can review it.': "Tout ce dont G-Risk a besoin et chaque connexion qu'il établit, pour que vos équipes informatique et sécurité puissent les examiner.",
+  'Everything CYPHER-Risk needs and every connection it makes, so your IT and security teams can review it.': "Tout ce dont CYPHER-Risk a besoin et chaque connexion qu'il établit, pour que vos équipes informatique et sécurité puissent les examiner.",
   'This installation': 'Cette installation',
-  'G-Risk version': 'Version de G-Risk',
+  'CYPHER-Risk version': 'Version de CYPHER-Risk',
   '(needs {version} or newer)': '(nécessite {version} ou ultérieur)',
   Database: 'Base de données',
   'SQLite {version}, built into Node.js': 'SQLite {version}, intégré à Node.js',
@@ -415,15 +415,15 @@ export default {
   '{builtin} built-in + {custom} custom methodologies': '{builtin} méthodologies intégrées + {custom} personnalisées',
   '{n} sign-in source': '{n} source de connexion',
   '{n} sign-in sources': '{n} sources de connexion',
-  'G-Risk is shared on the network without HTTPS: passwords travel unencrypted. Set GRISK_TLS_CERT and GRISK_TLS_KEY, or put it behind your HTTPS reverse proxy. See docs/DEPLOYMENT.md.':
-    'G-Risk est partagé sur le réseau sans HTTPS : les mots de passe circulent en clair. Définissez GRISK_TLS_CERT et GRISK_TLS_KEY, ou placez-le derrière votre proxy inverse HTTPS. Voir docs/DEPLOYMENT.md.',
+  'CYPHER-Risk is shared on the network without HTTPS: passwords travel unencrypted. Set CYPHER_RISK_TLS_CERT and CYPHER_RISK_TLS_KEY, or put it behind your HTTPS reverse proxy. See docs/DEPLOYMENT.md.':
+    'CYPHER-Risk est partagé sur le réseau sans HTTPS : les mots de passe circulent en clair. Définissez CYPHER_RISK_TLS_CERT et CYPHER_RISK_TLS_KEY, ou placez-le derrière votre proxy inverse HTTPS. Voir docs/DEPLOYMENT.md.',
   'Outbound connections': 'Connexions sortantes',
-  'G-Risk does not connect to anything outside this server. No telemetry, no update checks, no fonts or scripts from the internet.':
-    "G-Risk ne se connecte à rien en dehors de ce serveur. Aucune télémétrie, aucune vérification de mise à jour, aucune police ni aucun script provenant d'internet.",
+  'CYPHER-Risk does not connect to anything outside this server. No telemetry, no update checks, no fonts or scripts from the internet.':
+    "CYPHER-Risk ne se connecte à rien en dehors de ce serveur. Aucune télémétrie, aucune vérification de mise à jour, aucune police ni aucun script provenant d'internet.",
   'The list changes only when an administrator enables an AI provider or a sign-in source.': "La liste ne change que lorsqu'un administrateur active un fournisseur d'IA ou une source de connexion.",
   'Backup & restore': 'Sauvegarde et restauration',
-  'The backup contains registers, risks, discussions, custom methodologies, groups, sharing and branding. Passwords, sessions and secrets are not included. For a complete copy, also back up the data folder while G-Risk is stopped.':
-    "La sauvegarde contient les registres, risques, discussions, méthodologies personnalisées, groupes, partages et la charte graphique. Les mots de passe, sessions et secrets ne sont pas inclus. Pour une copie complète, sauvegardez aussi le dossier de données pendant que G-Risk est arrêté.",
+  'The backup contains registers, risks, discussions, custom methodologies, groups, sharing and branding. Passwords, sessions and secrets are not included. For a complete copy, also back up the data folder while CYPHER-Risk is stopped.':
+    "La sauvegarde contient les registres, risques, discussions, méthodologies personnalisées, groupes, partages et la charte graphique. Les mots de passe, sessions et secrets ne sont pas inclus. Pour une copie complète, sauvegardez aussi le dossier de données pendant que CYPHER-Risk est arrêté.",
   'Download backup': 'Télécharger une sauvegarde',
   'Restore from file': 'Restaurer depuis un fichier',
   'Audit log': "Journal d'audit",
@@ -433,4 +433,55 @@ export default {
   'Restore from "{file}"? Registers in the backup replace registers with the same identity here.': 'Restaurer depuis « {file} » ? Les registres de la sauvegarde remplacent ici les registres de même identité.',
   Restore: 'Restaurer',
   'Restored {registers} registers, {risks} risks, {methodologies} methodologies': '{registers} registres, {risks} risques et {methodologies} méthodologies restaurés',
+  'Link by verified email address': 'Associer par adresse e-mail vérifiée',
+  'For accounts restored from a backup: the first person with the same address, confirmed by the provider, gets the account. Accounts already in use are never linked.': 'Pour les comptes restaurés depuis une sauvegarde : la première personne ayant la même adresse, confirmée par le fournisseur, reçoit le compte. Les comptes déjà utilisés ne sont jamais associés.',
+  'Saved. The address changed, so the saved API key was removed: enter the key for the new one.': 'Enregistré. L’adresse a changé : la clé d’API enregistrée a été supprimée, saisissez celle de la nouvelle adresse.',
+  'Created': 'Créé',
+  'Changed': 'Modifié',
+  'Exported': 'Exporté',
+  'Report': 'Rapport',
+  'Imported': 'Importé',
+  'Shared': 'Partagé',
+  'Access removed': 'Accès retiré',
+  'Comment edited': 'Commentaire modifié',
+  'Comment deleted': 'Commentaire supprimé',
+  'Weaknesses reviewed': 'Faiblesses examinées',
+  'Backup downloaded': 'Sauvegarde téléchargée',
+  'Backup restored': 'Sauvegarde restaurée',
+  'First setup': 'Première configuration',
+  'Sign-in failed': 'Échec de connexion',
+  'Password accepted': 'Mot de passe accepté',
+  'Two-step code accepted': 'Code à usage unique accepté',
+  'Two-step code refused': 'Code à usage unique refusé',
+  'Two-step sign-in on': 'Double authentification activée',
+  'Two-step sign-in off': 'Double authentification désactivée',
+  'Single sign-on failed': 'Échec de l’authentification unique',
+  'Sign-out': 'Déconnexion',
+  'Signed out everywhere': 'Déconnexion de tous les appareils',
+  'Password changed': 'Mot de passe modifié',
+  'Password reset': 'Mot de passe réinitialisé',
+  'Account created at sign-in': 'Compte créé à la connexion',
+  'Member added': 'Membre ajouté',
+  'Member removed': 'Membre retiré',
+  'AI used': 'IA utilisée',
+  'Access': 'Accès',
+  'Sign-in source': 'Source de connexion',
+  'Sign-in source, turned off: {name}': 'Source de connexion, désactivée : {name}',
+  'Mail server, turned off: {name}': 'Serveur de messagerie, désactivé : {name}',
+  'AI provider, turned off: {name}': 'Fournisseur d’IA, désactivé : {name}',
+  'Restored: what is left to do': 'Restauration terminée : ce qu’il reste à faire',
+  'Passwords': 'Mots de passe',
+  'These people are back with their risks and their access, but without a password. Set one on the People page:': 'Ces personnes retrouvent leurs risques et leurs accès, mais sans mot de passe. Définissez-en un sur la page Personnes :',
+  'Administrators': 'Administrateurs',
+  'These people were administrators. They are back as risk managers: change their role if needed.': 'Ces personnes étaient administrateurs. Elles reviennent comme gestionnaires de risques : changez leur rôle si nécessaire.',
+  'Check these settings and enter their password or key again:': 'Vérifiez ces réglages et saisissez de nouveau leur mot de passe ou leur clé :',
+  'The file you download contains registers, risks, discussions, custom methodologies, people, groups, sharing, branding and settings. Use it to move to another computer. Passwords, API keys, the vulnerability database and the audit log are not in it.': 'Le fichier téléchargé contient les registres, les risques, les discussions, les méthodologies personnalisées, les personnes, les groupes, les partages, la charte graphique et les réglages. Utilisez-le pour changer d’ordinateur. Les mots de passe, les clés d’API, la base de vulnérabilités et le journal d’audit n’y figurent pas.',
+  'Daily copies': 'Copies quotidiennes',
+  'The last daily copy failed: {error}': 'La dernière copie quotidienne a échoué : {error}',
+  'Daily copies are turned off (CYPHER_RISK_BACKUP_KEEP=0).': 'Les copies quotidiennes sont désactivées (CYPHER_RISK_BACKUP_KEEP=0).',
+  'They include accounts and secrets. Copy them to another computer or disk as well: they do not help if this one is lost.': 'Elles contiennent les comptes et les secrets. Copiez-les aussi sur un autre ordinateur ou disque : elles ne servent à rien si celui-ci est perdu.',
+  'No copy yet: the first one is made a minute after CYPHER-Risk starts.': 'Pas encore de copie : la première est faite une minute après le démarrage de CYPHER-Risk.',
+  'CYPHER-Risk copies its whole database once a day and keeps the last copy.': 'CYPHER-Risk copie toute sa base de données une fois par jour et conserve la dernière copie.',
+  'CYPHER-Risk copies its whole database once a day and keeps the last {n} copies.': 'CYPHER-Risk copie toute sa base de données une fois par jour et conserve les {n} dernières copies.',
+  'Role of {name}': 'Rôle de {name}',
 };

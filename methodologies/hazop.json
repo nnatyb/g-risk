@@ -1,0 +1,351 @@
+{
+  "id": "hazop",
+  "name": "HAZOP (Hazard & Operability Study)",
+  "version": "1.0.0",
+  "kind": "builtin",
+  "reference": "IEC 61882:2016 Hazard and operability studies",
+  "summary": "Team examination of a system, node by node: guide words such as “no”, “more” or “reverse” are applied to each parameter to find deviations, their causes, consequences and safeguards.",
+  "tags": [
+    "process safety",
+    "engineering",
+    "workshop",
+    "deviations",
+    "qualitative"
+  ],
+  "strengths": [
+    "Systematic: no parameter of a node is forgotten",
+    "Made for team workshops",
+    "Works for procedures and control systems as well as for plants"
+  ],
+  "limitations": [
+    "Takes time, and needs up-to-date drawings and an experienced leader",
+    "Looks at one deviation at a time: combined failures can be missed"
+  ],
+  "fit": {
+    "domain": {
+      "enterprise": 0,
+      "cyber": 0,
+      "engineering": 3,
+      "safety": 3,
+      "project": 0,
+      "general": 0,
+      "privacy": 0,
+      "ai": 0,
+      "financial": 0
+    },
+    "quant": {
+      "yes": 0,
+      "unsure": 2,
+      "no": 3
+    },
+    "alignment": {
+      "iso31000": 1,
+      "iso27001": 0,
+      "nist": 0,
+      "coso": 0,
+      "iec60812": 1,
+      "anssi": 0,
+      "clusif": 0,
+      "none": 1,
+      "gdpr": 0,
+      "iso42001": 0,
+      "basel": 0
+    },
+    "data": {
+      "low": 1,
+      "medium": 3,
+      "high": 3
+    },
+    "size": {
+      "small": 1,
+      "medium": 3,
+      "large": 3
+    },
+    "effort": {
+      "light": 0,
+      "thorough": 3
+    }
+  },
+  "components": {
+    "process": {
+      "phases": [
+        {
+          "id": "define",
+          "name": "Definition",
+          "description": "Scope, objectives, team and responsibilities."
+        },
+        {
+          "id": "prepare",
+          "name": "Preparation",
+          "description": "Drawings, data, division into nodes, list of parameters and guide words."
+        },
+        {
+          "id": "examine",
+          "name": "Examination",
+          "description": "Node by node: apply each guide word to each parameter and find causes and consequences."
+        },
+        {
+          "id": "treat",
+          "name": "Recommendations",
+          "description": "Decide on safeguards to add and who follows them up."
+        },
+        {
+          "id": "close",
+          "name": "Documentation and follow-up",
+          "description": "Issue the record, close the actions, study later changes."
+        }
+      ]
+    },
+    "fields": [
+      {
+        "id": "node",
+        "label": "Node",
+        "type": "text",
+        "fill": "asset",
+        "required": true,
+        "help": "The part of the system studied: a line, a vessel, a step of a procedure, a data flow."
+      },
+      {
+        "id": "intention",
+        "label": "Design intention",
+        "type": "textarea",
+        "help": "What this node is meant to do, with its normal values."
+      },
+      {
+        "id": "parameter",
+        "label": "Parameter",
+        "type": "text",
+        "help": "Flow, pressure, temperature, level, composition, speed, sequence, signal…"
+      },
+      {
+        "id": "guide_word",
+        "label": "Guide word",
+        "type": "select",
+        "required": true,
+        "options": [
+          "No or not",
+          "More",
+          "Less",
+          "As well as",
+          "Part of",
+          "Reverse",
+          "Other than",
+          "Early",
+          "Late",
+          "Before",
+          "After"
+        ],
+        "prompts": [
+          "What if the intention is not achieved at all: no flow, no signal, step skipped?",
+          "What if there is more than intended: flow, pressure, temperature, quantity, time?",
+          "What if there is less than intended: a partial blockage, a low level, a weak signal?",
+          "What if something else comes in addition: an impurity, an extra phase, another operation at the same time?",
+          "What if only a part is achieved: a missing component, an incomplete transfer or message?",
+          "What if the opposite happens: backflow, reversed rotation, the reverse reaction?",
+          "What if something entirely different happens: wrong material, wrong place, another operating mode such as start-up or maintenance?",
+          "What if it happens sooner than intended by the clock?",
+          "What if it happens later than intended by the clock?",
+          "What if it happens too soon in the sequence, before the step it should follow?",
+          "What if it happens too late in the sequence, after the step it should come before?"
+        ]
+      },
+      {
+        "id": "deviation",
+        "label": "Deviation",
+        "type": "text",
+        "fill": "threat",
+        "required": true,
+        "help": "Guide word + parameter, such as “no flow” or “more pressure”."
+      },
+      {
+        "id": "cause",
+        "label": "Causes",
+        "type": "textarea"
+      },
+      {
+        "id": "consequence",
+        "label": "Consequences",
+        "type": "textarea",
+        "help": "As if no safeguard worked."
+      },
+      {
+        "id": "safeguards",
+        "label": "Existing safeguards",
+        "type": "textarea",
+        "help": "What prevents, detects or limits the deviation today."
+      }
+    ],
+    "factors": [
+      {
+        "id": "severity",
+        "label": "Severity",
+        "role": "impact",
+        "aggregation": "max",
+        "dimensions": [
+          {
+            "id": "people",
+            "label": "People"
+          },
+          {
+            "id": "environment",
+            "label": "Environment"
+          },
+          {
+            "id": "assets",
+            "label": "Equipment and buildings"
+          },
+          {
+            "id": "production",
+            "label": "Production"
+          }
+        ],
+        "scale": {
+          "type": "ordinal",
+          "levels": [
+            {
+              "value": 1,
+              "label": "1 — Slight",
+              "description": "No injury, no lasting effect."
+            },
+            {
+              "value": 2,
+              "label": "2 — Minor",
+              "description": "First aid, small release contained on site."
+            },
+            {
+              "value": 3,
+              "label": "3 — Serious",
+              "description": "Lost-time injury, local damage, production stopped for days."
+            },
+            {
+              "value": 4,
+              "label": "4 — Major",
+              "description": "Permanent injury, release beyond the site, major equipment lost."
+            },
+            {
+              "value": 5,
+              "label": "5 — Catastrophic",
+              "description": "One or more deaths, lasting environmental harm, loss of the plant."
+            }
+          ]
+        }
+      },
+      {
+        "id": "likelihood",
+        "label": "Likelihood",
+        "role": "likelihood",
+        "help": "With the existing safeguards in place.",
+        "scale": {
+          "type": "ordinal",
+          "levels": [
+            {
+              "value": 1,
+              "label": "1 — Remote",
+              "description": "Not expected in the life of the plant."
+            },
+            {
+              "value": 2,
+              "label": "2 — Unlikely",
+              "description": "Could happen once in the life of the plant."
+            },
+            {
+              "value": 3,
+              "label": "3 — Possible",
+              "description": "Could happen once every ten years or so."
+            },
+            {
+              "value": 4,
+              "label": "4 — Likely",
+              "description": "Could happen every year or so."
+            },
+            {
+              "value": 5,
+              "label": "5 — Frequent",
+              "description": "Happens several times a year."
+            }
+          ]
+        }
+      }
+    ],
+    "scoring": {
+      "model": "product"
+    },
+    "levels": {
+      "basis": "normalized",
+      "appetite": "medium",
+      "note": "A HAZOP study finds deviations; it does not impose a rating. The 5 × 5 scale, its wording and its thresholds are CYPHER-Risk defaults: replace them with the matrix of your site. The most severe outcome is never rated under Medium.",
+      "bands": [
+        {
+          "id": "low",
+          "label": "Low",
+          "min": 0,
+          "color": "#2e7d32",
+          "action": "No further action needed. Keep the safeguards working.",
+          "reviewDays": 365
+        },
+        {
+          "id": "medium",
+          "label": "Medium",
+          "min": 0.2,
+          "color": "#9a6700",
+          "action": "Reduce as far as reasonably practicable.",
+          "reviewDays": 180
+        },
+        {
+          "id": "high",
+          "label": "High",
+          "min": 0.4,
+          "color": "#c2410c",
+          "action": "Add safeguards within an agreed time.",
+          "reviewDays": 90
+        },
+        {
+          "id": "critical",
+          "label": "Critical",
+          "min": 0.64,
+          "color": "#991b1b",
+          "action": "Do not operate the node until the risk is reduced.",
+          "reviewDays": 30
+        }
+      ],
+      "escalations": [
+        {
+          "factor": "severity",
+          "gte": 5,
+          "minBand": "medium"
+        }
+      ]
+    },
+    "treatment": {
+      "options": [
+        {
+          "id": "eliminate",
+          "label": "Remove the cause",
+          "description": "Change the design so that the deviation cannot happen."
+        },
+        {
+          "id": "prevent",
+          "label": "Add a preventive safeguard",
+          "description": "Interlock, trip, procedure, training."
+        },
+        {
+          "id": "mitigate",
+          "label": "Add a mitigating safeguard",
+          "description": "Detection, relief, containment, emergency response."
+        },
+        {
+          "id": "accept",
+          "label": "Accept with existing safeguards",
+          "description": "Record why they are enough."
+        }
+      ]
+    },
+    "monitoring": {
+      "practices": [
+        "Study the node again before any change of design, product or procedure",
+        "Follow each recommendation until it is closed",
+        "Repeat the whole study at the interval your regulation or policy sets"
+      ]
+    }
+  }
+}

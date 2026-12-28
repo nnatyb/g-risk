@@ -1,7 +1,7 @@
 {
   "id": "lightweight-3x3",
   "name": "Lightweight 3×3",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "kind": "builtin",
   "reference": "Common practice; consistent with ISO 31000 principles",
   "summary": "A quick starter method for small teams and projects: three likelihood levels, three impact levels, four treatment options. Grows into a richer method later.",
@@ -9,9 +9,9 @@
   "strengths": ["Minutes per risk", "Easy for anyone to use", "Good stepping stone to a fuller method"],
   "limitations": ["Coarse: many risks end up Medium", "Not suited to regulated assessments"],
   "fit": {
-    "domain": { "enterprise": 1, "cyber": 1, "engineering": 1, "safety": 1, "project": 3, "general": 3 },
+    "domain": { "enterprise": 1, "cyber": 1, "engineering": 1, "safety": 1, "project": 3, "general": 3, "privacy": 1, "ai": 1, "financial": 1 },
     "quant": { "yes": 0, "unsure": 2, "no": 3 },
-    "alignment": { "iso31000": 1, "iso27001": 0, "nist": 0, "coso": 0, "iec60812": 0, "anssi": 0, "clusif": 0, "none": 3 },
+    "alignment": { "iso31000": 1, "iso27001": 0, "nist": 0, "coso": 0, "iec60812": 0, "anssi": 0, "clusif": 0, "none": 3, "gdpr": 0, "iso42001": 0, "basel": 0 },
     "data": { "low": 3, "medium": 2, "high": 1 },
     "size": { "small": 3, "medium": 2, "large": 0 },
     "effort": { "light": 3, "thorough": 0 }
@@ -38,6 +38,7 @@
     "levels": {
       "basis": "normalized",
       "appetite": "medium",
+      "note": "A CYPHER-Risk method: its scales and thresholds come from no standard.",
       "bands": [
         { "id": "low", "label": "Low", "min": 0, "color": "#2e7d32", "action": "Accept.", "reviewDays": 180 },
         { "id": "medium", "label": "Medium", "min": 0.3, "color": "#9a6700", "action": "Plan an action.", "reviewDays": 90 },

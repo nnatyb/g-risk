@@ -169,7 +169,6 @@ export default {
   'Applies to the report and the exports.': 'S\'applique au rapport et aux exports.',
   'Include mind maps': 'Inclure les cartes mentales',
   'Open report (print or save as PDF)': 'Ouvrir le rapport (imprimer ou enregistrer en PDF)',
-  'Download for Word (.doc)': 'Télécharger pour Word (.doc)',
   'Download HTML': 'Télécharger en HTML',
   'To get a PDF, open the report and choose Print → Save as PDF.': 'Pour obtenir un PDF, ouvrez le rapport et choisissez Imprimer → Enregistrer au format PDF.',
   'Executive summary': 'Synthèse',

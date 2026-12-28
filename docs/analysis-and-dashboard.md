@@ -64,12 +64,15 @@ The risk page lists **related risks**: those sharing assets, vulnerabilities, th
 
 **Customize** on the home page lets each person arrange their own dashboard. Widgets can be added, dragged by their title or moved with the arrows, resized, edited (title, register, period, number of items) and removed. Changes are saved as you go.
 
-There are 18 widgets: key figures, heat map, risks by level, trend, categories, threats, highest risks, my work, treatment actions, reviews, workload by owner, exposed assets, shared controls, vulnerabilities to review, registers, recent activity, mind map and note.
+There are 30 widgets: key figures, suppliers to look at, dependence on suppliers, supplier contracts, supplier findings, supplier incidents, hidden dependencies, heat map, risks by level, risks on the common scale, yearly loss exposure, trend, categories, threats, highest risks, my work, treatment actions, reviews, workload by owner, exposed assets, shared controls, vulnerabilities to review, asset platforms, security events (administrators), indicators, compliance, registers, recent activity, mind map and note.
 
+- **Start from a ready-made dashboard.** *Ready-made dashboards…* proposes a general one, one for the board and management, one for third parties, and one for day-to-day work.
 - **Click to filter.** A level, category, threat, owner, asset, control, register or heat map cell filters all the other widgets. Filters combine, and appear at the top.
+- **Compare methods.** *Risks on the common scale* puts every register on one five-level scale. By default the lowest level of a method is 1, its highest 5, and the others are spread evenly. Administrators can place each level differently in *Administration → Currency & comparison*. The scale compares what each method calls high; it does not make the methods equivalent.
+- **Add up the money.** *Yearly loss exposure* sums the expected yearly loss of the open risks rated in money, in the currency of the organization, with the exchange rates administrators enter. What has no rate is listed apart, not guessed.
 - **Update in place.** The status of an action can be changed from the dashboard by its owner or people who may edit the risk. The risk owner is told when an action is finished.
 - **Live.** Changes made by colleagues appear without reloading.
-- **Trend.** G-Risk keeps one record a day for each register, starting with this version.
+- **Trend.** CYPHER-Risk keeps one record a day for each register, starting with this version.
 - **A common start.** Administrators and risk managers can make their arrangement the default for people who have not made their own. Everyone still sees only the registers shared with them.
 
 Backups include the analysis maps. They do not include dashboard arrangements or the trend history; a copy of the data folder does.

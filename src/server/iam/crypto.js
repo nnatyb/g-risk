@@ -1,6 +1,8 @@
 // Password hashing (scrypt), session tokens and TOTP (RFC 6238) using only node:crypto.
 import crypto from 'node:crypto';
+import { promisify } from 'node:util';
 import { N_ } from '../../core/i18n.js';
+import { APP_NAME } from '../../core/app.js';
 
 const SCRYPT = { N: 2 ** 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
 
@@ -21,6 +23,45 @@ export function verifyPassword(password, stored) {
     maxmem: 64 * 1024 * 1024,
   });
   return crypto.timingSafeEqual(expected, actual);
+}
+
+// Checking a password costs about 0.1 s of work on purpose. While the server runs it happens in the background,
+// a few at a time, so that a flood of sign-ins can neither freeze the app nor keep others from signing in.
+const scrypt = promisify(crypto.scrypt);
+const CHECKS = { running: 0, max: 2, perAddress: 5, queue: 100 };
+const waiting = []; // { address, go }
+
+export class BusyError extends Error {
+  constructor() {
+    super('Too many sign-ins at the same time. Try again in a few seconds.');
+    this.status = 429;
+  }
+}
+
+async function checkSlot(address) {
+  if (CHECKS.running < CHECKS.max) return void CHECKS.running++;
+  if (waiting.length >= CHECKS.queue || waiting.filter((w) => w.address === address).length >= CHECKS.perAddress) throw new BusyError();
+  await new Promise((go) => waiting.push({ address, go })); // the slot is handed over by whoever finishes
+}
+
+/**
+ * Like verifyPassword, without blocking the server. `before` runs once it is this check's turn: what it throws
+ * (an account locked in the meantime) ends the check.
+ */
+export async function checkPassword(password, stored, { address = '', before = null } = {}) {
+  if (typeof stored !== 'string' || !stored.startsWith('scrypt$')) return false;
+  await checkSlot(address);
+  try {
+    before?.();
+    const [, N, r, p, saltB64, hashB64] = stored.split('$');
+    const expected = Buffer.from(hashB64, 'base64');
+    const actual = await scrypt(String(password).normalize('NFKC'), Buffer.from(saltB64, 'base64'), expected.length, { N: Number(N), r: Number(r), p: Number(p), maxmem: SCRYPT.maxmem });
+    return crypto.timingSafeEqual(expected, actual);
+  } finally {
+    const next = waiting.shift();
+    if (next) next.go();
+    else CHECKS.running--;
+  }
 }
 
 // A dummy hash so that unknown usernames take as long as wrong passwords (no user enumeration by timing).
@@ -89,16 +130,20 @@ export function totp(secret, time = Date.now(), step = 30, digits = 6) {
   return code;
 }
 
-export function verifyTotp(secret, code, window = 1) {
+/**
+ * The time step of a valid code, or 0. Codes of steps up to `after`, the last one accepted, are refused: each
+ * code works once.
+ */
+export function verifyTotp(secret, code, { window = 1, after = 0 } = {}) {
   const c = String(code ?? '').replace(/\s/g, '');
-  if (!/^\d{6}$/.test(c)) return false;
-  for (let w = -window; w <= window; w++) {
-    const expected = totp(secret, Date.now() + w * 30000);
-    if (crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(c))) return true;
+  if (!/^\d{6}$/.test(c)) return 0;
+  const step = Math.floor(Date.now() / 30000);
+  for (let s = step - window; s <= step + window; s++) {
+    if (s > after && crypto.timingSafeEqual(Buffer.from(totp(secret, s * 30000)), Buffer.from(c))) return s;
   }
-  return false;
+  return 0;
 }
 
-export function totpUri(secret, account, issuer = 'G-Risk') {
+export function totpUri(secret, account, issuer = APP_NAME) {
   return `otpauth://totp/${encodeURIComponent(issuer)}:${encodeURIComponent(account)}?secret=${secret}&issuer=${encodeURIComponent(issuer)}&algorithm=SHA1&digits=6&period=30`;
 }

@@ -5,6 +5,8 @@ import net from 'node:net';
 import tls from 'node:tls';
 import os from 'node:os';
 import crypto from 'node:crypto';
+import { APP_ID, APP_NAME } from '../core/app.js';
+import { renamed } from '../core/legacy.js';
 
 export const DEFAULT_MAIL = {
   enabled: false,
@@ -15,8 +17,8 @@ export const DEFAULT_MAIL = {
   username: '',
   password: '',
   from: '',
-  fromName: 'G-Risk',
-  baseUrl: '', // address of G-Risk used in links; defaults to the public URL
+  fromName: APP_NAME,
+  baseUrl: '', // address of CYPHER-Risk used in links; defaults to the public URL
 };
 
 /** Settings as the admin page sees them: the password is replaced by whether one is set. */
@@ -38,10 +40,12 @@ export function cleanMail(b, current = {}) {
     username: str(b.username, 200),
     password: b.clearPassword ? '' : b.password ? String(b.password).slice(0, 500) : (current.password ?? ''),
     from: str(b.from, 200),
-    fromName: str(b.fromName, 100) || 'G-Risk',
+    fromName: renamed(str(b.fromName, 100)) || APP_NAME,
     baseUrl: str(b.baseUrl, 300).replace(/\/+$/, ''),
   };
   const problems = [];
+  // The stored password was given for one server: it is not sent to another one.
+  if (out.password && !b.password && out.username && current.host && (out.host.toLowerCase() !== String(current.host).toLowerCase() || out.port !== current.port)) problems.push('password');
   if (out.enabled || out.host) {
     if (!out.host || /[\s/]/.test(out.host)) problems.push('host');
     if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(out.from)) problems.push('from');
@@ -59,7 +63,7 @@ const addr = (s) => String(s).replace(/[\r\n<>]/g, '').trim();
 
 /** The message source (headers + MIME body), dot-stuffed and ready for DATA. */
 export function buildMessage({ from, fromName, to, subject, text, html }) {
-  const boundary = `grisk-${crypto.randomBytes(12).toString('hex')}`;
+  const boundary = `cypher-risk-${crypto.randomBytes(12).toString('hex')}`;
   const domain = addr(from).split('@')[1] || 'localhost';
   const headers = [
     `From: ${fromName ? `${encodeHeader(String(fromName).replace(/["\r\n]/g, ''))} ` : ''}<${addr(from)}>`,
@@ -159,7 +163,7 @@ export async function sendMail(cfg, { to, subject, text, html }, { timeoutMs = 2
   if (!cfg.host || !cfg.from || !rcpts.length) throw new Error('Mail is not set up: host, sender and recipient are needed');
   const socket = await connect(cfg, timeoutMs);
   const c = new Conversation(socket, timeoutMs);
-  const helo = (os.hostname() || 'g-risk').replace(/[^A-Za-z0-9.-]/g, '') || 'g-risk';
+  const helo = (os.hostname() || APP_ID).replace(/[^A-Za-z0-9.-]/g, '') || APP_ID;
   try {
     await c.expect(220, 'the connection');
     let ehlo = await c.cmd(`EHLO ${helo}`, 250, 'EHLO');
@@ -212,7 +216,7 @@ const escHtml = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp
 export class Mailer {
   constructor({ settings, baseUrl, org = () => ({}), log = console }) {
     this.settings = settings; // () => stored mail settings
-    this.baseUrl = baseUrl; // () => default address of G-Risk
+    this.baseUrl = baseUrl; // () => default address of CYPHER-Risk
     this.org = org; // () => { name, color }
     this.log = log;
     this.queue = Promise.resolve();
@@ -232,9 +236,9 @@ export class Mailer {
   compose({ title, link, lang, t }) {
     const org = this.org() ?? {};
     const url = link ? this.link(link.startsWith('#') ? `${link}` : link) : this.link('');
-    const name = org.name || 'G-Risk';
-    const open = t('Open in G-Risk');
-    const why = t('You receive this email because you have notifications in G-Risk. You can turn emails off in your account settings.');
+    const name = org.name || APP_NAME;
+    const open = t('Open in CYPHER-Risk');
+    const why = t('You receive this email because you have notifications in CYPHER-Risk. You can turn emails off in your account settings.');
     const text = `${title}\n\n${open}: ${url}\n\n--\n${name}\n${why}\n`;
     const color = /^#[0-9a-f]{6}$/i.test(org.color ?? '') ? org.color : '#1f4e8c';
     const html = `<!doctype html><html lang="${escHtml(lang)}"><body style="margin:0;padding:24px;background:#f4f6f9;font-family:Segoe UI,Arial,sans-serif;color:#1d2433">

@@ -1,11 +1,18 @@
 // The shared analysis map of a risk, quick updates of treatment actions, and the dashboard: one portfolio
 // request for all its widgets, personal and organization layouts, and daily counts for the trend.
 import crypto from 'node:crypto';
+import { indicatorState } from '../../core/indicators.js';
+import { registerCompliance } from './compliance.js';
 import { HttpError } from '../http.js';
 import { L } from '../../core/i18n.js';
-import { cleanRisk, scoreRisk, assetRegisterView, assetSummary, ACTION_STATUSES } from '../services.js';
+import { cleanRisk, inLanguage, commitRisk, assetRegisterView, assetSummary, ACTION_STATUSES } from '../services.js';
 import { normalizeAnalysis, validKey, STAGES } from '../../core/kb/analysis.js';
 import { cleanLayout, dailyCounts, DEFAULT_LAYOUT } from '../../core/portfolio.js';
+import { DEFAULT_COMPARISON } from '../../core/money.js';
+import { isOpenFinding } from '../../core/questionnaire.js';
+import { cleanDone, lessonById } from '../../core/learn.js';
+import { recentIncidents } from '../../core/supplierlife.js';
+import { publicRun } from '../assetsync.js';
 
 const MAX_NODES = 600;
 
@@ -127,8 +134,9 @@ export function insightRoutes(router, ctx) {
     if (!canEdit && a.owner_id !== auth.user.id) throw new HttpError(403, 'Only the owner of the action, or people who may edit the risk, can update it');
     const b = await body();
     if (!ACTION_STATUSES.includes(b.status)) throw new HttpError(400, 'Unknown status');
-    const next = cleanRisk(store, { treatment: { ...risk.treatment, actions: actions.map((x) => (x.id === a.id ? { ...x, status: b.status } : x)) } }, risk, reg);
-    const saved = store.saveRisk(scoreRisk(reg.methodology, next), auth.user.id);
+    const next = cleanRisk(store, { treatment: { ...risk.treatment, actions: actions.map((x) => (x.id === a.id ? { ...x, status: b.status } : x)) } }, risk, reg, { actor: auth.user });
+    const { saved, ended } = commitRisk(store, reg, next, risk, auth.user.id);
+    if (ended) ctx.acceptanceEnded(reg, saved, ended, auth.user.id);
     if (b.status === 'done' && risk.owner_id && risk.owner_id !== auth.user.id) {
       const left = saved.treatment.actions.filter((x) => !['done', 'cancelled'].includes(x.status)).length;
       notifier.send([risk.owner_id], { type: 'action', title: left ? L('{name} finished "{action}" on {ref}; {n} left', { name: auth.user.display_name, action: a.title, ref: risk.ref, n: left }) : L('{name} finished the last action on {ref}: confirm the residual risk', { name: auth.user.display_name, ref: risk.ref }), link: `#/registers/${reg.id}/risks/${risk.id}`, actorId: auth.user.id });
@@ -151,6 +159,14 @@ export function insightRoutes(router, ctx) {
     }
   };
 
+  // The last seven days by severity, and the latest events worth a look.
+  const watchEvents = () => {
+    const from = new Date(Date.now() - 7 * 86400_000).toISOString();
+    const { total, items } = store.findEvents({ from, severity: 'warning' }, { limit: 30 });
+    const { total: errors, items: failed } = store.findEvents({ from, severity: 'error' }, { limit: 30 });
+    return { week: store.findEvents({ from }, { limit: 1 }).total, warnings: total, errors, items: [...items, ...failed].sort((a, b) => b.id - a.id).slice(0, 30).map(({ id, at, actor, user_id, entity, entity_id, action, severity, summary }) => ({ id, at, actor, user_id, entity, entity_id, action, severity, summary })) };
+  };
+
   router.get('/api/portfolio', ({ req, auth }) => {
     const ids = iam.accessibleRegisterIds(auth.user);
     const lang = ctx.lang(req, auth);
@@ -160,17 +176,27 @@ export function insightRoutes(router, ctx) {
       const view = reg.asset_register_id ? assetRegisterView(store, reg.asset_register_id) : null;
       // The loss curve of quantitative results is only needed on the risk page.
       const slim = (res) => (res?.fair ? { ...res, fair: { currency: res.fair.currency, mean: res.fair.mean } } : res);
-      const risks = store.listRisks(x.id).map((r) => ctx.localizeRisk({ ...r, inherent_result: slim(r.inherent_result), residual_result: slim(r.residual_result) }, reg.methodology));
+      const risks = store.listRisks(x.id).map((r) => ctx.localizeRisk({ ...inLanguage(r, lang), inherent_result: slim(r.inherent_result), residual_result: slim(r.residual_result) }, reg.methodology));
       return { id: reg.id, name: reg.name, config: reg.config, methodology: reg.methodology, risks, myRole: iam.registerRole(auth.user, x.id), assetRegister: view ? { id: view.reg.id, assets: view.assets.map(assetSummary) } : null };
     });
     for (const r of all) snapshot(store.getRegister(r.id));
     const allowed = new Set(all.map((r) => r.id));
+    const assetViews = new Map();
     const visible = new Set(registers.flatMap((r) => r.risks.map((x) => x.id)));
     return {
       registers,
+      comparison: { ...DEFAULT_COMPARISON, ...store.getSetting('comparison', {}) },
       hidden: Math.max(0, all.length - registers.length),
       newVulns: Object.fromEntries(Object.entries(store.newVulnCounts()).filter(([id]) => visible.has(id))),
       trend: store.listSnapshots(new Date(Date.now() - 400 * 86400000).toISOString().slice(0, 10)).filter((x) => allowed.has(x.register_id)),
+      sources: store.listAssetSources().filter((s) => !ids || ids.has(s.register_id)).map((s) => ({ id: s.id, register_id: s.register_id, register_name: store.getRegister(s.register_id)?.name ?? '', kind: s.kind, name: s.name, enabled: s.enabled, ...ctx.sync.status(s), last: publicRun(ctx.sync.status(s).last, lang) })),
+      suppliers: ctx.suppliers.list(auth.user, lang, { cache: assetViews }).filter((s) => s.status !== 'ended').map((s) => ({ id: s.id, ref: s.ref, name: s.name, status: s.status, tier: s.tier, owner: s.owner, exit_plan: s.exit_plan, review_date: s.review_date, gaps: s.gaps, approval: s.approval, findings: s.findings.filter(isOpenFinding).map(({ id, text, severity, due, status }) => ({ id, text, severity, due, status })), contracts: s.contracts.map(({ id, title, end, renewal, notice_days, country, data_country }) => ({ id, title, end, renewal, notice_days, country, data_country })), reassess: s.reassess, incidents: recentIncidents(s).map(({ id, title, severity, status, date }) => ({ id, title, severity, status, date })), parent: s.parent, country: s.country, subcontractors: s.subcontractors.map(({ name, service, country }) => ({ name, service, country })), risks: s.risks.map((r) => r.id), services: ctx.suppliers.failure({ ...s, risks: [] }, lang, assetViews).registers.flatMap((r) => r.assets.filter((a) => a.category === 'primary').map((a) => ({ id: a.id, name: a.name, top: a.top }))) })),
+      indicators: registers.flatMap((r) => store.listIndicators(r.id, { values: 12 }).map((x) => ({ id: x.id, register_id: r.id, name: x.name, unit: x.unit, values: x.values.map((v) => v.value), ...indicatorState(x) }))),
+      compliance: registers.flatMap((r) => {
+        const reg = store.getRegister(r.id);
+        return reg.config?.frameworks?.length ? registerCompliance(store, reg, store.listRisks(reg.id), lang).map((f) => ({ register_id: reg.id, framework: f.id, name: f.name, score: f.score, counts: f.counts, inScope: f.inScope })) : [];
+      }),
+      events: auth.user.role === 'admin' && !auth.api ? watchEvents() : null,
       activity: store.listAudit({ limit: 400 }).filter((a) => allowed.has(a.register_id) && a.user_id).slice(0, 60),
     };
   });
@@ -190,6 +216,16 @@ export function insightRoutes(router, ctx) {
   router.del('/api/dashboard', ({ auth }) => {
     store.setPref(auth.user.id, 'dashboard', null);
     return { widgets: cleanLayout(store.getSetting('dashboard', null)) ?? DEFAULT_LAYOUT, personal: false };
+  });
+  // The lessons a person has done.
+  router.get('/api/learn', ({ auth }) => ({ done: cleanDone(store.getPref(auth.user.id, 'learn')) }));
+  router.put('/api/learn', async ({ auth, body }) => {
+    const { lesson, done } = await body();
+    if (!lessonById(lesson)) throw new HttpError(400, 'Unknown lesson');
+    const others = cleanDone(store.getPref(auth.user.id, 'learn')).filter((id) => id !== lesson);
+    const list = cleanDone(done ? [...others, lesson] : others);
+    store.setPref(auth.user.id, 'learn', list);
+    return { done: list };
   });
   // Make a layout the starting dashboard of everyone who has not arranged their own.
   router.put('/api/dashboard/default', async ({ auth, body }) => {

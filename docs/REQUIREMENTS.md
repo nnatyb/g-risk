@@ -1,4 +1,4 @@
-# What G-Risk needs, and every connection it makes
+# What CYPHER-Risk needs, and every connection it makes
 
 This page is for the people who approve software: IT, security, privacy and procurement.
 
@@ -6,8 +6,8 @@ This page is for the people who approve software: IT, security, privacy and proc
 
 | Component | Version | Why |
 |---|---|---|
-| Node.js | 22.13 or newer (LTS recommended) | Runs G-Risk. Its built-in SQLite module stores the data, so there is no separate database to install. |
-| Third-party packages | **None** | G-Risk uses only modules built into Node.js. There is no `node_modules` folder, so you have no dependency supply chain to audit. |
+| Node.js | 26.15.1 LTS in the [installers](INSTALL.md), unchanged from nodejs.org. By hand: 22.13 or newer | Runs CYPHER-Risk. Its built-in SQLite module stores the data, so there is no separate database to install. |
+| Third-party packages | **None** | CYPHER-Risk uses only modules built into Node.js. There is no `node_modules` folder, so you have no dependency supply chain to audit. |
 | Web browser | Current Edge, Chrome, Firefox, Safari | The interface. It loads no fonts, scripts or images from the internet. |
 
 ## Hardware
@@ -19,23 +19,25 @@ This page is for the people who approve software: IT, security, privacy and proc
 
 FAIR simulations run 5,000 iterations per assessment and take milliseconds.
 
-## Files G-Risk writes
+## Files CYPHER-Risk writes
 
-Only inside its data folder (`./data` by default, set with `GRISK_DATA`):
+Only inside its data folder (`./data` by default, set with `CYPHER_RISK_DATA`):
 
-- `g-risk.db`, plus `-wal` and `-shm` companion files: the database.
+- `cypher-risk.db`, plus `-wal` and `-shm` companion files: the database.
+- `backups/`: the daily copies of the database.
+- `events/`: the event log as a file, only if an administrator chose *File on this server*.
 
-Back up the whole folder while G-Risk is stopped, or use *Administration → System & requirements → Download backup* while it runs.
+Back up the whole folder while CYPHER-Risk is stopped, or use *Administration → System & requirements → Download backup* while it runs.
 
 ## Network: inbound
 
 | Port | Default | Who connects |
 |---|---|---|
-| TCP 4380 (`GRISK_PORT`) | Listens on 127.0.0.1 only | Browsers. Set `GRISK_HOST=0.0.0.0` to let other computers connect. |
+| TCP 4380 (`CYPHER_RISK_PORT`) | Listens on 127.0.0.1 only | Browsers. Set `CYPHER_RISK_HOST=0.0.0.0` to let other computers connect. |
 
 ## Network: outbound
 
-**By default G-Risk makes no outbound connections at all.** It has no telemetry, update checks, license checks or CDNs.
+**By default CYPHER-Risk makes no outbound connections at all.** It has no telemetry, update checks, license checks or CDNs.
 
 Connections are made only when an administrator enables one of these features:
 
@@ -44,8 +46,10 @@ Connections are made only when an administrator enables one of these features:
 | AI assistant | The endpoint the administrator configures (e.g. `http://localhost:11434/v1` for Ollama, `https://api.anthropic.com`) | Only when someone clicks an AI action | See "AI" below. |
 | LDAP / Active Directory sign-in | The directory URL configured (e.g. `ldaps://dc01.corp.local:636`) | At each directory sign-in, and on *Test* | Service-account bind, user search, then a bind with the user's password to verify it. |
 | OpenID Connect sign-in | The issuer configured (e.g. `https://adfs.corp.local/adfs`, `https://login.microsoftonline.com/<tenant>/v2.0`) | At each SSO sign-in | Discovery document and signing keys (cached 1 hour), then the authorization code exchange. The user's browser is redirected to the provider to sign in. |
+| Asset platform (CMDB, ITSM) | The platform configured (e.g. `https://glpi.corp.local`); for Jira Assets, also `https://api.atlassian.com` | On the schedule chosen, and on *Synchronize now* or *Test* | The account or token, and requests that read. Nothing is written to the platform; some open a session or a search with a POST request. |
+| Log server (SIEM) | The address configured (e.g. `siem.corp.local:6514`) | When an event is recorded, and on *Send a test event* | The events: names, network addresses, titles of risks and assets, values that changed. No passwords or keys. |
 
-The *System & requirements* page in G-Risk lists the outbound connections of your current configuration.
+The *System & requirements* page in CYPHER-Risk lists the outbound connections of your current configuration.
 
 ## Security design
 
@@ -70,8 +74,11 @@ The *System & requirements* page in G-Risk lists the outbound connections of you
   - ID token signatures (RS/PS/ES 256–512) are verified against the provider's published keys.
   - Issuer, audience, expiry and nonce are checked.
 - **Authorization:** checked on the server for every request. People only see the registers shared with them, directly or through a group.
-- **Audit:** sign-ins, failures, changes, shares, exports, reports and AI calls are recorded with who, what and when.
-- **Secrets:** the AI key and directory and SSO secrets are stored in the database. They are never sent back to the browser, and are masked in previews and logs.
+- **Directory:** people find only those who share a register or a group with them, and only the custom methodologies they may use. Sharing with someone else takes an exact address or name, and repeated misses are slowed down. Administrators can open the directory to everyone.
+- **Access tokens:** 256 bits of randomness, shown once; only a SHA-256 hash is stored, and they are not in backup files. They expire within a year, reach only the operations in [api.md](api.md), and stop with the account.
+- **Acceptance of high risks:** whoever asks cannot approve, unless nobody else can; the record then says so.
+- **Event log:** sign-ins, failures, changes, shares, exports, reports and AI calls are recorded with who, what, when, from where, and the values before and after. Events are chained by fingerprints, so a change in the database shows. See [integrations.md](integrations.md#2-the-event-log) for what this proves and what it does not.
+- **Secrets:** the AI key and the secrets of the directory, SSO, mail server, asset platforms and log servers are stored in the database. They are never sent back to the browser, and are masked in previews and logs.
 
 ## AI: what is sent
 
@@ -84,8 +91,8 @@ Only when someone clicks an AI action, and only the data that action needs:
 | Executive summary | Register name and scope; methodology name; counts per level; the top 8 risks' reference, title, level and treatment option. |
 | Test connection | A fixed sentence. |
 
-G-Risk never sends user names, comments, passwords or data from other registers. Administrators can preview the exact request (with the key masked) before enabling the assistant. Choose a local model to keep everything on your network.
+CYPHER-Risk never sends user names, comments, passwords or data from other registers. Administrators can preview the exact request (with the key masked) before enabling the assistant. Choose a local model to keep everything on your network.
 
 ## Data protection
 
-G-Risk stores names, usernames and email addresses of its users, and whatever people write in risks and comments. All of it stays in the data folder on your server. Deleting a user removes their account; their past comments remain, attributed to "former user".
+CYPHER-Risk stores names, usernames and email addresses of its users, and whatever people write in risks and comments. All of it stays in the data folder on your server. Deleting a user removes their account; their past comments remain, attributed to "former user".

@@ -1,17 +1,18 @@
 #!/usr/bin/env node
-// G-Risk server. Zero third-party dependencies: only Node.js built-in modules.
-// Configuration comes from environment variables, usually set in g-risk.env (see g-risk.env.example).
+// CYPHER-Risk server. Zero third-party dependencies: only Node.js built-in modules.
+// Configuration comes from environment variables, usually set in cypher-risk.env (see cypher-risk.env.example).
 import http from 'node:http';
 import https from 'node:https';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import crypto from 'node:crypto';
+import { AsyncLocalStorage } from 'node:async_hooks';
 
 import { openDatabase, Store } from './src/server/db.js';
 import { Router, HttpError, send, readJson, writeResult, SECURITY_HEADERS } from './src/server/http.js';
 import { EventHub } from './src/server/events.js';
-import { Iam, REGISTER_ROLES } from './src/server/iam/iam.js';
+import { Iam, REGISTER_ROLES, clientIp } from './src/server/iam/iam.js';
 import { Notifier } from './src/server/services.js';
 import { validateMethodology } from './src/core/validate.js';
 import { L, normalizeLang, langFromAcceptLanguage, localize, LANGS, DEFAULT_LANG } from './src/core/i18n.js';
@@ -27,25 +28,45 @@ import { systemRoutes } from './src/server/routes/system.js';
 import { assetRoutes } from './src/server/routes/assets.js';
 import { vulnRoutes } from './src/server/routes/vulns.js';
 import { insightRoutes } from './src/server/routes/insights.js';
+import { tokenRoutes } from './src/server/routes/tokens.js';
+import { Tokens } from './src/server/iam/tokens.js';
+import { acceptanceRoutes } from './src/server/routes/acceptance.js';
 import { Mailer, DEFAULT_MAIL } from './src/server/mail.js';
 import { VulnService } from './src/server/vulnservice.js';
+import { Visibility } from './src/server/visibility.js';
+import { DailyBackup } from './src/server/backup.js';
+import { AssetSync } from './src/server/assetsync.js';
+import { Forwarder } from './src/server/siem.js';
+import { integrationRoutes } from './src/server/routes/integrations.js';
+import { loadLibraries } from './src/server/libraries.js';
+import { complianceRoutes } from './src/server/routes/compliance.js';
+import { supplierRoutes } from './src/server/routes/suppliers.js';
+import { versionRoutes } from './src/server/routes/versions.js';
+import { workshopRoutes } from './src/server/routes/workshop.js';
+import { followRoutes } from './src/server/routes/follow.js';
+import { Evidence } from './src/server/evidence.js';
+import { Reminders } from './src/server/reminders.js';
+import { databaseFile, loadSettings, modernRequest } from './src/server/legacy.js';
+import { PROBLEMS, clearProblem, homeOf, problemOf, report } from './src/server/startup.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
+// Settings, data and certificates: the program's folder, or CYPHER_RISK_HOME in an installed copy.
+const HOME = homeOf(ROOT);
 const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 
 const [major, minor] = process.versions.node.split('.').map(Number);
 if (major < 22 || (major === 22 && minor < 13)) {
-  console.error(`\n  G-Risk needs Node.js 22.13 or newer (this computer has ${process.versions.node}).\n  Download the "LTS" version from https://nodejs.org and run G-Risk again.\n`);
-  process.exit(1);
+  report('runtime', { found: process.versions.node }, { home: HOME });
+  process.exit(PROBLEMS.runtime.exit);
 }
 
 // ---------- configuration ----------
-const env = process.env;
+const env = loadSettings(HOME);
 
-// When G-Risk runs in the background (Windows scheduled task), nobody sees the console: GRISK_LOG copies
+// When CYPHER-Risk runs in the background (Windows scheduled task), nobody sees the console: CYPHER_RISK_LOG copies
 // everything it prints to a file. The file is renamed to .old once it passes 10 MB.
-if (env.GRISK_LOG) {
-  const logFile = path.resolve(ROOT, env.GRISK_LOG);
+if (env.CYPHER_RISK_LOG) {
+  const logFile = path.resolve(HOME, env.CYPHER_RISK_LOG);
   try {
     fs.mkdirSync(path.dirname(logFile), { recursive: true });
     if (fs.existsSync(logFile) && fs.statSync(logFile).size > 10 * 1024 * 1024) fs.renameSync(logFile, logFile + '.old');
@@ -57,7 +78,7 @@ if (env.GRISK_LOG) {
         try {
           fs.appendFileSync(logFile, `${new Date().toISOString()} ${text}\n`);
         } catch {
-          /* the log must never stop G-Risk */
+          /* the log must never stop CYPHER-Risk */
         }
       };
     }
@@ -66,36 +87,49 @@ if (env.GRISK_LOG) {
   }
 }
 
-const tlsCert = env.GRISK_TLS_CERT;
-const tlsKey = env.GRISK_TLS_KEY;
-const tlsPfx = env.GRISK_TLS_PFX; // alternative: one .pfx/.p12 file, as Windows certificate tools export it
+const tlsCert = env.CYPHER_RISK_TLS_CERT;
+const tlsKey = env.CYPHER_RISK_TLS_KEY;
+const tlsPfx = env.CYPHER_RISK_TLS_PFX; // alternative: one .pfx/.p12 file, as Windows certificate tools export it
 const config = {
-  port: Number(env.GRISK_PORT || env.PORT || 4380),
-  host: env.GRISK_HOST || '127.0.0.1',
-  dataDir: path.resolve(ROOT, env.GRISK_DATA || 'data'),
-  publicUrl: (env.GRISK_PUBLIC_URL || '').replace(/\/+$/, ''),
+  port: Number(env.CYPHER_RISK_PORT || env.PORT || 4380),
+  host: env.CYPHER_RISK_HOST || '127.0.0.1',
+  dataDir: path.resolve(HOME, env.CYPHER_RISK_DATA || 'data'),
+  publicUrl: (env.CYPHER_RISK_PUBLIC_URL || '').replace(/\/+$/, ''),
   https: Boolean((tlsCert && tlsKey) || tlsPfx),
-  allowedHosts: (env.GRISK_ALLOWED_HOSTS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean),
-  trustProxy: env.GRISK_TRUST_PROXY === '1',
+  allowedHosts: (env.CYPHER_RISK_ALLOWED_HOSTS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean),
+  trustProxy: env.CYPHER_RISK_TRUST_PROXY === '1',
 };
 const LOOPBACK = ['127.0.0.1', 'localhost', '::1'];
-// Other computers can reach G-Risk directly (shared mode) or through a reverse proxy.
+// Other computers can reach CYPHER-Risk directly (shared mode) or through a reverse proxy.
 config.exposed = !LOOPBACK.includes(config.host) || config.trustProxy;
 config.listenUrl = `${config.https ? 'https' : 'http'}://${['0.0.0.0', '::'].includes(config.host) ? 'localhost' : config.host}:${config.port}`;
+
+// ---------- problems that stop CYPHER-Risk ----------
+function stopWith(id, values = {}) {
+  report(id, { port: config.port, host: config.host, dataDir: config.dataDir, database: databaseFile(config.dataDir), backups: path.join(config.dataDir, 'backups'), settings: path.join(HOME, 'cypher-risk.env'), ...values }, { home: HOME });
+  process.exit(PROBLEMS[id].exit);
+}
+for (const event of ['uncaughtException', 'unhandledRejection']) {
+  process.on(event, (e) => {
+    console.error(e);
+    const id = problemOf(e ?? {});
+    stopWith(['diskFull', 'dataDamaged'].includes(id) ? id : 'unexpected', { detail: e?.message ?? String(e) });
+  });
+}
+if (!Number.isInteger(config.port) || config.port < 1 || config.port > 65535) stopWith('settings', { detail: `CYPHER_RISK_PORT=${env.CYPHER_RISK_PORT}` });
+if (config.publicUrl && !URL.canParse(config.publicUrl)) stopWith('settings', { detail: `CYPHER_RISK_PUBLIC_URL=${config.publicUrl}` });
 
 // ---------- application context ----------
 let store;
 try {
   store = new Store(openDatabase(config.dataDir));
 } catch (e) {
-  console.error(`\n  G-Risk cannot open its data folder ${config.dataDir}: ${e.message}`);
-  console.error('  Check that the folder exists and that the account running G-Risk may write to it.\n');
-  process.exit(1);
+  stopWith(problemOf(e), { detail: e.message, ...e.values });
 }
 
 // First sign-in on a shared server: whoever opens the page first would become administrator, so the
-// first administrator must type a one-time setup code that only the person installing G-Risk can read
-// (server window, log file, or data/setup-code.txt). Not needed when G-Risk only answers on this computer.
+// first administrator must type a one-time setup code that only the person installing CYPHER-Risk can read
+// (server window, log file, or data/setup-code.txt). Not needed when CYPHER-Risk only answers on this computer.
 const setupCodeFile = path.join(config.dataDir, 'setup-code.txt');
 function prepareSetupCode() {
   if (store.countUsers() > 0 || !config.exposed) {
@@ -115,8 +149,10 @@ function prepareSetupCode() {
   return code;
 }
 let setupCode = prepareSetupCode();
-const events = new EventHub();
+const events = new EventHub({ alive: (session) => iam.findSession(session) !== null, visible: (user) => visibility.userIds(user) });
 const iam = new Iam(store, { secureCookies: config.https || config.publicUrl.startsWith('https://') });
+const visibility = new Visibility(store, iam);
+const tokens = new Tokens(store, iam);
 
 function loadBuiltins() {
   const dir = path.join(ROOT, 'methodologies');
@@ -155,8 +191,9 @@ function loadCatalog(builtins) {
 
 const builtins = loadBuiltins();
 const catalog = loadCatalog(builtins);
+const libraries = loadLibraries(ROOT, config.dataDir);
 const orgDefaultLang = () => store.getSetting('branding', DEFAULT_BRANDING)?.defaultLang ?? 'auto';
-// Address of G-Risk in emails: the public URL, else the address it listens on.
+// Address of CYPHER-Risk in emails: the public URL, else the address it listens on.
 const defaultBaseUrl = () => config.publicUrl || config.listenUrl;
 const mailer = new Mailer({
   settings: () => ({ ...DEFAULT_MAIL, ...store.getSetting('mail', {}) }),
@@ -188,15 +225,15 @@ const ctx = {
   },
   catalog,
   /**
-   * Language of a request: the one the page is showing (X-GRisk-Lang header, or the grisk_lang cookie for
+   * Language of a request: the one the page is showing (X-Cypher-Risk-Lang header, or the cypher_risk_lang cookie for
    * downloads and redirects), then the person's saved choice, the organization default, the browser's
    * languages, and finally English.
    */
   lang(req, auth = null) {
     const org = orgDefaultLang();
     return (
-      normalizeLang(req?.headers?.['x-grisk-lang']) ??
-      normalizeLang(parseCookies(req?.headers?.cookie ?? '').grisk_lang) ??
+      normalizeLang(req?.headers?.['x-cypher-risk-lang']) ??
+      normalizeLang(parseCookies(req?.headers?.cookie ?? '').cypher_risk_lang) ??
       normalizeLang(auth?.user?.lang) ??
       normalizeLang(org === 'auto' ? null : org) ??
       langFromAcceptLanguage(req?.headers?.['accept-language']) ??
@@ -224,17 +261,24 @@ const ctx = {
   },
   config,
   store,
+  tokens,
   events,
   iam,
+  visibility,
   notifier: new Notifier(store, events, () => normalizeLang(orgDefaultLang()) ?? DEFAULT_LANG, mailer),
   mailer,
   defaultBaseUrl,
   builtins,
-  library() {
-    return [...this.builtins, ...store.listMethodologies()];
+  libraries,
+  // The methodologies a person may see.
+  library(user) {
+    const ids = visibility.methodologies(user);
+    return [...this.builtins, ...store.listMethodologies().filter((m) => ids.has(m.id))];
   },
-  findMethodology(id) {
-    return this.builtins.find((m) => m.id === id) ?? store.getMethodology(id);
+  findMethodology(id, user = null) {
+    const builtin = this.builtins.find((m) => m.id === id);
+    if (builtin) return builtin;
+    return user && !visibility.methodologies(user).has(id) ? null : store.getMethodology(id);
   },
   publicUrl(req) {
     if (config.publicUrl) return config.publicUrl;
@@ -263,13 +307,42 @@ collabRoutes(router, ctx);
 methodologyRoutes(router, ctx);
 systemRoutes(router, ctx);
 assetRoutes(router, ctx);
+ctx.backups = new DailyBackup({ db: store.db, dataDir: config.dataDir, keep: env.CYPHER_RISK_BACKUP_KEEP ? Number(env.CYPHER_RISK_BACKUP_KEEP) : 7 });
 ctx.vulns = new VulnService({ store, notifier: ctx.notifier, events, iam });
 vulnRoutes(router, ctx);
 insightRoutes(router, ctx);
+tokenRoutes(router, ctx);
+acceptanceRoutes(router, ctx);
+complianceRoutes(router, ctx);
+versionRoutes(router, ctx);
+supplierRoutes(router, ctx);
+ctx.evidence = new Evidence({ store, dataDir: config.dataDir });
+ctx.reminders = new Reminders({ store, notifier: ctx.notifier, suppliers: ctx.suppliers });
+followRoutes(router, ctx);
+workshopRoutes(router, ctx);
+ctx.sync = new AssetSync({ store, events, notifier: ctx.notifier, vulns: ctx.vulns, lang: () => normalizeLang(orgDefaultLang()) ?? DEFAULT_LANG });
+ctx.siem = new Forwarder({ store, notifier: ctx.notifier, events, dataDir: config.dataDir, version: PKG.version });
+integrationRoutes(router, ctx);
+
+// Every event of the log carries the address of the person whose request caused it. Once the request has done its
+// work, the event log pages that are open and the log servers are told.
+const currentRequest = new AsyncLocalStorage();
+store.requestIp = () => (currentRequest.getStore() ? clientIp(currentRequest.getStore()).replace(/^::ffff:/, '') : '');
+let told = false;
+store.onAudit = () => {
+  ctx.siem.wake();
+  if (told) return;
+  told = true;
+  setTimeout(() => {
+    told = false;
+    const admins = store.db.prepare("SELECT id FROM users WHERE role = 'admin' AND disabled = 0").all().map((u) => u.id);
+    events.publish('log', { lastId: store.lastEventId() }, admins);
+  }, 250).unref();
+};
 
 // ---------- request guard ----------
 // Refuse requests addressed to unexpected host names (DNS rebinding) and cross-site writes (CSRF):
-// API writes must carry the X-GRisk header, which other websites cannot add without a CORS
+// API writes must carry the X-Cypher-Risk header, which other websites cannot add without a CORS
 // preflight that this server never approves.
 const allowedHosts = new Set(['localhost', '127.0.0.1', '[::1]', config.host.toLowerCase(), ...config.allowedHosts]);
 if (config.publicUrl) allowedHosts.add(new URL(config.publicUrl).hostname.toLowerCase());
@@ -277,9 +350,12 @@ const anyHost = ['0.0.0.0', '::'].includes(config.host) && !config.publicUrl && 
 
 function guard(req, isApi) {
   const host = String(req.headers.host ?? '').replace(/:\d+$/, '').toLowerCase();
-  if (!anyHost && !allowedHosts.has(host)) throw new HttpError(421, L('This server does not answer to "{host}". Add it to GRISK_ALLOWED_HOSTS or GRISK_PUBLIC_URL.', { host }));
+  if (!anyHost && !allowedHosts.has(host)) throw new HttpError(421, L('This server does not answer to "{host}". Add it to CYPHER_RISK_ALLOWED_HOSTS or CYPHER_RISK_PUBLIC_URL.', { host }));
+  // The answer of a SAML sign-in service is posted from its own site. It is signed, and it signs nobody in by itself.
+  if (req.method === 'POST' && /^\/api\/auth\/saml\/[\w-]+\/acs$/.test(req.url)) return;
   if (isApi && !['GET', 'HEAD'].includes(req.method)) {
-    if (req.headers['x-grisk'] !== '1') throw new HttpError(403, 'Missing X-GRisk header');
+    // A browser never adds an access token by itself, so requests that carry one cannot be forged by another site.
+    if (req.headers['x-cypher-risk'] !== '1' && !Tokens.of(req)) throw new HttpError(403, 'Missing X-Cypher-Risk header');
     const origin = req.headers.origin;
     if (origin) {
       let originHost = null;
@@ -297,7 +373,9 @@ function guard(req, isApi) {
 const RESTRICTED_OK = /^\/api\/(me(\/|$)|auth\/|settings\/branding$|events$)/;
 
 function authorize(route, req, pathname) {
-  const auth = iam.readSession(req);
+  const token = Tokens.of(req);
+  const auth = token ? tokens.open(req, token) : iam.readSession(req);
+  if (token) tokens.check(auth, route);
   const need = route.opts.auth;
   if (need === 'none') return auth;
   if (!auth) throw new HttpError(401, 'Please sign in');
@@ -313,7 +391,7 @@ function authorize(route, req, pathname) {
 }
 
 // ---------- static files ----------
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.woff2': 'font/woff2' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.ico': 'image/x-icon', '.json': 'application/json', '.woff2': 'font/woff2' };
 const STATIC_ROOTS = [
   ['/core/', path.join(ROOT, 'src', 'core')],
   ['/', path.join(ROOT, 'public')],
@@ -329,6 +407,7 @@ function serveStatic(res, pathname) {
     } catch {
       return send(res, 400, 'Bad request');
     }
+    if (rel.includes('\0')) return send(res, 400, 'Bad request');
     const file = path.resolve(dir, rel);
     if (!file.startsWith(dir + path.sep)) return send(res, 403, 'Forbidden');
     if (fs.existsSync(file) && fs.statSync(file).isFile()) {
@@ -352,12 +431,15 @@ async function handle(req, res) {
     return send(res, 400, 'Bad request');
   }
   const isApi = url.pathname.startsWith('/api/');
+  let auth = null;
   try {
+    modernRequest(req.headers);
     guard(req, isApi);
+    res.acceptsGzip = /\bgzip\b/.test(req.headers['accept-encoding'] ?? '');
     if (!isApi) return serveStatic(res, url.pathname);
     const hit = router.match(req.method, url.pathname);
     if (!hit) throw new HttpError(404, 'Unknown API endpoint');
-    const auth = authorize(hit.route, req, url.pathname);
+    auth = authorize(hit.route, req, url.pathname);
     const out = await hit.route.handler({ params: hit.params, req, res, url, auth, body: () => readJson(req, hit.route.opts.limit) });
     if (out?.__handled) return;
     return writeResult(res, out);
@@ -365,59 +447,79 @@ async function handle(req, res) {
     const status = e.status ?? 500;
     if (status === 500) console.error(e);
     if (res.headersSent) return res.end();
-    let who = null;
+    let lang = 'en';
     try {
-      who = iam.readSession(req); // the person's saved language applies to error messages too
+      lang = ctx.lang(req, auth ?? (Tokens.of(req) ? null : iam.readSession(req))); // the person's saved language applies to error messages too
     } catch {
-      /* no session */
+      /* answer in English rather than not at all */
     }
-    const lang = ctx.lang(req, who);
     const error = status === 500 ? localize(lang, 'Something went wrong on the server. Details are in the server console.') : localize(lang, e.msg ?? e.message);
     return send(res, status, { error, details: e.details });
   }
 }
 
 function tlsOptions() {
-  const read = (file, what) => {
-    const p = path.resolve(ROOT, file);
+  const read = (file) => {
+    const p = path.resolve(HOME, file);
     try {
       return fs.readFileSync(p);
     } catch (e) {
-      console.error(`\n  G-Risk cannot read the HTTPS ${what} ${p}: ${e.code === 'ENOENT' ? 'the file does not exist' : e.message}.`);
-      console.error('  Check GRISK_TLS_CERT and GRISK_TLS_KEY (or GRISK_TLS_PFX) in g-risk.env, or run the setup again: node scripts/setup.mjs\n');
-      process.exit(1);
+      stopWith('certMissing', { file: p, detail: e.code ?? e.message });
     }
   };
   const options = tlsPfx
-    ? { pfx: read(tlsPfx, 'certificate file'), passphrase: env.GRISK_TLS_PFX_PASSWORD ?? '' }
-    : { cert: read(tlsCert, 'certificate'), key: read(tlsKey, 'private key') };
+    ? { pfx: read(tlsPfx), passphrase: env.CYPHER_RISK_TLS_PFX_PASSWORD ?? '' }
+    : { cert: read(tlsCert), key: read(tlsKey) };
   try {
     https.createServer(options).close();
   } catch (e) {
-    console.error(`\n  The HTTPS certificate and private key cannot be used together: ${e.message}.`);
-    console.error('  Make sure GRISK_TLS_KEY is the key of the certificate in GRISK_TLS_CERT, in PEM format, or that GRISK_TLS_PFX_PASSWORD is the password of the .pfx file.\n');
-    process.exit(1);
+    stopWith('certInvalid', { detail: e.message });
+  }
+  if (options.cert) {
+    const until = new Date(new crypto.X509Certificate(options.cert).validTo);
+    if (until < new Date()) report('certExpired', { date: until.toISOString().slice(0, 10) }, { home: HOME, print: console.warn });
   }
   return options;
 }
 
-const server = config.https ? https.createServer(tlsOptions(), handle) : http.createServer(handle);
+// Whatever goes wrong with one request, the others must go on.
+const listener = (req, res) =>
+  currentRequest.run(req, () => handle(req, res)).catch((e) => {
+    console.error(e);
+    if (!res.headersSent) res.writeHead(500, { 'content-type': 'text/plain; charset=utf-8', ...SECURITY_HEADERS });
+    res.end();
+  });
+
+const server = config.https ? https.createServer(tlsOptions(), listener) : http.createServer(listener);
 
 setInterval(() => store.purgeSessions(), 3600_000).unref();
 ctx.snapshotAll();
 setInterval(() => ctx.snapshotAll(), 3600_000).unref();
+// Acceptances whose date has passed.
+ctx.endAcceptances();
+setInterval(() => ctx.endAcceptances(), 3600_000).unref();
+// A minute after the start, so that the copy does not slow it down, then whenever a new day has begun.
+setTimeout(() => ctx.backups.run(), 60_000).unref();
+setInterval(() => ctx.backups.run(), 3600_000).unref();
+// Every hour: evidence nobody refers to, the reminders of the day and the versions kept every month or quarter.
+const hourly = () => {
+  ctx.evidence.clean();
+  ctx.reminders.tick();
+  ctx.autoVersions();
+};
+setTimeout(hourly, 120_000).unref();
+setInterval(hourly, 3600_000).unref();
+ctx.sync.start();
+ctx.siem.start();
 
 server.on('error', (e) => {
-  if (e.code === 'EADDRINUSE') console.error(`\n  Port ${config.port} is already in use, perhaps by another copy of G-Risk or a web server. Stop it, or set GRISK_PORT to another number in g-risk.env.\n`);
-  else if (e.code === 'EACCES') console.error(`\n  This account may not use port ${config.port}. Ports below 1024 need extra rights on Linux and macOS: see "Port 443" in docs/DEPLOYMENT.md, or use a port such as 4380.\n`);
-  else if (e.code === 'EADDRNOTAVAIL') console.error(`\n  This computer has no network address ${config.host}. Set GRISK_HOST to 0.0.0.0 (all addresses) or 127.0.0.1 (this computer only) in g-risk.env.\n`);
-  else console.error(e);
-  process.exit(1);
+  stopWith({ EADDRINUSE: 'portUsed', EACCES: 'portDenied', EADDRNOTAVAIL: 'address', ENOTFOUND: 'address' }[e.code] ?? 'unexpected', { detail: e.message });
 });
 
 server.listen(config.port, config.host, () => {
+  clearProblem(HOME, config.dataDir);
   const url = config.publicUrl || config.listenUrl;
-  console.log(`\n  G-Risk ${PKG.version} is running.`);
+  console.log(`\n  CYPHER-Risk ${PKG.version} is running.`);
   console.log(`  Open ${url} in your browser.`);
   console.log(`  Data folder: ${config.dataDir}`);
   console.log(`  ${ctx.builtins.length} built-in methodologies loaded. Press Ctrl+C to stop.`);
@@ -428,15 +530,16 @@ server.listen(config.port, config.host, () => {
   } else if (store.countUsers() === 0) console.log('  First run: the browser will ask you to create the administrator account.');
   if (!LOOPBACK.includes(config.host)) {
     console.log(`  Shared mode: reachable from other computers on your network${config.https ? ' over HTTPS' : ''}.`);
-    if (!config.https && !config.publicUrl.startsWith('https://')) console.warn('  ! Without HTTPS, passwords cross the network unencrypted. Set GRISK_TLS_CERT and GRISK_TLS_KEY, or put G-Risk behind an HTTPS reverse proxy.');
+    if (!config.https && !config.publicUrl.startsWith('https://')) console.warn('  ! Without HTTPS, passwords cross the network unencrypted. Set CYPHER_RISK_TLS_CERT and CYPHER_RISK_TLS_KEY, or put CYPHER-Risk behind an HTTPS reverse proxy.');
   }
   console.log('');
 });
 
-for (const sig of ['SIGINT', 'SIGTERM']) {
-  process.on(sig, () => {
-    server.close();
-    store.db.close();
-    process.exit(0);
-  });
+function stop() {
+  server.close();
+  store.db.close();
+  process.exit(0);
 }
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, stop);
+// Windows has no such signals: its service asks by closing the input, which also happens if the service itself dies.
+if (env.CYPHER_RISK_STOP_ON_INPUT_END === '1') process.stdin.on('end', stop).on('error', stop).resume();

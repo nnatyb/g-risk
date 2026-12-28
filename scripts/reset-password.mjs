@@ -1,26 +1,28 @@
 #!/usr/bin/env node
-// Sets a new password for a local G-Risk account, for example when the only administrator has forgotten
+// Sets a new password for a local CYPHER-Risk account, for example when the only administrator has forgotten
 // theirs. Passwords are stored only as scrypt hashes and cannot be read back, so they are replaced, never
 // recovered. Every register, risk, asset and setting is kept.
 //
 // It works on the data folder directly, so only someone who may read and write that folder on the server
-// can use it. Run it from the G-Risk folder:
+// can use it. Run it from the CYPHER-Risk folder:
 //
 //   node scripts/reset-password.mjs                list the local accounts (to find your username)
 //   node scripts/reset-password.mjs admin          set a new password for "admin" (you type it, hidden)
 //   node scripts/reset-password.mjs admin --no-mfa also turn off two-step sign-in (lost authenticator)
-//   --data FOLDER   another data folder (default: GRISK_DATA from g-risk.env, else ./data)
+//   --data FOLDER   another data folder (default: CYPHER_RISK_DATA from cypher-risk.env, else ./data)
 //
-// Linux service install: sudo -u g-risk node scripts/reset-password.mjs admin
-// G-Risk may keep running; the account's open sessions are signed out.
+// Linux service install: sudo -u cypher-risk node scripts/reset-password.mjs admin
+// CYPHER-Risk may keep running; the account's open sessions are signed out.
 import fs from 'node:fs';
 import path from 'node:path';
-import { parseArgs, parseEnv } from 'node:util';
+import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { openDatabase, Store } from '../src/server/db.js';
+import { databaseFile, hasDatabase, modernSettings, readSettings } from '../src/server/legacy.js';
+import { homeOf } from '../src/server/startup.js';
 import { hashPassword, passwordProblems } from '../src/server/iam/crypto.js';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = homeOf(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'));
 const say = (...lines) => console.log(lines.map((l) => (l ? `  ${l}` : '')).join('\n'));
 const fail = (msg) => {
   console.error(`\n  ${msg}\n`);
@@ -36,26 +38,25 @@ if (opts.help) {
   process.exit(0);
 }
 
-// The same data folder the server uses: --data, then GRISK_DATA (environment or g-risk.env), then ./data.
-let envData = process.env.GRISK_DATA;
-const envFile = path.join(ROOT, 'g-risk.env');
-if (!envData && fs.existsSync(envFile)) {
+// The same data folder the server uses: --data, then CYPHER_RISK_DATA (environment or cypher-risk.env), then ./data.
+let envData = modernSettings(process.env).CYPHER_RISK_DATA;
+if (!envData) {
   try {
-    envData = parseEnv(fs.readFileSync(envFile, 'utf8')).GRISK_DATA;
+    envData = readSettings(ROOT)?.CYPHER_RISK_DATA;
   } catch {
     /* unreadable settings: fall back to the default folder */
   }
 }
 const dataDir = path.resolve(ROOT, opts.data || envData || 'data');
-const dbFile = path.join(dataDir, 'g-risk.db');
-if (!fs.existsSync(dbFile)) fail(`No G-Risk database in ${dataDir}. Run this from the G-Risk folder, or pass --data FOLDER.`);
+const dbFile = databaseFile(dataDir);
+if (!hasDatabase(dataDir)) fail(`No CYPHER-Risk database in ${dataDir}. Run this from the CYPHER-Risk folder, or pass --data FOLDER.`);
 
 let store;
 try {
   fs.accessSync(dataDir, fs.constants.W_OK);
   store = new Store(openDatabase(dataDir));
 } catch (e) {
-  fail(`Cannot open ${dbFile}: ${e.message}\n  Run it as the account that runs G-Risk (Linux service: sudo -u g-risk node scripts/reset-password.mjs ...).`);
+  fail(`Cannot open ${dbFile}: ${e.message}\n  Run it as the account that runs CYPHER-Risk (Linux service: sudo -u cypher-risk node scripts/reset-password.mjs ...).`);
 }
 
 const local = store.listUsers().filter((u) => u.source === 'local');
@@ -158,12 +159,13 @@ const changes = { password_hash: hashPassword(password), must_change_password: 0
 if (opts['no-mfa']) Object.assign(changes, { mfa_enabled: 0, mfa_secret: null });
 store.updateUser(user.id, changes);
 store.deleteUserSessions(user.id);
+store.db.prepare('DELETE FROM api_tokens WHERE user_id = ?').run(user.id);
 store.audit({ userId: null, entity: 'user', entityId: user.id, action: 'password-reset', summary: `Password reset from the server console${opts['no-mfa'] ? ', two-step sign-in turned off' : ''}` });
 
 // Run as root by mistake? Give any file it created back to the account that owns the data folder.
 if (typeof process.getuid === 'function' && process.getuid() === 0) {
   const { uid, gid } = fs.statSync(dataDir);
-  for (const f of fs.readdirSync(dataDir).filter((n) => n.startsWith('g-risk.db'))) {
+  for (const f of fs.readdirSync(dataDir).filter((n) => n.startsWith('cypher-risk.db'))) {
     try {
       fs.chownSync(path.join(dataDir, f), uid, gid);
     } catch {
@@ -172,5 +174,5 @@ if (typeof process.getuid === 'function' && process.getuid() === 0) {
   }
 }
 
-say('', `Done. ${user.username} can sign in with the new password${user.disabled ? ' (the account was disabled and is enabled again)' : ''}${opts['no-mfa'] ? ', without two-step sign-in' : ''}.`, 'Registers, risks and settings are unchanged. Open sessions of this account were signed out.', 'If sign-in says there were too many failed attempts, wait 15 minutes or restart G-Risk.', '');
+say('', `Done. ${user.username} can sign in with the new password${user.disabled ? ' (the account was disabled and is enabled again)' : ''}${opts['no-mfa'] ? ', without two-step sign-in' : ''}.`, 'Registers, risks and settings are unchanged. Open sessions of this account were signed out.', 'If sign-in says there were too many failed attempts, wait 15 minutes or restart CYPHER-Risk.', '');
 process.exit(0);

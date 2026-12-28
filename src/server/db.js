@@ -1,8 +1,18 @@
 // Local SQLite storage using Node's built-in driver (no native modules to install).
 import { DatabaseSync } from 'node:sqlite';
+import { changesBetween } from '../core/eventlog.js';
+import { EVENT_SCHEMA, migrateEvents, eventMethods } from './eventstore.js';
+import { SUPPLIER_SCHEMA, supplierMethods } from './supplierstore.js';
+import { WORK_SCHEMA, migrateWork, workMethods } from './workstore.js';
 import fs from 'node:fs';
 import path from 'node:path';
-import { Msg } from '../core/i18n.js';
+import { adoptDatabase, databaseFile, modernStoredSettings } from './legacy.js';
+import { Msg, reviveMsg } from '../core/i18n.js';
+import { StartProblem } from './startup.js';
+
+// Format of the database, kept in it (PRAGMA user_version). Raise it by one with a change that an earlier version could
+// not live with: that version then refuses to open the data instead of damaging it. 0: before version 0.2.
+export const DATA_VERSION = 1;
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS methodologies (
@@ -84,7 +94,7 @@ CREATE TABLE IF NOT EXISTS register_members (
   register_id TEXT NOT NULL REFERENCES registers(id) ON DELETE CASCADE,
   principal_type TEXT NOT NULL CHECK (principal_type IN ('user', 'group')),
   principal_id TEXT NOT NULL,
-  role TEXT NOT NULL CHECK (role IN ('viewer', 'contributor', 'editor', 'owner')),
+  role TEXT NOT NULL CHECK (role IN ('viewer', 'approver', 'contributor', 'editor', 'owner')),
   PRIMARY KEY (register_id, principal_type, principal_id)
 );
 CREATE TABLE IF NOT EXISTS sessions (
@@ -98,7 +108,7 @@ CREATE TABLE IF NOT EXISTS sessions (
 );
 CREATE TABLE IF NOT EXISTS identity_providers (
   id TEXT PRIMARY KEY,
-  type TEXT NOT NULL CHECK (type IN ('ldap', 'oidc')),
+  type TEXT NOT NULL CHECK (type IN ('ldap', 'oidc', 'saml')),
   name TEXT NOT NULL,
   enabled INTEGER NOT NULL DEFAULT 1,
   config TEXT NOT NULL,
@@ -261,15 +271,49 @@ CREATE TABLE IF NOT EXISTS risk_weaknesses (
 
 export function openDatabase(dataDir) {
   fs.mkdirSync(dataDir, { recursive: true });
-  const db = new DatabaseSync(path.join(dataDir, 'g-risk.db'));
-  db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
-  db.exec(SCHEMA);
-  migrate(db);
+  const adopted = adoptDatabase(dataDir);
+  const db = new DatabaseSync(databaseFile(dataDir));
+  try {
+    db.exec('PRAGMA busy_timeout = 5000;');
+    const found = db.prepare('PRAGMA user_version').get().user_version;
+    if (found > DATA_VERSION) throw new StartProblem('dataNewer', { found, known: DATA_VERSION });
+    // A damaged file is found now rather than in the middle of someone's work. Very large ones would take too long.
+    if (fs.statSync(databaseFile(dataDir)).size < 256 * 1024 * 1024) {
+      const state = Object.values(db.prepare('PRAGMA quick_check(1)').get())[0];
+      if (state !== 'ok') throw new StartProblem('dataDamaged', { detail: state });
+    }
+    prepare(db, adopted);
+    if (found !== DATA_VERSION) db.exec(`PRAGMA user_version = ${DATA_VERSION}`);
+  } catch (e) {
+    db.close(); // so that the file can be moved or replaced
+    throw e;
+  }
   return db;
+}
+
+function prepare(db, adopted) {
+  db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+  db.exec(SCHEMA);
+  db.exec(EVENT_SCHEMA);
+  db.exec(WORK_SCHEMA);
+  db.exec(SUPPLIER_SCHEMA);
+  migrate(db);
+  if (adopted) modernStoredSettings(db);
 }
 
 // Columns added after the first release. Each runs once; existing data is kept.
 function migrate(db) {
+  db.exec(`CREATE TABLE IF NOT EXISTS api_tokens (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    hash TEXT NOT NULL UNIQUE,
+    hint TEXT NOT NULL,
+    scope TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    last_used TEXT, last_ip TEXT
+  )`);
   const has = (table, col) => db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === col);
   if (!has('users', 'lang')) db.exec('ALTER TABLE users ADD COLUMN lang TEXT');
   if (!has('notifications', 'title_i18n')) db.exec('ALTER TABLE notifications ADD COLUMN title_i18n TEXT');
@@ -280,10 +324,17 @@ function migrate(db) {
   // Risk category, the library scenario it came from and its risk source.
   if (!has('risks', 'meta')) db.exec("ALTER TABLE risks ADD COLUMN meta TEXT NOT NULL DEFAULT '{}'");
   // The analysis map of a risk: assets, vulnerabilities, threats and consequences selected, votes and remarks.
+  // Acceptance above appetite: request, reason, date and approval (src/core/acceptance.js).
+  if (!has('risks', 'acceptance')) db.exec("ALTER TABLE risks ADD COLUMN acceptance TEXT NOT NULL DEFAULT '{}'");
   if (!has('risks', 'analysis')) db.exec("ALTER TABLE risks ADD COLUMN analysis TEXT NOT NULL DEFAULT '{}'");
   // Technology of an asset (platform, vendor, product, version, CPE), to find its weaknesses and vulnerabilities.
   if (!has('assets', 'tech')) db.exec("ALTER TABLE assets ADD COLUMN tech TEXT NOT NULL DEFAULT '{}'");
+  migrateEvents(db, has);
+  migrateWork(db, has);
+  // Whether a custom methodology is offered to everyone, or only seen by its author and the registers that use it.
+  if (!has('methodologies', 'shared')) db.exec('ALTER TABLE methodologies ADD COLUMN shared INTEGER NOT NULL DEFAULT 0');
   // Whether a person also receives their notifications by email (when the organization set up a mail server).
+  if (!has('users', 'mfa_step')) db.exec('ALTER TABLE users ADD COLUMN mfa_step INTEGER NOT NULL DEFAULT 0'); // last two-step code used
   if (!has('users', 'notify_email')) db.exec('ALTER TABLE users ADD COLUMN notify_email INTEGER NOT NULL DEFAULT 1');
 }
 
@@ -314,17 +365,7 @@ export class Store {
     }
   }
 
-  // ----- audit / activity -----
-  audit({ userId = null, registerId = null, entity, entityId, action, summary = '' }) {
-    this.db
-      .prepare('INSERT INTO audit (at, user_id, register_id, entity, entity_id, action, summary) VALUES (?,?,?,?,?,?,?)')
-      .run(now(), userId, registerId, entity, entityId, action, summary);
-  }
-  listAudit({ registerId = null, limit = 200 } = {}) {
-    const sql = `SELECT a.*, u.display_name AS user_name FROM audit a LEFT JOIN users u ON u.id = a.user_id
-      ${registerId ? 'WHERE a.register_id = ?' : ''} ORDER BY a.id DESC LIMIT ?`;
-    return registerId ? this.db.prepare(sql).all(registerId, limit) : this.db.prepare(sql).all(limit);
-  }
+  // Events, log servers and asset platforms: see eventstore.js (added below).
 
   // ----- custom methodologies -----
   listMethodologies() {
@@ -333,6 +374,14 @@ export class Store {
   getMethodology(id) {
     const r = this.db.prepare('SELECT doc FROM methodologies WHERE id = ?').get(id);
     return r ? parse(r.doc) : null;
+  }
+  /** Author and sharing of the custom methodologies, or of one. */
+  methodologyMeta(id = null) {
+    return this.db.prepare('SELECT id, created_by, shared FROM methodologies WHERE ?1 IS NULL OR id = ?1').all(id);
+  }
+  shareMethodology(id, shared, userId = null) {
+    this.db.prepare('UPDATE methodologies SET shared = ? WHERE id = ?').run(shared ? 1 : 0, id);
+    this.audit({ userId, entity: 'methodology', entityId: id, action: shared ? 'share' : 'unshare', summary: this.getMethodology(id)?.name });
   }
   saveMethodology(doc, userId = null) {
     const t = now();
@@ -390,6 +439,12 @@ export class Store {
     this.audit({ userId, registerId: id, entity: cur.kind === 'asset' ? 'asset-register' : 'register', entityId: id, action: 'update', summary: Object.keys(fields).join(', ') });
     return this.getRegister(id);
   }
+  /** The register's own copy of its methodology: currency and loss thresholds. */
+  setRegisterMethodology(id, methodology, userId = null, summary = '') {
+    this.db.prepare('UPDATE registers SET methodology = ?, updated_at = ? WHERE id = ?').run(JSON.stringify(methodology), now(), id);
+    this.audit({ userId, registerId: id, entity: 'register', entityId: id, action: 'update', summary });
+    return this.getRegister(id);
+  }
   deleteRegister(id, userId = null) {
     const cur = this.getRegister(id);
     const r = this.db.prepare('DELETE FROM registers WHERE id = ?').run(id);
@@ -443,15 +498,17 @@ export class Store {
   }
   // Users who can see a register (for notifications, mentions and live events).
   registerUserIds(registerId) {
+    const active = new Set(this.db.prepare('SELECT id FROM users WHERE disabled = 0').all().map((u) => u.id));
     return this.db
       .prepare(
         `SELECT principal_id AS id FROM register_members WHERE register_id = ? AND principal_type = 'user'
          UNION SELECT gm.user_id FROM register_members m JOIN group_members gm ON gm.group_id = m.principal_id
          WHERE m.register_id = ? AND m.principal_type = 'group'
-         UNION SELECT id FROM users WHERE role IN ('admin', 'auditor') AND disabled = 0`,
+         UNION SELECT id FROM users WHERE role IN ('admin', 'auditor')`,
       )
       .all(registerId, registerId)
-      .map((r) => r.id);
+      .map((r) => r.id)
+      .filter((id) => active.has(id));
   }
 
   // ----- risks -----
@@ -466,6 +523,8 @@ export class Store {
       treatment: parse(r.treatment, {}),
       meta: parse(r.meta, {}),
       analysis: parse(r.analysis, {}),
+      acceptance: parse(r.acceptance, {}),
+      translations: parse(r.translations, {}),
       inherent_result: parse(r.inherent_result),
       residual_result: parse(r.residual_result),
     };
@@ -508,7 +567,7 @@ export class Store {
            inherent_result=?, residual_result=?, version = version + 1, updated_by=?, updated_at=? WHERE id=?`,
         )
         .run(...cols, userId, t, risk.id);
-      this.audit({ userId, registerId: risk.register_id, entity: 'risk', entityId: risk.id, action: 'update', summary: `${existing.ref} ${risk.title}` });
+      this.audit({ userId, registerId: risk.register_id, entity: 'risk', entityId: risk.id, action: 'update', summary: `${existing.ref} ${risk.title}`, changes: changesBetween(existing, risk) });
     } else {
       const ref = risk.ref ?? this.nextRef(risk.register_id);
       this.db
@@ -532,10 +591,15 @@ export class Store {
   // ----- assets -----
   #asset(a) {
     if (!a) return null;
-    return { ...a, valuation: parse(a.valuation, {}), data: parse(a.data, {}), tech: parse(a.tech, {}) };
+    const { source_data, ...x } = a; // what the platform said: only the synchronization needs it
+    return { ...x, valuation: parse(a.valuation, {}), data: parse(a.data, {}), tech: parse(a.tech, {}) };
   }
   listAssets(registerId) {
     return this.db.prepare('SELECT * FROM assets WHERE register_id = ? ORDER BY ref').all(registerId).map((a) => this.#asset(a));
+  }
+  /** The assets with what their platform said last time, for the synchronization. */
+  assetsWithSource(registerId) {
+    return this.db.prepare('SELECT * FROM assets WHERE register_id = ? ORDER BY ref').all(registerId).map((a) => ({ ...this.#asset(a), source_data: parse(a.source_data, {}) }));
   }
   getAsset(id) {
     return this.#asset(this.db.prepare('SELECT * FROM assets WHERE id = ?').get(id));
@@ -563,7 +627,7 @@ export class Store {
            ref = ?, version = version + 1, updated_by = ?, updated_at = ? WHERE id = ?`,
         )
         .run(...cols, a.ref || existing.ref, userId, t, a.id);
-      if (audit) this.audit({ userId, registerId: a.register_id, entity: 'asset', entityId: a.id, action: 'update', summary: `${a.ref || existing.ref} ${a.name}` });
+      if (audit) this.audit({ userId, registerId: a.register_id, entity: 'asset', entityId: a.id, action: 'update', summary: `${a.ref || existing.ref} ${a.name}`, changes: changesBetween(existing, { ...a, ref: a.ref || existing.ref }) });
     } else {
       const ref = a.ref || this.nextAssetRef(a.register_id);
       this.db
@@ -589,6 +653,10 @@ export class Store {
   // The map is saved on its own: it does not change the risk's version, so open forms stay valid.
   saveAnalysis(riskId, analysis) {
     this.db.prepare('UPDATE risks SET analysis = ? WHERE id = ?').run(JSON.stringify(analysis ?? {}), riskId);
+  }
+
+  saveAcceptance(riskId, acceptance) {
+    this.db.prepare('UPDATE risks SET acceptance = ? WHERE id = ?').run(JSON.stringify(acceptance ?? {}), riskId);
   }
 
   // ----- preferences and daily counts -----
@@ -760,7 +828,7 @@ export class Store {
     return this.db.prepare('SELECT COUNT(*) AS n FROM users').get().n;
   }
   getUser(id) {
-    return this.db.prepare('SELECT * FROM users WHERE id = ?').get(id) ?? null;
+    return this.db.prepare('SELECT * FROM users WHERE id = ?').get(id ?? null) ?? null;
   }
   getUserByUsername(username) {
     return this.db.prepare('SELECT * FROM users WHERE username = ?').get(username) ?? null;
@@ -768,8 +836,10 @@ export class Store {
   getUserByExternal(source, externalId) {
     return this.db.prepare('SELECT * FROM users WHERE source = ? AND external_id = ?').get(source, externalId) ?? null;
   }
-  getUserByEmail(email) {
-    return email ? this.db.prepare('SELECT * FROM users WHERE email = ?').get(email) ?? null : null;
+  /** The only account of this sign-in source with this address; null when there is none or more than one. */
+  getUserByEmail(email, source) {
+    const found = email ? this.db.prepare('SELECT * FROM users WHERE lower(email) = lower(?) AND source = ?').all(email, source) : [];
+    return found.length === 1 ? found[0] : null;
   }
   listUsers() {
     return this.db
@@ -793,7 +863,7 @@ export class Store {
     return this.getUser(u.id);
   }
   updateUser(id, fields) {
-    const allowed = ['username', 'email', 'display_name', 'password_hash', 'role', 'role_source', 'mfa_secret', 'mfa_enabled', 'disabled', 'must_change_password', 'last_login', 'external_id', 'lang', 'notify_email'];
+    const allowed = ['username', 'email', 'display_name', 'password_hash', 'role', 'role_source', 'mfa_secret', 'mfa_enabled', 'disabled', 'must_change_password', 'last_login', 'external_id', 'lang', 'notify_email', 'mfa_step'];
     const keys = Object.keys(fields).filter((k) => allowed.includes(k));
     if (!keys.length) return this.getUser(id);
     this.db.prepare(`UPDATE users SET ${keys.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`).run(...keys.map((k) => fields[k]), id);
@@ -928,9 +998,7 @@ export class Store {
       .map(({ title_i18n, ...n }) => {
         const m = parse(title_i18n);
         if (!m?.key) return n;
-        // Nested messages (e.g. a role name) are stored as { key, params } objects.
-        const revive = (x) => (x && typeof x === 'object' && typeof x.key === 'string' ? new Msg(x.key, x.params ? Object.fromEntries(Object.entries(x.params).map(([k, v]) => [k, revive(v)])) : undefined) : x);
-        return { ...n, title: revive(m).in(lang) };
+        return { ...n, title: reviveMsg(m).in(lang) };
       });
   }
   unreadCount(userId) {
@@ -961,3 +1029,5 @@ export class Store {
     return this.db.prepare('SELECT l.*, u.display_name AS user_name FROM ai_log l LEFT JOIN users u ON u.id = l.user_id ORDER BY l.id DESC LIMIT ?').all(limit);
   }
 }
+
+Object.assign(Store.prototype, eventMethods, workMethods, supplierMethods);

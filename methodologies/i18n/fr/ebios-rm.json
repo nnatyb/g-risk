@@ -144,7 +144,7 @@
     }
   },
   "levels": {
-    "note": "",
+    "note": "Les échelles de gravité et de vraisemblance à quatre niveaux et les trois classes d'acceptation suivent les exemples du guide de l'ANSSI. La grille qui les relie est une valeur par défaut de CYPHER-Risk : le guide vous laisse fixer la limite d'acceptation.",
     "bands": {
       "low": {
         "label": "Acceptable",

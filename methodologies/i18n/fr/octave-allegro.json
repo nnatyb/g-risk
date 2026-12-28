@@ -127,7 +127,7 @@
     },
     "impact": {
       "label": "Impact par domaine",
-      "help": "Chaque domaine d'impact est pondéré selon sa priorité (5 = le plus important). Modifiez les pondérations pour refléter votre hiérarchisation.",
+      "help": "Notez chaque domaine ; un domaine laissé vide compte comme Faible. Chacun est pondéré selon sa priorité (5 = le plus important). Modifiez les pondérations pour refléter votre hiérarchisation.",
       "dimensions": {
         "reputation": "Réputation et confiance des clients",
         "financial": "Financier",
@@ -152,7 +152,7 @@
     }
   },
   "levels": {
-    "note": "Adapté de la matrice de risque relatif d'Allegro : le score relatif est multiplié par la probabilité.",
+    "note": "Les pools sont lus dans la matrice de risque relatif d'Allegro : probabilité et score d'impact (0–15, 16–29, 30–45).",
     "bands": {
       "pool4": {
         "label": "Pool 4 — Accepter",
