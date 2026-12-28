@@ -1,0 +1,43 @@
+[Unit]
+Description=CYPHER-Risk risk management platform
+Documentation=file:///usr/share/doc/cypher-risk/INSTALL.md
+After=network-online.target
+Wants=network-online.target
+# Five starts in five minutes, then it stays stopped: "cypher-risk status" says why.
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=cypher-risk
+Group=cypher-risk
+Environment=CYPHER_RISK_HOME=/etc/cypher-risk
+WorkingDirectory=/usr/lib/cypher-risk/app
+ExecStart=/usr/lib/cypher-risk/bin/node --env-file-if-exists=/etc/cypher-risk/cypher-risk.env server.js
+Restart=on-failure
+RestartSec=5
+# Causes that trying again cannot cure (see src/server/startup.js).
+RestartPreventExitStatus=@PERMANENT@
+TimeoutStopSec=20
+StateDirectory=cypher-risk
+StateDirectoryMode=0750
+LogsDirectory=cypher-risk
+LogsDirectoryMode=0750
+
+# Only the data and log folders can be written, and port 443 can be used.
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target
