@@ -13,6 +13,6 @@
     "setup": "node scripts/setup.mjs",
     "check": "node scripts/setup.mjs --check",
     "validate": "node scripts/validate.mjs",
-    "test": "node --test \"test/*.test.js\""
+    "test": "node --test --test-timeout=300000 \"test/*.test.js\""
   }
 }
