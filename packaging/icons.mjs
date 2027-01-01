@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Makes packaging/assets/cypher-risk.ico and cypher-risk.icns from PNG pictures of public/favicon.svg:
+// Makes packaging/assets/cypher-risk.ico and cypher-risk.icns from PNG pictures of the CYPHER logo
+// (below 48 pixels the simplified mark of public/favicon.svg, above it the app icon of the brand package):
 //   node packaging/icons.mjs FOLDER   where 16.png … 1024.png are. Only needed when the logo changes.
 import fs from 'node:fs';
 import path from 'node:path';

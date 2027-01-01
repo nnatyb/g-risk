@@ -3,8 +3,6 @@ export default {
   // Boot, sign-in, setup
   'CYPHER-Risk cannot be reached': 'CYPHER-Risk est injoignable',
   'Try again': 'Réessayer',
-  'Risk management · CYPHER-Risk': 'Gestion des risques · CYPHER-Risk',
-  'Open-source risk management': 'Gestion des risques open source',
   'Sign in': 'Se connecter',
   or: 'ou',
   Username: "Nom d'utilisateur",
@@ -41,7 +39,6 @@ export default {
   'Save your changes first, then switch language.': "Enregistrez d'abord vos modifications, puis changez de langue.",
 
   // Sidebar and top bar
-  'Risk management': 'Gestion des risques',
   Workspace: 'Espace de travail',
   Home: 'Accueil',
   'Risk registers': 'Registres des risques',

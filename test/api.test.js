@@ -92,6 +92,15 @@ test('first run requires setup, then refuses a second setup', async () => {
   assert.equal((await anon.post('/api/auth/setup', { username: 'x2', password: PW })).status, 409);
 });
 
+test('the logo and the icon are shown before signing in', async () => {
+  for (const f of ['brand/logo-on-light.svg', 'brand/logo-on-dark.svg', 'brand/shield.svg', 'favicon.svg']) {
+    const r = await fetch(`${BASE}/${f}`);
+    assert.equal(r.status, 200, f);
+    assert.equal(r.headers.get('content-type'), 'image/svg+xml');
+    assert.match(await r.text(), /^<svg /);
+  }
+});
+
 test('writes without the CSRF header are refused', async () => {
   const res = await fetch(`${BASE}/api/registers`, { method: 'POST', headers: { cookie: admin.cookie, 'content-type': 'application/json' }, body: '{}' });
   assert.equal(res.status, 403);

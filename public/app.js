@@ -86,8 +86,20 @@ function bare(content) {
   view.style.maxWidth = 'none';
 }
 
+// The name a new installation has until an administrator enters one.
+const UNNAMED_ORG = 'Your Organization';
+
+/** The CYPHER logo, the name of the app, then the company that uses it. */
+function brandBlock(b, { dark = false } = {}) {
+  const logo = html`<img class="brand-logo" src="/brand/logo-on-${dark ? 'dark' : 'light'}.svg" alt="CYPHER Solutions">`;
+  const name = b.orgName === UNNAMED_ORG ? '' : b.orgName;
+  return html`${dark ? html`<picture><source media="(max-height: 800px)" srcset="/brand/shield.svg">${logo}</picture>` : logo}
+    <b class="brand-app">${APP_NAME}</b>
+    ${name || b.logo ? html`<div class="brand-org">${b.logo ? html`<img src="${b.logo}" alt="">` : ''}${name ? html`<span title="${name}">${name}</span>` : ''}</div>` : ''}`;
+}
+
 function authLogo(b) {
-  return html`${raw(langSwitchHtml('auth-lang'))}<div class="auth-logo"><img src="${b.logo || '/favicon.svg'}" alt=""><div><b>${b.orgName || APP_NAME}</b><div class="small muted">${b.orgName ? t('Risk management · CYPHER-Risk') : t('Open-source risk management')}</div></div></div>`;
+  return html`${raw(langSwitchHtml('auth-lang'))}<div class="auth-logo">${brandBlock(b)}</div>`;
 }
 
 function loginScreen(status, b) {
@@ -291,7 +303,7 @@ function renderSidebar(b) {
   const section = (id, label, items) => html`<div class="nav-sec ${closed.has(id) ? 'closed' : ''}" data-sec="${id}"><button type="button" class="nav-label" aria-expanded="${!closed.has(id)}" aria-controls="nav-${id}"><span>${label}</span><i aria-hidden="true"></i></button><ul class="nav" id="nav-${id}">${items}</ul></div>`;
   const item = (href, ico, label) => html`<li><a href="${href}" data-nav="${href}"><span class="ico">${ico}</span>${label}</a></li>`;
   mount($('#sidebar'), html`
-    <div class="brand"><img src="${b.logo || '/favicon.svg'}" alt=""><div>${b.orgName || APP_NAME}<small>${b.orgName ? APP_NAME : t('Risk management')}</small></div></div>
+    <div class="brand">${brandBlock(b, { dark: true })}</div>
     <nav class="nav-scroll" tabindex="-1" aria-label="${t('Menu')}">
     ${section('workspace', t('Workspace'), html`${item('#/', '⌂', t('Home'))}
       ${item('#/assets', '◫', t('Asset registers'))}
