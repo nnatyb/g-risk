@@ -46,9 +46,11 @@ const domainsOf = (reg) => reg.config?.domains ?? [];
 /** What is late or due soon for this person, the earliest first. */
 function dueFor(ctx, page, days) {
   const mine = ctx.reminders.due(days).get(page.auth.user.id) ?? [];
-  const prefix = page.reg ? `#/registers/${page.reg.id}` : '';
+  const prefix = page.reg ? `#/registers/${page.reg.id}` : page.supplier ? `#/suppliers/${page.supplier.id}` : '';
   return mine.filter((x) => x.link.startsWith(prefix)).sort((a, b) => a.day.localeCompare(b.day));
 }
+
+const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 // ---------- checks, without AI ----------
 /** @returns {{ level, text, note?, href? }[]} the most pressing first */
@@ -56,7 +58,7 @@ export function pageChecks(ctx, page) {
   const { t } = page;
   const out = [];
   if (page.kind === 'home') {
-    for (const x of dueFor(ctx, page, 14)) out.push({ level: x.late ? 'alert' : 'warn', text: localize(page.lang, x.text), note: `${x.late ? t('Overdue since {date}', { date: t.date(x.day) }) : t('Due {date}', { date: t.date(x.day) })} · ${x.register}`, href: x.link });
+    for (const x of dueFor(ctx, page, 14)) out.push({ level: x.late ? 'alert' : 'warn', text: capital(localize(page.lang, x.text)), note: `${x.late ? t('Overdue since {date}', { date: t.date(x.day) }) : t('Due {date}', { date: t.date(x.day) })} · ${x.register}`, href: x.link });
   } else if (page.kind === 'register') {
     for (const c of registerInsights(risksOf(ctx, page.reg), page.reg.methodology, { domains: domainsOf(page.reg), t }).checks) {
       out.push({ level: c.level, text: `${c.text} (${c.risks.length})`, href: c.risks.length === 1 ? `#/registers/${page.reg.id}/risks/${c.risks[0]}` : `#/registers/${page.reg.id}?view=risks` });

@@ -297,6 +297,11 @@ const menu = sidePanel({
   label: () => t('Width of the menu'),
   onChange: (open) => foldButton(open),
 });
+// Pages in two columns go to one when the menu and the assistant leave little room (look.css).
+new ResizeObserver(([e]) => {
+  document.documentElement.dataset.room = e.contentRect.width < 860 ? 'tight' : 'wide';
+}).observe($('#main'));
+
 function foldButton(open = menu.open) {
   const b = $('#menu-toggle');
   if (!b) return;

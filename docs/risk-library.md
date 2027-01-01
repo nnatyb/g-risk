@@ -38,7 +38,7 @@ In a register, **✦ Identify risks** opens a workshop:
 ## 3. On the risk page
 
 - **Category** and **📚 From the risk library…**: find a scenario matching the title and reuse its details. Only empty fields are filled.
-- **✦ Assistant** (on the right): the next steps for this risk, from identification to monitoring, by priority. Most come with a button that does the step. For example:
+- **Next steps** (on the right): the next steps for this risk, from identification to monitoring, by priority. Most come with a button that does the step. For example:
   - the title is vague, or it matches a library scenario;
   - no owner, category, causes or consequences;
   - the risk is not rated, or it is above appetite with no decision;

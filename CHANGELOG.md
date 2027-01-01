@@ -4,6 +4,8 @@ Versions follow [semantic versioning](https://semver.org). Before 1.0, a new min
 
 ## 0.3.0 (not released yet)
 
+- **Redesigned screens:** the CYPHER logo in a bar across the top, calm colors that tell the areas apart, and a menu you can drag wider or narrower and fold to its icons. An administrator can give the menu the organization's own color.
+- **Assistant:** a panel on the right of every page (Ctrl+J) that points out what is late or missing, without AI. With an AI connected, it answers questions about the open page and runs six agents: risk scout, quality reviewer, treatment planner, follow-up, report writer and supplier analyst. They only prepare proposals; you choose what to keep. [How it works](https://github.com/nnatyb/g-risk/blob/main/docs/assistant.md).
 - **GRC Hub:** connect CYPHER-Risk to CYPHER GRC-Hub, choose the registers it may receive and send a finished version. The GRC Hub shows the risks, 14 visuals and the reports of that version, and can sign people in. Nothing is sent before someone asks. [How it works](https://github.com/nnatyb/g-risk/blob/main/docs/grc-hub.md).
 
 ## 0.2.0 (2027-01-01)

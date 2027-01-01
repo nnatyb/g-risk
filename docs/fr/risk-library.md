@@ -43,7 +43,7 @@ Dans un registre, **✦ Identifier des risques** ouvre un atelier :
 ## 3. Sur la fiche risque
 
 - **Catégorie** et **📚 Depuis la bibliothèque de risques…** : trouvez un scénario qui correspond au titre et reprenez ses détails. Seuls les champs vides sont remplis.
-- **✦ Assistant** (à droite) : les prochaines étapes pour ce risque, de l’identification à la surveillance, par priorité. La plupart ont un bouton qui fait l’étape. Par exemple :
+- **Prochaines étapes** (à droite) : les prochaines étapes pour ce risque, de l’identification à la surveillance, par priorité. La plupart ont un bouton qui fait l’étape. Par exemple :
   - titre vague, ou proche d’un scénario de la bibliothèque ;
   - pas de propriétaire, de catégorie, de causes ou de conséquences ;
   - risque non coté, ou au-dessus de l’appétence sans décision ;

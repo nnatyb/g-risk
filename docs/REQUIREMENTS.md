@@ -43,7 +43,7 @@ Connections are made only when an administrator enables one of these features:
 
 | Feature | Destination | When | What is sent |
 |---|---|---|---|
-| AI assistant | The endpoint the administrator configures (e.g. `http://localhost:11434/v1` for Ollama, `https://api.anthropic.com`) | Only when someone clicks an AI action | See "AI" below. |
+| AI assistant | The endpoint the administrator configures (e.g. `http://localhost:11434/v1` for Ollama, `https://api.anthropic.com`) | Only when someone clicks an AI action, asks the assistant or starts an agent | See "AI" below. |
 | LDAP / Active Directory sign-in | The directory URL configured (e.g. `ldaps://dc01.corp.local:636`) | At each directory sign-in, and on *Test* | Service-account bind, user search, then a bind with the user's password to verify it. |
 | OpenID Connect sign-in | The issuer configured (e.g. `https://adfs.corp.local/adfs`, `https://login.microsoftonline.com/<tenant>/v2.0`) | At each SSO sign-in | Discovery document and signing keys (cached 1 hour), then the authorization code exchange. The user's browser is redirected to the provider to sign in. |
 | Asset platform (CMDB, ITSM) | The platform configured (e.g. `https://glpi.corp.local`); for Jira Assets, also `https://api.atlassian.com` | On the schedule chosen, and on *Synchronize now* or *Test* | The account or token, and requests that read. Nothing is written to the platform; some open a session or a search with a POST request. |
@@ -83,16 +83,22 @@ The *System & requirements* page in CYPHER-Risk lists the outbound connections o
 
 ## AI: what is sent
 
-Only when someone clicks an AI action, and only the data that action needs:
+Only when someone clicks an AI action, asks the assistant or starts an agent, and only the data that needs:
 
 | Action | Data sent |
 |---|---|
 | Suggest risks | Register name, description and scope; methodology fields and options; titles of existing risks; optional focus text. |
 | Improve a risk | Register name and description; methodology fields and treatment options; the risk's title and field values. |
 | Executive summary | Register name and scope; methodology name; counts per level; the top 8 risks' reference, title, level and treatment option. |
+| The assistant and its agents, on a register | The question; the register's name, description, scope and figures; its methodology; the titles, levels, decisions and dates of its risks; the person's own due items in it. The assistant can then read any risk of that register in full. |
+| The same, on a risk | The question; the risk's fields, ratings, treatment and actions; the register's name and scope. The assistant can then read the other risks of that register. |
+| The same, on a supplier | The question; the supplier's name, tier, contracts, findings, incidents and subcontractors, and the titles of the linked risks and assets. |
+| The same, on any other page | The question and, if the answer needs it, the list of what is due for the person asking. |
 | Test connection | A fixed sentence. |
 
-CYPHER-Risk never sends user names, comments, passwords or data from other registers. Administrators can preview the exact request (with the key masked) before enabling the assistant. Choose a local model to keep everything on your network.
+CYPHER-Risk never sends user names, comments or passwords, unless someone wrote a name in a text. It sends data from other registers and suppliers only if an administrator chooses *Every register and supplier the person can open*, and then only what the person asking may open. Administrators can preview the exact request (with the key masked) before enabling the assistant, and everyone can with *See what is sent*. The log keeps every request.
+
+Agents cannot change anything. They prepare proposals; a person ticks what to keep, and it is saved with that person's rights. Administrators can turn off each agent. See [the assistant](assistant.md). Choose a local model to keep everything on your network.
 
 ## Data protection
 

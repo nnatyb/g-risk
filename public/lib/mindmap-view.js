@@ -14,6 +14,7 @@ export function mountMindMap(host, tree, { title = t('Mind map'), key = 'map', h
   }
   let view = { s: 1, x: 0, y: 0 };
   let fitted = false;
+  let lastFit = null;
 
   mount(host, html`
     <div class="mm" style="--mm-h:${height}px">
@@ -53,7 +54,10 @@ export function mountMindMap(host, tree, { title = t('Mind map'), key = 'map', h
     view.x = (W - w * view.s) / 2;
     view.y = (H - h * view.s) / 2;
     apply();
+    lastFit = { ...view };
   }
+  // The menu or the assistant opened, or the window changed: fit again, unless the person moved the map.
+  new ResizeObserver(() => lastFit && ['s', 'x', 'y'].every((k) => view[k] === lastFit[k]) && fit()).observe(vp);
 
   function render() {
     canvas.innerHTML = renderMindMapSvg(tree, { collapsed, interactive: true, title, t });

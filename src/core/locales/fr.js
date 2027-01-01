@@ -1,5 +1,6 @@
 // French translations, split by area so they are easier to maintain. Keys are the English texts used in the code.
 import shell from './fr/shell.js';
+import assist from './fr/assist.js';
 import workspace from './fr/workspace.js';
 import admin from './fr/admin.js';
 import server from './fr/server.js';
@@ -25,5 +26,5 @@ import supplierlife from './fr/supplierlife.js';
 import learn from './fr/learn.js';
 import hub from './fr/hub.js';
 
-export const parts = { shell, workspace, admin, server, core, assets, kbTaxonomy, kbControls, kbScenariosIt, kbScenariosEnterprise, kbScenariosOperations, kbFrameworks, kbUi, kbWeaknesses, vulnUi, studio, frameworks, integrations, prelaunch, follow, suppliers, assessments, supplierlife, learn, hub };
-export default Object.assign({}, kbTaxonomy, kbControls, kbScenariosIt, kbScenariosEnterprise, kbScenariosOperations, kbFrameworks, kbUi, kbWeaknesses, vulnUi, studio, frameworks, integrations, prelaunch, follow, suppliers, assessments, supplierlife, learn, hub, core, server, admin, workspace, assets, shell);
+export const parts = { shell, workspace, admin, server, core, assets, kbTaxonomy, kbControls, kbScenariosIt, kbScenariosEnterprise, kbScenariosOperations, kbFrameworks, kbUi, kbWeaknesses, vulnUi, studio, frameworks, integrations, prelaunch, follow, suppliers, assessments, supplierlife, learn, hub, assist };
+export default Object.assign({}, kbTaxonomy, kbControls, kbScenariosIt, kbScenariosEnterprise, kbScenariosOperations, kbFrameworks, kbUi, kbWeaknesses, vulnUi, studio, frameworks, integrations, prelaunch, follow, suppliers, assessments, supplierlife, learn, hub, assist, core, server, admin, workspace, assets, shell);
