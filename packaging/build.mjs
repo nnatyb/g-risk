@@ -141,7 +141,7 @@ async function linux(arch) {
   write(`cypher-risk-${VERSION}-1.${{ x64: 'x86_64', arm64: 'aarch64' }[arch]}.rpm`, rpm({
     name: 'cypher-risk', version: VERSION, release: '1', arch: { x64: 'x86_64', arm64: 'aarch64' }[arch], mtime,
     summary, description: about.join('\n'), license: 'GPL-3.0-or-later AND MIT', url: REPO, vendor: 'CYPHER-Risk', group: 'Applications/Productivity',
-    requires: [['libc.so.6(GLIBC_2.28)(64bit)'], ['libstdc++.so.6()(64bit)'], ['libatomic.so.1()(64bit)'], ['shadow-utils', PRE], ['coreutils', PRE], ['gawk', PRE]],
+    requires: [['libc.so.6(GLIBC_2.28)(64bit)'], ['libstdc++.so.6()(64bit)'], ['libatomic.so.1()(64bit)'], ['shadow-utils', PRE], ['coreutils', PRE], ['gawk', PRE], ['util-linux']], // util-linux has su, which "cypher-risk run" needs
     // System folders belong to the system, not to this package.
     entries: entries.filter((e) => e.type !== 'dir' || e.path.includes('cypher-risk')),
     scripts: { pre: script('rpm-pre').replace(/^#!.*\n/, ''), posttrans: script('rpm-posttrans').replace(/^#!.*\n/, ''), preun: script('rpm-preun').replace(/^#!.*\n/, ''), postun: script('rpm-postun').replace(/^#!.*\n/, '') },

@@ -24,7 +24,7 @@ export async function build(kit) {
     if (!command) return;
     if (!command.includes('{file}')) throw new Error('CYPHER_RISK_SIGN_COMMAND must contain {file}');
     kit.run(command.replaceAll('{file}', `"${file}"`), [], { shell: true });
-    kit.run('powershell.exe', ['-NoProfile', '-Command', `if ((Get-AuthenticodeSignature -LiteralPath $env:CR_FILE).Status -ne 'Valid') { throw 'The signature is not valid' }`], { env: { ...process.env, CR_FILE: file } });
+    kit.run('powershell.exe', ['-NoProfile', '-Command', `if ((Get-AuthenticodeSignature -LiteralPath $env:CR_FILE).Status -ne 'Valid') { throw 'The signature is not valid' }`], { env: { ...process.env, PSModulePath: undefined, CR_FILE: file } });
   };
 
   const compile = (out, files, { about, arch = '', level = 'asInvoker', target = 'winexe', resources = [] }) => {

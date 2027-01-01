@@ -25,8 +25,9 @@ const HOME = win ? 'C:\\ProgramData\\CYPHER-Risk' : mac ? '/Library/Application 
 const PROGRAM = win ? 'C:\\Program Files\\CYPHER-Risk' : mac ? `${HOME}/program` : '/usr/lib/cypher-risk';
 const U = 'http://localhost:4380';
 let cookie = '';
+// A new connection each time: this script is blocked while a package installs, and would not see that the stopped version closed the old one.
 const call = async (p, body) => {
-  const r = await fetch(U + p, { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', 'x-cypher-risk': '1', cookie }, body: body && JSON.stringify(body) });
+  const r = await fetch(U + p, { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', 'x-cypher-risk': '1', cookie, connection: 'close' }, body: body && JSON.stringify(body) });
   const c = r.headers.getSetCookie().map((x) => x.split(';')[0]).join('; ');
   if (c) cookie = c;
   assert.ok(r.ok, `${p}: ${r.status}`);
@@ -49,10 +50,13 @@ try {
   await same(version);
   step('rights: other people can read neither the data nor the settings');
   if (win) {
-    const acl = spawnSync('icacls', [`${HOME}\\data`, `${HOME}\\cypher-risk.env`], { encoding: 'utf8' }).stdout;
-    console.log(acl);
-    assert.match(acl, /NT SERVICE\\CYPHER-Risk/);
-    assert.doesNotMatch(acl, /BUILTIN\\Users|Everyone|Authenticated Users/);
+    for (const f of ['data', 'cypher-risk.env']) { // icacls takes one path at a time
+      const r = spawnSync('icacls', [path.join(HOME, f)], { encoding: 'utf8' });
+      console.log(`${r.stdout}${r.stderr}`);
+      assert.equal(r.status, 0);
+      assert.match(r.stdout, /NT SERVICE\\CYPHER-Risk/);
+      assert.doesNotMatch(r.stdout, /BUILTIN\\Users|Everyone|Authenticated Users/);
+    }
     assert.match(spawnSync('sc', ['qc', 'CYPHER-Risk'], { encoding: 'utf8' }).stdout, /NT SERVICE\\CYPHER-Risk/);
     assert.equal(sh('reg', 'query', 'HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\CYPHER-Risk', '/reg:64'), 0);
   } else assert.equal(fs.statSync(mac ? `${HOME}/data` : HOME).mode & 0o007, 0);
@@ -63,7 +67,7 @@ try {
   process.kill(Number(before), 'SIGKILL');
   for (let i = 0; i < 60; i++) {
     await new Promise((r) => { setTimeout(r, 1000); });
-    if (listening() !== before && (await fetch(`${U}/api/health`).catch(() => null))?.ok) break;
+    if (listening() !== before && (await fetch(`${U}/api/health`, { headers: { connection: 'close' } }).catch(() => null))?.ok) break;
   }
   assert.notEqual(listening(), before);
   await same(version);
@@ -114,6 +118,8 @@ try {
   console.log('\nAll steps passed');
 } catch (e) {
   console.error(`\nFAILED: ${e.stack}`);
+  if (e.cause) console.error('because:', e.cause);
+  if (process.platform === 'linux') for (const a of [['systemctl', 'status', 'cypher-risk', '--no-pager', '-l'], ['journalctl', '-u', 'cypher-risk', '--no-pager', '-n', '60']]) sh(...a);
   for (const f of [path.join(HOME, 'logs', 'install.log'), path.join(HOME, 'logs', 'service.log'), '/var/log/cypher-risk/install.log', '/Library/Logs/CYPHER-Risk/install.log', '/Library/Logs/CYPHER-Risk/service.log']) if (fs.existsSync(f)) console.error(`--- ${f}\n${fs.readFileSync(f, 'utf8').slice(-6000)}`);
   process.exit(1);
 }
