@@ -16,12 +16,27 @@ Vous pouvez alors poser une question sur la page ou lancer un agent :
 
 | Agent | Où | Ce qu'il fait |
 |---|---|---|
+| Agent intervieweur | Registre | Vous pose des questions simples, une à la fois, puis prépare la description, le périmètre et les premiers risques. |
 | Éclaireur de risques | Registre | Cherche les risques qui manquent au registre et les prépare. |
+| Tri des vulnérabilités | Registre, risque | Trie les vulnérabilités connues de vos actifs et prépare une décision pour chacune : à traiter ou non applicable. |
+| Leçons d'un incident | Registre, fournisseur | Part de ce qui s'est passé et prépare d'autres évaluations, un risque manquant et des actions, ou ce qu'un fournisseur doit corriger. |
 | Relecteur qualité | Risque | Vérifie la rédaction du risque et propose une formulation plus claire. |
 | Planificateur de traitement | Risque | Choisit des mesures qui agissent sur les causes et prépare les actions. |
 | Agent de suivi | Accueil, registre | Trie ce qui est en retard ou bientôt dû et indique par quoi commencer. |
 | Rédacteur de rapport | Registre | Rédige la synthèse à partir des chiffres. |
 | Analyste fournisseurs | Fournisseur | Liste ce qu'il faut régler avec un fournisseur et ce qu'il faut lui demander. |
+
+### L'entretien
+
+Lancez-le sur un nouveau registre avec *Répondre à quelques questions*. Il pose au plus huit questions, et *Préparer le résultat maintenant* l'arrête plus tôt. Vos réponses restent quand vous ouvrez d'autres pages ou rechargez, jusqu'à la fermeture de l'onglet ou la déconnexion. Seul un éditeur peut utiliser le périmètre préparé ; un contributeur reçoit les risques.
+
+### Les vulnérabilités
+
+CYPHER-Risk calcule l'ordre lui-même, sans IA : la gravité de la faille, son usage dans de vraies attaques, la certitude de la correspondance avec votre actif et l'importance de l'actif. L'agent prépare ensuite les décisions. *Traiter* confirme la vulnérabilité sur tous les risques liés à l'actif que vous pouvez modifier, et ajoute une action au plus grave d'entre eux. Un actif qu'aucun risque ne mentionne reçoit plutôt un nouveau risque. Il faut une [liste de vulnérabilités](vulnerabilities.md) et un registre des actifs lié au registre.
+
+### Les incidents
+
+Écrivez ce qui s'est passé, ou cliquez sur *En tirer les leçons* à côté d'un incident d'un fournisseur. Sur un fournisseur, l'agent prépare des constats et nomme les risques à revoir ; il ne prépare leurs nouvelles évaluations que s'il peut lire tous les registres que la personne peut ouvrir (voir *Réglages*). Il vous laisse les chiffres des registres FAIR et Bâle.
 
 **Les agents ne modifient rien d'eux-mêmes.** Ils affichent des propositions avec une case à cocher chacune. Ce que vous gardez est enregistré en votre nom et avec vos droits, et figure dans le journal des événements comme toute autre modification. Les personnes qui peuvent seulement lire un registre obtiennent des réponses, pas de propositions.
 

@@ -408,7 +408,7 @@ export async function renderRisk(view, [registerId, riskId], query) {
     const host = $('#weak');
     if (!host || !weakData) return;
     const unsaved = [...assetIds].sort().join() !== [...(risk.asset_ids ?? [])].sort().join();
-    mount(host, html`${unsaved ? html`<p class="note small">${t('Save the risk to see the weaknesses of the assets you just linked.')}</p>` : ''}${weakPanel(weakData, { editable: editable && !unsaved, showAll: weakShowAll })}`);
+    mount(host, html`${unsaved ? html`<p class="note small">${t('Save the risk to see the weaknesses of the assets you just linked.')}</p>` : ''}${editable && !unsaved && weakData.counts.new ? html`<p><button type="button" class="btn btn-sm" data-start-agent="triage">✦ ${t('Sort them with the assistant')}</button></p>` : ''}${weakPanel(weakData, { editable: editable && !unsaved, showAll: weakShowAll })}`);
   }
   // The field where a methodology records vulnerabilities, if it has one.
   const vulnField = c.fields.find((f) => /vulnerab/i.test(f.id) && f.type !== 'select');

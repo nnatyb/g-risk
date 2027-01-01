@@ -93,6 +93,9 @@ Uniquement lorsqu'une personne clique sur une action IA, interroge l'assistant o
 | L'assistant et ses agents, sur un registre | La question ; le nom, la description, le périmètre et les chiffres du registre ; sa méthodologie ; les titres, niveaux, décisions et dates de ses risques ; les échéances de la personne dans ce registre. L'assistant peut ensuite lire en entier tout risque de ce registre. |
 | Les mêmes, sur un risque | La question ; les champs, évaluations, traitement et actions du risque ; le nom et le périmètre du registre. L'assistant peut ensuite lire les autres risques de ce registre. |
 | Les mêmes, sur un fournisseur | La question ; le nom, le niveau, les contrats, constats, incidents et sous-traitants du fournisseur, et les titres des risques et actifs liés. |
+| Agent intervieweur | La même chose que sur un registre, et vos réponses. |
+| Tri des vulnérabilités, ou une question sur les vulnérabilités | La même chose que sur un registre ou un risque et, pour chaque actif concerné : sa référence, son nom, sa valeur, son produit et sa version ; les vulnérabilités trouvées, les risques liés et les décisions prises. |
+| Leçons d'un incident | La même chose que sur un registre ou un fournisseur, et ce que vous écrivez sur l'incident. |
 | Les mêmes, sur toute autre page | La question et, si la réponse en a besoin, la liste des échéances de la personne qui demande. |
 | Tester la connexion | Une phrase fixe. |
 

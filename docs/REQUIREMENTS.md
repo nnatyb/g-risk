@@ -93,6 +93,9 @@ Only when someone clicks an AI action, asks the assistant or starts an agent, an
 | The assistant and its agents, on a register | The question; the register's name, description, scope and figures; its methodology; the titles, levels, decisions and dates of its risks; the person's own due items in it. The assistant can then read any risk of that register in full. |
 | The same, on a risk | The question; the risk's fields, ratings, treatment and actions; the register's name and scope. The assistant can then read the other risks of that register. |
 | The same, on a supplier | The question; the supplier's name, tier, contracts, findings, incidents and subcontractors, and the titles of the linked risks and assets. |
+| Interview agent | The same as on a register, and your answers. |
+| Vulnerability triage, or a question about vulnerabilities | The same as on a register or a risk, and for each asset concerned: its reference, name, value, product and version; the vulnerabilities found on it, the risks linked to it and the decisions taken. |
+| Incident learner | The same as on a register or a supplier, and what you write about the incident. |
 | The same, on any other page | The question and, if the answer needs it, the list of what is due for the person asking. |
 | Test connection | A fixed sentence. |
 

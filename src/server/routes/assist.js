@@ -20,14 +20,14 @@ export function assistRoutes(router, ctx) {
     };
   });
 
-  /** { path, agent } starts an agent; { path, messages: [{ role, text }] } goes on with a conversation. */
+  /** { path, agent, input?, messages? } starts an agent, or answers one that asks questions; { path, messages: [{ role, text }] } goes on with a conversation. */
   async function prepare({ req, auth, body }, step) {
     const b = await body();
     const settings = settingsNow();
     const page = openPage(ctx, auth, b.path, ctx.lang(req, auth));
     const agent = b.agent ? agentById(b.agent) : null;
     if (b.agent && !agentsFor(ctx, page, settings.agentsOff).includes(agent)) throw new HttpError(403, 'This agent cannot be used on this page');
-    return { settings, ...prepareRun(ctx, page, { agent, messages: b.messages, settings, step }) };
+    return { settings, ...prepareRun(ctx, page, { agent, messages: b.messages, input: b.input, settings, step }) };
   }
 
   // The first request exactly as it would leave, with the key masked.

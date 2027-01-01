@@ -409,6 +409,7 @@ function toggleUserMenu() {
     if (!(await mayLeave())) return;
     await api.post('/api/auth/logout').catch(() => {});
     events?.close();
+    sessionStorage.removeItem('cypher-risk:interview');
     location.hash = '#/';
     location.reload();
   });
