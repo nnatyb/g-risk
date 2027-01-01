@@ -20,6 +20,9 @@ html[data-theme='dark'] {
 }
 [data-theme='dark'] :is(h1, h2, h3, h4) { color: var(--text); }
 [data-theme='dark'] :is(.note, .tag) { background: #263041; color: var(--text); border-color: var(--line-strong); }
+[data-theme='dark'] .tag.green { background: #1d3a29; color: var(--ok); border-color: transparent; }
+[data-theme='dark'] .tag.amber { background: #40301a; color: var(--warn); border-color: transparent; }
+[data-theme='dark'] .tag.red { background: #46211f; color: var(--danger); border-color: transparent; }
 [data-theme='dark'] :is(.hb-t, .hbar:hover) { background: #263041; }
 [data-theme='dark'] .hbar:not(a):hover { background: none; }
 [data-theme='dark'] table.data :is(th, td) { background: none; color: var(--text); border-color: var(--line); }
