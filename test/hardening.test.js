@@ -227,6 +227,9 @@ test('single sign-on starts with a cookie and only returns to pages of CYPHER-Ri
   }
 });
 
+// Started from PowerShell 7, Windows PowerShell would look for its modules in the folders of version 7 and not load them.
+const WINDOWS_POWERSHELL = { ...process.env, PSModulePath: undefined };
+
 // The folder protection of the Windows install script, applied to a temporary folder.
 test('the Windows install keeps other accounts out of its folder', { skip: process.platform !== 'win32' }, () => {
   const script = fs.readFileSync(path.join(ROOT, 'deploy', 'install-windows-service.ps1'), 'utf8');
@@ -245,7 +248,7 @@ Protect-CypherRiskFolder $dir 'RX'; Protect-CypherRiskFolder "$dir\\data" 'M'
 foreach ($f in $dir, "$dir\\data", "$dir\\data\\cypher-risk.db") { (Get-Acl -LiteralPath $f).GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier]) | ForEach-Object { "$($_.IdentityReference.Value) $([int]$_.FileSystemRights)" }; '--' }`,
   );
   try {
-    const out = execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ps1, dir], { encoding: 'utf8' });
+    const out = execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ps1, dir], { encoding: 'utf8', env: WINDOWS_POWERSHELL });
     const [root, data, db] = out.split('--').map((x) => x.trim().split(/\r?\n/).map((l) => l.split(' ')));
     for (const list of [root, data, db]) {
       const sids = list.map(([s]) => s);
