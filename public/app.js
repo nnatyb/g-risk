@@ -325,6 +325,7 @@ function renderSidebar(b) {
           ${item('#/admin/integrations', '🔗', t('Integrations'))}
           ${item('#/admin/events', '📜', t('Event log'))}
           ${item('#/admin/siem', '📡', t('Log servers (SIEM)'))}
+          ${item('#/admin/hub', '⇆', t('GRC Hub'))}
           ${item('#/admin/system', 'ⓘ', t('System & requirements'))}`)
       : ''}
     </nav>
@@ -423,7 +424,7 @@ function connectEvents() {
     state.clientId = JSON.parse(e.data).clientId;
     announcePath();
   });
-  for (const type of ['risk', 'comment', 'register', 'presence', 'branding', 'analysis', 'assets', 'sync', 'log', 'workshop', 'suppliers']) {
+  for (const type of ['risk', 'comment', 'register', 'presence', 'branding', 'analysis', 'assets', 'sync', 'log', 'workshop', 'suppliers', 'grc-hub']) {
     events.addEventListener(type, (e) => emitLive(type, JSON.parse(e.data)));
   }
   events.addEventListener('notification', (e) => {

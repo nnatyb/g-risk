@@ -23,6 +23,7 @@ import suppliers from './fr/suppliers.js';
 import assessments from './fr/assessments.js';
 import supplierlife from './fr/supplierlife.js';
 import learn from './fr/learn.js';
+import hub from './fr/hub.js';
 
-export const parts = { shell, workspace, admin, server, core, assets, kbTaxonomy, kbControls, kbScenariosIt, kbScenariosEnterprise, kbScenariosOperations, kbFrameworks, kbUi, kbWeaknesses, vulnUi, studio, frameworks, integrations, prelaunch, follow, suppliers, assessments, supplierlife, learn };
-export default Object.assign({}, kbTaxonomy, kbControls, kbScenariosIt, kbScenariosEnterprise, kbScenariosOperations, kbFrameworks, kbUi, kbWeaknesses, vulnUi, studio, frameworks, integrations, prelaunch, follow, suppliers, assessments, supplierlife, learn, core, server, admin, workspace, assets, shell);
+export const parts = { shell, workspace, admin, server, core, assets, kbTaxonomy, kbControls, kbScenariosIt, kbScenariosEnterprise, kbScenariosOperations, kbFrameworks, kbUi, kbWeaknesses, vulnUi, studio, frameworks, integrations, prelaunch, follow, suppliers, assessments, supplierlife, learn, hub };
+export default Object.assign({}, kbTaxonomy, kbControls, kbScenariosIt, kbScenariosEnterprise, kbScenariosOperations, kbFrameworks, kbUi, kbWeaknesses, vulnUi, studio, frameworks, integrations, prelaunch, follow, suppliers, assessments, supplierlife, learn, hub, core, server, admin, workspace, assets, shell);

@@ -182,7 +182,7 @@ Vos données sont dans le dernier dossier des *Sauvegardes avant mise à jour*, 
 **Windows**, en administrateur :
 
 ```powershell
-.\CYPHER-Risk-0.2.0-windows-x64-setup.exe /silent /mode=shared /name=risk.corp.local /https=pfx /pfx=C:\cert.pfx /pfxpasswordfile=C:\password.txt
+.\CYPHER-Risk-0.3.0-windows-x64-setup.exe /silent /mode=shared /name=risk.corp.local /https=pfx /pfx=C:\cert.pfx /pfxpasswordfile=C:\password.txt
 ```
 
 | Option | |

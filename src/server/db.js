@@ -3,6 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { changesBetween } from '../core/eventlog.js';
 import { EVENT_SCHEMA, migrateEvents, eventMethods } from './eventstore.js';
 import { SUPPLIER_SCHEMA, supplierMethods } from './supplierstore.js';
+import { HUB_SCHEMA } from './hub.js';
 import { WORK_SCHEMA, migrateWork, workMethods } from './workstore.js';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -297,6 +298,7 @@ function prepare(db, adopted) {
   db.exec(EVENT_SCHEMA);
   db.exec(WORK_SCHEMA);
   db.exec(SUPPLIER_SCHEMA);
+  db.exec(HUB_SCHEMA);
   migrate(db);
   if (adopted) modernStoredSettings(db);
 }

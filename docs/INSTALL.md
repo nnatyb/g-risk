@@ -182,7 +182,7 @@ Your data is in the latest folder of *Backups before updates*, named after the v
 **Windows**, as administrator:
 
 ```powershell
-.\CYPHER-Risk-0.2.0-windows-x64-setup.exe /silent /mode=shared /name=risk.corp.local /https=pfx /pfx=C:\cert.pfx /pfxpasswordfile=C:\password.txt
+.\CYPHER-Risk-0.3.0-windows-x64-setup.exe /silent /mode=shared /name=risk.corp.local /https=pfx /pfx=C:\cert.pfx /pfxpasswordfile=C:\password.txt
 ```
 
 | Option | |

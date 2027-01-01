@@ -70,6 +70,7 @@ export function versionRoutes(router, ctx) {
     const v = store.getVersion(params.id);
     if (!v) throw new HttpError(404, 'Version not found');
     const { reg } = ctx.registerAccess(auth, v.register_id, 'owner');
+    if (ctx.hub.uses(v.id)) throw new HttpError(409, 'The GRC Hub shows this version, or is about to receive it. Send a newer one first.');
     store.deleteVersion(v.id);
     store.audit({ userId: auth.user.id, registerId: reg.id, entity: 'version', entityId: v.id, action: 'delete', summary: `${v.name} (${v.sha256.slice(0, 12)})` });
     publish(reg, auth);

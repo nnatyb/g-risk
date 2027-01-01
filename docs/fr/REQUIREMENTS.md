@@ -48,6 +48,7 @@ Des connexions ne sont établies que lorsqu'un administrateur active l'une de ce
 | Connexion OpenID Connect | L'émetteur configuré (par ex. `https://adfs.corp.local/adfs`, `https://login.microsoftonline.com/<tenant>/v2.0`) | À chaque connexion SSO | Document de découverte et clés de signature (mis en cache 1 heure), puis échange du code d'autorisation. Le navigateur de l'utilisateur est redirigé vers le fournisseur d'identité pour se connecter. |
 | Plateforme d'actifs (CMDB, ITSM) | La plateforme configurée (par ex. `https://glpi.corp.local`) ; pour Jira Assets, aussi `https://api.atlassian.com` | À la fréquence choisie, et lors d'un clic sur *Synchroniser maintenant* ou *Tester* | Le compte ou le jeton, et des requêtes de lecture. Rien n'est écrit sur la plateforme ; certaines ouvrent une session ou une recherche par une requête POST. |
 | Serveur de journaux (SIEM) | L'adresse configurée (par ex. `siem.corp.local:6514`) | Quand un événement est enregistré, et lors d'un événement de test | Les événements : noms, adresses réseau, titres de risques et d'actifs, valeurs modifiées. Ni mots de passe ni clés. |
+| GRC Hub | L'adresse configurée (par ex. `https://hub.example.com`) | Lors d'un clic sur *Envoyer au GRC Hub*, une fois par jour pour vérifier la connexion, et lors d'un test | La version envoyée des registres cochés par un administrateur : titres, niveaux, statuts, décisions et dates des risques, avec le nom et l'adresse e-mail de leurs propriétaires. Voir [GRC Hub](grc-hub.md). |
 
 La page *Système et prérequis* de CYPHER-Risk liste les connexions sortantes de votre configuration actuelle.
 
@@ -78,7 +79,7 @@ La page *Système et prérequis* de CYPHER-Risk liste les connexions sortantes d
 - **Jetons d’accès :** 256 bits d’aléa, affichés une seule fois ; seule une empreinte SHA-256 est stockée, et ils ne figurent pas dans les fichiers de sauvegarde. Ils expirent en un an au plus, n’accèdent qu’aux opérations de [api.md](api.md) et s’arrêtent avec le compte.
 - **Acceptation des risques élevés :** la personne qui demande ne peut pas approuver, sauf si personne d’autre ne le peut ; la trace le dit alors.
 - **Journal des événements :** les connexions, les échecs, les modifications, les partages, les exports, les rapports et les appels IA sont enregistrés avec qui, quoi, quand, d'où, et les valeurs avant et après. Les événements sont chaînés par des empreintes : une modification dans la base se voit. Voir [integrations.md](integrations.md#2-le-journal-des-événements) pour ce que cela prouve et ne prouve pas.
-- **Secrets :** la clé de l'IA et les secrets de l'annuaire, du SSO, de la messagerie, des plateformes d'actifs et des serveurs de journaux sont stockés dans la base de données. Ils ne sont jamais renvoyés au navigateur, et sont masqués dans les aperçus et les journaux.
+- **Secrets :** la clé de l'IA et les secrets de l'annuaire, du SSO, de la messagerie, des plateformes d'actifs, des serveurs de journaux et du GRC Hub sont stockés dans la base de données. Ils ne sont jamais renvoyés au navigateur, et sont masqués dans les aperçus et les journaux.
 
 ## IA : ce qui est envoyé
 

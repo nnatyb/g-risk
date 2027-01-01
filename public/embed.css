@@ -1,0 +1,32 @@
+/* Visuals and reports shown in a frame by the GRC Hub: no margins of their own, and a dark look when asked for. */
+html, body { height: auto; }
+body { background: transparent; }
+#embed { padding: 2px; }
+.emb-foot { display: flex; flex-wrap: wrap; gap: 4px 14px; justify-content: space-between; margin: 10px 0 0; font-size: 12.5px; color: var(--muted); }
+.emb-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 10px; }
+.emb-tools b { flex: 1; }
+.emb-doc { display: block; width: 100%; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+/* Nothing to click inside a visual except its links. */
+.hbar:not(a), .dcell, .dkpi { cursor: default; }
+.hbar:not(a):hover { background: none; }
+div.dcell { display: grid; place-items: center; }
+.emb-table h3 { margin-top: 16px; }
+
+html[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #14181f; --panel: #1b212b; --line: #2e3643; --line-strong: #3d4757;
+  --text: #e6eaf0; --muted: #a3aebd; --accent: #6ea8ff; --accent-soft: #22344f; --accent-text: #8fbcff;
+  --ok: #6fce8f; --warn: #f0b45a; --danger: #ff8a7d;
+}
+[data-theme='dark'] :is(h1, h2, h3, h4) { color: var(--text); }
+[data-theme='dark'] :is(.note, .tag) { background: #263041; color: var(--text); border-color: var(--line-strong); }
+[data-theme='dark'] .tag.green { background: #1d3a29; color: var(--ok); border-color: transparent; }
+[data-theme='dark'] .tag.amber { background: #40301a; color: var(--warn); border-color: transparent; }
+[data-theme='dark'] .tag.red { background: #46211f; color: var(--danger); border-color: transparent; }
+[data-theme='dark'] :is(.hb-t, .hbar:hover) { background: #263041; }
+[data-theme='dark'] .hbar:not(a):hover { background: none; }
+[data-theme='dark'] table.data :is(th, td) { background: none; color: var(--text); border-color: var(--line); }
+[data-theme='dark'] .ltip { background: #263041; color: var(--text); border-color: var(--line-strong); }
+[data-theme='dark'] .lgrid { stroke: var(--line); }
+[data-theme='dark'] .ltick { fill: var(--muted); }
+[data-theme='dark'] .lcross { stroke: var(--muted); }
