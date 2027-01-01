@@ -14,7 +14,7 @@ import { APPROVAL_STATES, FINDING_STATES, SEVERITIES, approvalOf, lastCompleted 
 import { INCIDENT_STATES, recentIncidents, sharedAmong } from '../core/supplierlife.js';
 import { EXIT_PLANS, TIERS, byTier, contractState, supplierGaps } from '../core/suppliers.js';
 import { worksheets } from '../core/worksheets.js';
-import { brandText, renderReport, sanitizeBranding, wordFont } from './report.js';
+import { brandText, madeWith, renderReport, sanitizeBranding, wordFont } from './report.js';
 import { docxFromHtml, DOCX_TYPE } from './docx.js';
 import { workbook, XLSX_TYPE } from './xlsxwrite.js';
 
@@ -163,13 +163,15 @@ export async function makeDocument(job) {
   const { options } = job;
   const t = makeT(options.lang);
   const b = sanitizeBranding(job.branding);
-  if (job.format === 'soa') return { body: workbook(options.compliance.map((f) => applicabilitySheet(f, options.tests ?? {}, t)), { primary: b.primaryColor, dateFormat: dateFormat(options.lang) }), type: XLSX_TYPE };
-  if (job.format === 'xlsx') return { body: workbook(registerSheets(job, t), { primary: b.primaryColor, dateFormat: dateFormat(options.lang) }), type: XLSX_TYPE };
+  const made = madeWith(b, t);
+  const look = { primary: b.primaryColor, dateFormat: dateFormat(options.lang), made: made?.text };
+  if (job.format === 'soa') return { body: workbook(options.compliance.map((f) => applicabilitySheet(f, options.tests ?? {}, t)), look), type: XLSX_TYPE };
+  if (job.format === 'xlsx') return { body: workbook(registerSheets(job, t), look), type: XLSX_TYPE };
   const html = await renderReport({ ...job, options: { ...options, mapText: job.format === 'docx' } });
   if (job.format !== 'docx') return { body: html, type: 'text/html; charset=utf-8' };
   const title = `${options.title || brandText(b, 'reportTitle', t)} — ${job.register.name}`;
   const footer = [brandText(b, 'classification', t), brandText(b, 'orgName', t), b.footer].filter(Boolean).join(' · ');
-  return { body: docxFromHtml(html, { title, lang: options.lang, primary: b.primaryColor, accent: b.accentColor, font: wordFont(b.font), footer }), type: DOCX_TYPE };
+  return { body: docxFromHtml(html, { title, lang: options.lang, primary: b.primaryColor, accent: b.accentColor, font: wordFont(b.font), footer, made }), type: DOCX_TYPE };
 }
 
 const LONG = 80; // risks from which a document is made beside the server
