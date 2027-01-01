@@ -117,6 +117,8 @@ export function systemRoutes(router, ctx) {
       else if (p.type === 'saml') outbound.push({ purpose: t('Single sign-on ({name}) — browsers are redirected there to sign in; the server itself does not connect', { name: p.name }), url: p.config.ssoUrl });
       else outbound.push({ purpose: t('Single sign-on ({name}) — server fetches keys and tokens; browsers are redirected there to sign in', { name: p.name }), url: p.config.issuer });
     }
+    const hub = ctx.hub.get();
+    if (hub) outbound.push({ purpose: t('GRC Hub ({name}) — receives the registers people send to it', { name: hub.organisation?.name ?? '' }), url: hub.url });
     for (const s of store.listAssetSources().filter((x) => x.enabled)) {
       const purpose = t('Asset platform ({name}) — CYPHER-Risk reads assets from it', { name: s.name });
       for (const url of [s.config.url, ...(connectorById.get(s.kind)?.extraHosts ?? [])]) outbound.push({ purpose, url });
@@ -270,17 +272,20 @@ export function systemRoutes(router, ctx) {
   const docLang = (req, auth, url) => normalizeLang(url.searchParams.get('lang')) ?? ctx.lang(req, auth);
   /** What a document is made from: the register as it stands, or one of its frozen versions (?version=). */
   function documentJob({ req, params, auth, url }, format) {
-    const lang = docLang(req, auth, url);
-    const t = makeT(lang);
     const id = url.searchParams.get('version');
     const { reg } = ctx.registerAccess(auth, params.id, 'viewer');
     const v = id ? ctx.loadVersion(auth, id, reg.id).v : null;
+    return ctx.documentJob(reg, v, { format, lang: docLang(req, auth, url), maps: url.searchParams.get('maps') !== '0', original: url.searchParams.get('texts') === 'original' });
+  }
+  /** `assets`: false leaves out the asset register, which is always shown as it is today. */
+  ctx.documentJob = (reg, v, { format, lang, maps = true, original = false, assets = true }) => {
+    const t = makeT(lang);
     const source = v ? { ...reg, ...v.doc.register, methodology: v.doc.methodology, asset_register_id: reg.asset_register_id } : reg;
     const register = ctx.localizeRegister(source, lang);
-    const other = url.searchParams.get('texts') === 'original' ? null : lang;
+    const other = original ? null : lang;
     const risks = (v ? v.doc.risks : store.listRisks(reg.id)).map((r) => ctx.localizeRisk(inLanguage(r, other), register.methodology));
     const answers = answersOf(v ? v.doc.compliance ?? [] : store.listCompliance(reg.id));
-    const view = reg.asset_register_id ? assetRegisterView(store, reg.asset_register_id) : null;
+    const view = assets && reg.asset_register_id ? assetRegisterView(store, reg.asset_register_id) : null;
     const used = new Set(risks.flatMap((r) => r.asset_ids ?? []));
     const inUse = view?.assets.filter((a) => a.status !== 'retired') ?? [];
     return {
@@ -290,7 +295,7 @@ export function systemRoutes(router, ctx) {
       branding: store.getSetting('branding', DEFAULT_BRANDING),
       options: {
         lang,
-        includeMaps: url.searchParams.get('maps') !== '0',
+        includeMaps: maps,
         currency: comparison().currency,
         asOf: v ? { name: v.name, at: v.created_at, sha256: v.sha256 } : null,
         compliance: (register.config?.frameworks ?? []).map((x) => frameworkById.get(x)).filter(Boolean).map((f) => complianceOf(localFramework(f, lang), answers, risks, t)),
@@ -307,7 +312,7 @@ export function systemRoutes(router, ctx) {
           : null,
       },
     };
-  }
+  };
   const CSP = "default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'";
 
   router.get('/api/registers/:id/export', async (call) => {

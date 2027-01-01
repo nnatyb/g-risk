@@ -4,6 +4,7 @@
 import crypto from 'node:crypto';
 import { newToken, sha256b64url } from './crypto.js';
 import { L, N_ } from '../../core/i18n.js';
+import { request } from '../outbound.js';
 
 // An error whose message is shown to people: `m` is English text or L(key, params), kept in e.msg for translation.
 const userError = (m) => Object.assign(new Error(String(m)), { msg: m });
@@ -56,27 +57,29 @@ export const OIDC_PRESETS = {
 const discoveryCache = new Map();
 const jwksCache = new Map();
 
-async function getJson(url, init) {
+// `cert`: the certificate an administrator approved for this service alone, when computers do not trust it by themselves.
+async function getJson(url, init, cert = null) {
+  if (cert) return (await request(url, { ...init, body: init?.body ? String(init.body) : null, cert, timeout: 15000 })).json;
   const res = await fetch(url, { ...init, signal: AbortSignal.timeout(15000) });
   const text = await res.text();
   if (!res.ok) throw userError(L('{host} answered HTTP {status}: {text}', { host: new URL(url).host, status: res.status, text: text.slice(0, 300) }));
   return JSON.parse(text);
 }
 
-export async function discover(issuer) {
+export async function discover(issuer, cert = null) {
   const key = issuer.replace(/\/+$/, '');
   const hit = discoveryCache.get(key);
   if (hit && hit.at > Date.now() - 3600_000) return hit.doc;
-  const doc = await getJson(`${key}/.well-known/openid-configuration`);
+  const doc = await getJson(`${key}/.well-known/openid-configuration`, undefined, cert);
   if (doc.issuer?.replace(/\/+$/, '') !== key) throw userError(L('Issuer mismatch: the provider calls itself "{issuer}"', { issuer: doc.issuer }));
   discoveryCache.set(key, { doc, at: Date.now() });
   return doc;
 }
 
-async function getKey(jwksUri, kid, force = false) {
+async function getKey(jwksUri, kid, force = false, cert = null) {
   let entry = jwksCache.get(jwksUri);
   if (!entry || force || entry.at < Date.now() - 3600_000) {
-    entry = { keys: (await getJson(jwksUri)).keys ?? [], at: Date.now() };
+    entry = { keys: (await getJson(jwksUri, undefined, cert)).keys ?? [], at: Date.now() };
     jwksCache.set(jwksUri, entry);
   }
   return entry.keys.find((k) => k.kid === kid) ?? (kid ? null : entry.keys[0]);
@@ -92,15 +95,15 @@ const ALGS = {
   ES384: { hash: 'sha384', ec: true },
 };
 
-export async function verifyIdToken(idToken, { jwksUri, issuer, clientId, nonce, skewSec = 120 }) {
+export async function verifyIdToken(idToken, { jwksUri, issuer, clientId, nonce, skewSec = 120, cert = null }) {
   const parts = String(idToken).split('.');
   if (parts.length !== 3) throw userError(L('Malformed ID token'));
   const header = JSON.parse(Buffer.from(parts[0], 'base64url').toString());
   const claims = JSON.parse(Buffer.from(parts[1], 'base64url').toString());
   const alg = ALGS[header.alg];
   if (!alg) throw userError(L('Unsupported token algorithm {alg}', { alg: header.alg }));
-  let jwk = await getKey(jwksUri, header.kid);
-  if (!jwk) jwk = await getKey(jwksUri, header.kid, true); // keys may have rotated
+  let jwk = await getKey(jwksUri, header.kid, false, cert);
+  if (!jwk) jwk = await getKey(jwksUri, header.kid, true, cert); // keys may have rotated
   if (!jwk) throw userError(L('Signing key not found at the provider'));
   const key = crypto.createPublicKey({ key: jwk, format: 'jwk' });
   const opts = { key };
@@ -129,7 +132,7 @@ function sweep() {
 export async function startLogin(provider, redirectUri, returnTo = '/', browser = '') {
   sweep();
   const cfg = provider.config;
-  const meta = await discover(cfg.issuer);
+  const meta = await discover(cfg.issuer, cfg.cert);
   const state = newToken();
   const nonce = newToken();
   const verifier = newToken();
@@ -161,7 +164,7 @@ export function takeFlow(state, browser = '') {
 
 export async function finishLogin(provider, flow, code, redirectUri) {
   const cfg = provider.config;
-  const meta = await discover(cfg.issuer);
+  const meta = await discover(cfg.issuer, cfg.cert);
   const form = new URLSearchParams({ grant_type: 'authorization_code', code, redirect_uri: redirectUri, code_verifier: flow.verifier, client_id: cfg.clientId });
   const headers = { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' };
   if (cfg.tokenAuthMethod === 'client_secret_basic') {
@@ -169,9 +172,9 @@ export async function finishLogin(provider, flow, code, redirectUri) {
   } else if (cfg.clientSecret) {
     form.set('client_secret', cfg.clientSecret);
   }
-  const tokens = await getJson(meta.token_endpoint, { method: 'POST', headers, body: form });
+  const tokens = await getJson(meta.token_endpoint, { method: 'POST', headers, body: form }, cfg.cert);
   if (!tokens.id_token) throw userError(L('The provider did not return an ID token'));
-  const claims = await verifyIdToken(tokens.id_token, { jwksUri: meta.jwks_uri, issuer: meta.issuer, clientId: cfg.clientId, nonce: flow.nonce });
+  const claims = await verifyIdToken(tokens.id_token, { jwksUri: meta.jwks_uri, issuer: meta.issuer, clientId: cfg.clientId, nonce: flow.nonce, cert: cfg.cert });
   const c = { username: 'preferred_username', email: 'email', name: 'name', groups: 'groups', ...(cfg.claims ?? {}) };
   const pick = (k) => (c[k] ? claims[c[k]] : undefined);
   let groups = pick('groups') ?? [];
@@ -190,6 +193,6 @@ export async function finishLogin(provider, flow, code, redirectUri) {
 }
 
 export async function oidcTest(cfg) {
-  const meta = await discover(cfg.issuer);
+  const meta = await discover(cfg.issuer, cfg.cert);
   return { ok: true, message: L('Discovered {issuer}. Sign-in endpoint: {host}', { issuer: meta.issuer, host: new URL(meta.authorization_endpoint).host }) };
 }

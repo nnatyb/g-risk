@@ -38,6 +38,8 @@ import { DailyBackup } from './src/server/backup.js';
 import { AssetSync } from './src/server/assetsync.js';
 import { Forwarder } from './src/server/siem.js';
 import { integrationRoutes } from './src/server/routes/integrations.js';
+import { HubLink, REPORTS, VISUALS } from './src/server/hub.js';
+import { hubRoutes } from './src/server/routes/hub.js';
 import { loadLibraries } from './src/server/libraries.js';
 import { complianceRoutes } from './src/server/routes/compliance.js';
 import { supplierRoutes } from './src/server/routes/suppliers.js';
@@ -322,6 +324,8 @@ workshopRoutes(router, ctx);
 ctx.sync = new AssetSync({ store, events, notifier: ctx.notifier, vulns: ctx.vulns, lang: () => normalizeLang(orgDefaultLang()) ?? DEFAULT_LANG });
 ctx.siem = new Forwarder({ store, notifier: ctx.notifier, events, dataDir: config.dataDir, version: PKG.version });
 integrationRoutes(router, ctx);
+ctx.hub = new HubLink({ store, notifier: ctx.notifier, version: PKG.version, instance: ctx.siem.instance, baseUrl: defaultBaseUrl, lang: () => normalizeLang(orgDefaultLang()) ?? DEFAULT_LANG, localizeMethod: (m, lang) => ctx.localizeMethod(m, lang) });
+hubRoutes(router, ctx);
 
 // Every event of the log carries the address of the person whose request caused it. Once the request has done its
 // work, the event log pages that are open and the log servers are told.
@@ -397,7 +401,20 @@ const STATIC_ROOTS = [
 ];
 const APP_CSP = "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
 
+// The visuals and reports the GRC Hub shows in a frame: the only page another site may frame, and only that Hub.
+const EMBED = /^\/embed\/v1\/(report\/)?([a-z]+)$/;
+function serveEmbed(res, pathname) {
+  const [, report, name] = EMBED.exec(pathname) ?? [];
+  const origin = ctx.hub.origin();
+  if (!origin || !(report ? REPORTS : VISUALS).includes(name)) return send(res, 404, 'Not found');
+  const { 'x-frame-options': never, ...headers } = SECURITY_HEADERS;
+  const page = fs.readFileSync(path.join(ROOT, 'public', 'embed.html'), 'utf8').replace('data-hub=""', `data-hub="${origin.replace(/[^\w.:/[\]-]/g, '')}"`);
+  res.writeHead(200, { 'content-type': MIME['.html'], 'cache-control': 'no-store', 'content-security-policy': APP_CSP.replace("frame-ancestors 'none'", `frame-ancestors ${origin}`).replace("form-action 'self'", "form-action 'none'"), ...headers });
+  res.end(page);
+}
+
 function serveStatic(res, pathname) {
+  if (pathname.startsWith('/embed/')) return serveEmbed(res, pathname);
   for (const [prefix, dir] of STATIC_ROOTS) {
     if (!pathname.startsWith(prefix)) continue;
     let rel;
@@ -528,6 +545,7 @@ setInterval(hourly, 3600_000).unref();
 care.start([() => store.purgeSessions(), () => ctx.snapshotAll(), () => ctx.endAcceptances(), hourly]);
 ctx.sync.start();
 ctx.siem.start();
+ctx.hub.start();
 
 server.on('error', (e) => {
   stopWith({ EADDRINUSE: 'portUsed', EACCES: 'portDenied', EADDRNOTAVAIL: 'address', ENOTFOUND: 'address' }[e.code] ?? 'unexpected', { detail: e.message });

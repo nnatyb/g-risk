@@ -7,12 +7,13 @@ import { mapInto } from '../lib/widgets.js';
 import { t } from '../lib/i18n.js';
 import { integrationsPage } from './integrations.js';
 import { eventsPage, siemPage } from './events.js';
+import { hubPage } from './hub.js';
 import { comparisonPage } from './comparison.js';
 import { allTokensCard } from './api.js';
 import { TOKEN_MODES } from '/core/api-doc.js';
 import { N_ } from '/core/i18n.js';
 
-const TITLES = { users: N_('People & groups'), providers: N_('Sign-in & directories'), access: N_('Access map'), branding: N_('Branding'), comparison: N_('Currency & comparison'), ai: N_('AI assistant'), mail: N_('Email notifications'), integrations: N_('Integrations'), events: N_('Event log'), siem: N_('Log servers (SIEM)'), system: N_('System & requirements') };
+const TITLES = { users: N_('People & groups'), providers: N_('Sign-in & directories'), access: N_('Access map'), branding: N_('Branding'), comparison: N_('Currency & comparison'), ai: N_('AI assistant'), mail: N_('Email notifications'), integrations: N_('Integrations'), events: N_('Event log'), siem: N_('Log servers (SIEM)'), hub: N_('GRC Hub'), system: N_('System & requirements') };
 const ROLE_LABEL = { admin: N_('Administrator'), manager: N_('Risk manager'), member: N_('Member'), auditor: N_('Auditor') };
 const SOURCE = (s) => (s === 'local' ? t('Local') : s.startsWith('ldap') ? t('Directory (LDAP)') : t('Single sign-on'));
 
@@ -20,7 +21,7 @@ export async function renderAdmin(view, [tab = 'users'], query = {}) {
   if (!state.me.isAdmin) throw Object.assign(new Error(t('Administrators only')), { status: 403 });
   if (!Object.hasOwn(TITLES, tab)) tab = 'users';
   setCrumbs([{ label: t('Administration') }, { label: t(TITLES[tab]) }]);
-  const own = { integrations: integrationsPage, events: eventsPage, siem: siemPage, comparison: comparisonPage }[tab];
+  const own = { integrations: integrationsPage, events: eventsPage, siem: siemPage, hub: hubPage, comparison: comparisonPage }[tab];
   if (own) return own(view, query);
   const meta = await api.get('/api/admin/meta');
   await { users, providers, access, branding, ai, mail, system }[tab](view, meta);

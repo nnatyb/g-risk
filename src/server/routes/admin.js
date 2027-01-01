@@ -96,6 +96,8 @@ export function cleanProviderConfig(type, input, previous = {}) {
     scopes: str(input.scopes, 300) || 'openid profile email',
     prompt: ['login', 'select_account', 'consent', ''].includes(input.prompt) ? input.prompt : '',
     domainHint: str(input.domainHint, 200),
+    // Accepted by an administrator for the GRC Hub (see hub.js); never taken from what was sent here.
+    ...(previous.cert && previous.issuer === issuer ? { cert: previous.cert } : {}),
     claims: {
       username: str(input.claims?.username, 60) || 'preferred_username',
       email: str(input.claims?.email, 60) || 'email',

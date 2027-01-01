@@ -3,15 +3,18 @@
 // for that server alone. Redirections are refused: they could carry a password to another server.
 import http from 'node:http';
 import https from 'node:https';
+import tls from 'node:tls';
+import crypto from 'node:crypto';
 import { L } from '../core/i18n.js';
 import { APP_NAME } from '../core/app.js';
 
 /** A failed call, with a message to show to the administrator. `status` is the HTTP answer, if there was one. */
 export class OutboundError extends Error {
-  constructor(msg, { status = 0, body = '', retryAfter = 0 } = {}) {
+  constructor(msg, { status = 0, body = '', retryAfter = 0, untrusted = false } = {}) {
     super(String(msg));
     this.msg = msg;
     this.status = status;
+    this.untrusted = untrusted; // the certificate is the problem
     this.body = body;
     this.retryAfter = retryAfter;
   }
@@ -30,15 +33,16 @@ const REASONS = {
 /** A network error in plain words. */
 export function networkError(e, host) {
   if (e instanceof OutboundError) return e;
-  if (/CERT|SELF_SIGNED|UNABLE_TO_VERIFY|ISSUER/.test(e.code ?? '')) return new OutboundError(L('The certificate of {host} is not trusted ({code}). Use a trusted certificate, or untick the certificate check for an internal server.', { host, code: e.code }));
+  if (/CERT|SELF_SIGNED|UNABLE_TO_VERIFY|ISSUER/.test(e.code ?? '')) return new OutboundError(L('The certificate of {host} is not trusted ({code}). Use a trusted certificate, or untick the certificate check for an internal server.', { host, code: e.code }), { untrusted: true });
   return new OutboundError(REASONS[e.code]?.(host) ?? L('The connection to {host} failed: {error}', { host, error: e.code ?? e.message }));
 }
 
 /**
  * One HTTP call. Resolves { status, headers, text, json } for a 2xx answer, rejects with OutboundError otherwise.
- * `ok` lists other accepted status codes.
+ * `ok` lists other accepted status codes. `cert`: the one certificate to accept (PEM), as shown by serverCertificate
+ * and approved by an administrator, whatever its name or who signed it.
  */
-export function request(url, { method = 'GET', headers = {}, body = null, timeout = 30000, verifyCert = true, maxBytes = 60_000_000, ok = [] } = {}) {
+export function request(url, { method = 'GET', headers = {}, body = null, timeout = 30000, verifyCert = true, cert = null, maxBytes = 60_000_000, ok = [] } = {}) {
   return new Promise((resolve, reject) => {
     let u;
     try {
@@ -51,7 +55,7 @@ export function request(url, { method = 'GET', headers = {}, body = null, timeou
     const mod = u.protocol === 'https:' ? https : http;
     const req = mod.request(
       u,
-      { method, headers: { accept: 'application/json', 'user-agent': APP_NAME, ...headers, ...(data ? { 'content-length': data.length } : {}) }, ...(mod === https ? { rejectUnauthorized: verifyCert } : {}) },
+      { method, headers: { accept: 'application/json', 'user-agent': APP_NAME, ...headers, ...(data ? { 'content-length': data.length } : {}) }, ...(mod === https ? cert ? { ca: [cert], allowPartialTrustChain: true, checkServerIdentity: () => undefined } : { rejectUnauthorized: verifyCert } : {}) },
       (res) => {
         const chunks = [];
         let size = 0;
@@ -96,6 +100,21 @@ export function request(url, { method = 'GET', headers = {}, body = null, timeou
       reject(networkError(e, u.host));
     });
     req.end(data ?? undefined);
+  });
+}
+
+/** The certificate a server shows, so that an administrator can compare its fingerprint before accepting it. */
+export function serverCertificate(url, timeout = 15000) {
+  const u = new URL(url);
+  return new Promise((resolve, reject) => {
+    const s = tls.connect({ host: u.hostname.replace(/^\[|\]$/g, ''), port: Number(u.port) || 443, servername: /^[\d.]+$|:/.test(u.hostname) ? undefined : u.hostname, rejectUnauthorized: false });
+    s.setTimeout(timeout, () => s.destroy(Object.assign(new Error('timeout'), { code: 'ETIMEDOUT' })));
+    s.once('error', (e) => reject(networkError(e, u.host)));
+    s.once('secureConnect', () => {
+      const x = new crypto.X509Certificate(s.getPeerCertificate().raw);
+      s.destroy();
+      resolve({ pem: x.toString(), fingerprint: x.fingerprint256, subject: x.subject.replace(/\n/g, ', ').slice(0, 300), until: new Date(x.validTo).toISOString() });
+    });
   });
 }
 
