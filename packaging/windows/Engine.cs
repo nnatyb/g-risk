@@ -228,8 +228,12 @@ namespace CypherRisk
         {
             if (!Known.Secure) return null;
             Ran r = Manage(o.Dir, "certificate", "--json");
+#if TESTHOOKS
+            if (Fail("certificate")) r.Code = 1;
+#endif
+            if (r.Code != 0) throw new Exception("the certificate could not be read"); // not the same as "there is none": trust stays
             string der = Known.Json(r.Out, "der");
-            if (r.Code != 0 || string.IsNullOrEmpty(der)) return null;
+            if (string.IsNullOrEmpty(der)) return null;
             X509Certificate2 c = new X509Certificate2(Convert.FromBase64String(der));
             // It must only be able to stand for this server, never to vouch for another certificate.
             bool end = false, server = false;

@@ -242,6 +242,9 @@ const tests = {
     fs.writeFileSync(path.join(c.root, 'trusted', `${'A'.repeat(40)}.cer`), 'someone else trusts this');
     assert.equal(await c.setup(NOW, []), 0, 'a repair keeps it');
     assert.deepEqual(trusted(), [first, 'A'.repeat(40)].sort());
+    // The setup cannot read the certificate this once: trust that was given stays.
+    assert.equal(await c.setup(NOW, [], { fail: 'certificate' }), 0, c.log);
+    assert.deepEqual(trusted(), [first, 'A'.repeat(40)].sort());
     assert.equal(await c.setup(NOW, ['/mode=shared', '/name=risk.example.com', `/port=${port}`]), 0, c.log);
     assert.notEqual(used(), first);
     assert.deepEqual(trusted(), [used(), 'A'.repeat(40)].sort(), 'the new certificate instead of the earlier one');

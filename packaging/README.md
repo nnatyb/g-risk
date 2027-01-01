@@ -13,7 +13,7 @@ Files go to `dist/installers`, with `SHA256SUMS.txt`. The first build downloads 
 
 ## Tests
 
-- `node packaging/build.mjs windows --test --out build/t`, the same with `CYPHER_RISK_BUILD_VERSION=90.0.0 --out build/t/next`, and with `CYPHER_RISK_BUILD_VERSION=91.0.0 CYPHER_RISK_BUILD_BROKEN=1 --out build/t/broken`, then `node packaging/test/windows.mjs build/t`. This runs the setup logic in temporary folders: nothing is installed.
+- `node packaging/build.mjs windows --test --out build/t`, the same with `CYPHER_RISK_BUILD_VERSION=90.0.0 --out build/t/next`, and with `CYPHER_RISK_BUILD_VERSION=91.0.0 CYPHER_RISK_BUILD_BROKEN=1 --out build/t/broken`, then `node packaging/test/windows.mjs build/t`. This runs the setup logic in temporary folders: nothing is installed. The test copies do listen on the network for a moment, so Windows Firewall may ask, and keep a rule for each.
 - `packaging/test/real.mjs` really installs, updates and removes CYPHER-Risk. It refuses to run outside a test computer.
 - `.github/workflows/installers.yml` does both halves of this on real Windows, Linux and Mac computers, x64 and Arm.
 
