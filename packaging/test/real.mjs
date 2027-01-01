@@ -25,8 +25,9 @@ const HOME = win ? 'C:\\ProgramData\\CYPHER-Risk' : mac ? '/Library/Application 
 const PROGRAM = win ? 'C:\\Program Files\\CYPHER-Risk' : mac ? `${HOME}/program` : '/usr/lib/cypher-risk';
 const U = 'http://localhost:4380';
 let cookie = '';
+// A new connection each time: this script is blocked while a package installs, and would not see that the stopped version closed the old one.
 const call = async (p, body) => {
-  const r = await fetch(U + p, { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', 'x-cypher-risk': '1', cookie }, body: body && JSON.stringify(body) });
+  const r = await fetch(U + p, { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', 'x-cypher-risk': '1', cookie, connection: 'close' }, body: body && JSON.stringify(body) });
   const c = r.headers.getSetCookie().map((x) => x.split(';')[0]).join('; ');
   if (c) cookie = c;
   assert.ok(r.ok, `${p}: ${r.status}`);
@@ -66,7 +67,7 @@ try {
   process.kill(Number(before), 'SIGKILL');
   for (let i = 0; i < 60; i++) {
     await new Promise((r) => { setTimeout(r, 1000); });
-    if (listening() !== before && (await fetch(`${U}/api/health`).catch(() => null))?.ok) break;
+    if (listening() !== before && (await fetch(`${U}/api/health`, { headers: { connection: 'close' } }).catch(() => null))?.ok) break;
   }
   assert.notEqual(listening(), before);
   await same(version);
