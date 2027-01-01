@@ -40,9 +40,9 @@ jobs:
         if: matrix.arch == 'x64'
         shell: bash
         run: |
-          node packaging/build.mjs windows --test --out build/t
-          CYPHER_RISK_BUILD_VERSION=90.0.0 node packaging/build.mjs windows --test --out build/t/next
-          CYPHER_RISK_BUILD_VERSION=91.0.0 CYPHER_RISK_BUILD_BROKEN=1 node packaging/build.mjs windows --test --out build/t/broken
+          node packaging/build.mjs windows --test --arch x64 --out build/t
+          CYPHER_RISK_BUILD_VERSION=90.0.0 node packaging/build.mjs windows --test --arch x64 --out build/t/next
+          CYPHER_RISK_BUILD_VERSION=91.0.0 CYPHER_RISK_BUILD_BROKEN=1 node packaging/build.mjs windows --test --arch x64 --out build/t/broken
           node packaging/test/windows.mjs build/t
       - name: Try the real setup on this computer
         run: node packaging/test/real.mjs
