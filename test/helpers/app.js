@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { freePort } from './port.js';
+import { untilUp } from './up.js';
 
 const ROOT = path.resolve(import.meta.dirname, '..', '..');
 export const password = () => `Aa1!${randomBytes(16).toString('hex')}`;
@@ -22,12 +23,7 @@ export async function startApp(prepare) {
     if (proc.exitCode === null && proc.kill()) await gone;
     fs.rmSync(dataDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   };
-  let up = false;
-  for (let i = 0; i < 100 && !up; i++) {
-    up = await fetch(`${base}/api/health`).then((r) => r.ok, () => false);
-    if (!up) await new Promise((r) => setTimeout(r, 100));
-  }
-  assert.ok(up, 'server did not start');
+  await untilUp(base, proc);
   const session = () => {
     let cookie = '';
     return async (method, url, body, headers = {}) => {

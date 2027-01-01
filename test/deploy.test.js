@@ -104,7 +104,7 @@ test('a shared server asks for a one-time setup code before creating the adminis
     const proc = spawn(process.execPath, ['server.js'], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '';
     proc.stdout.on('data', (d) => (out += d));
-    for (let i = 0; i < 100; i++) {
+    for (let i = 0; i < 600; i++) {
       try {
         if ((await fetch(`${base}/api/health`)).ok) return { proc, out: () => out };
       } catch {

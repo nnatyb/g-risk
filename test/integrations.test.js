@@ -11,6 +11,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { freePort } from './helpers/port.js';
+import { untilUp } from './helpers/up.js';
 import { withSource, guessType, text } from '../src/server/connectors.js';
 import { CONNECTORS, fieldApplies } from '../src/core/connectors.js';
 import { LOG_TARGETS, EVENT_ACTIONS, classify, changesBetween } from '../src/core/eventlog.js';
@@ -255,7 +256,7 @@ const until = async (fn, what, ms = 15000) => {
 };
 async function start() {
   child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'server.js'], { cwd: ROOT, env: { ...process.env, CYPHER_RISK_PORT: port, CYPHER_RISK_HOST: '127.0.0.1', CYPHER_RISK_DATA: dataDir, CYPHER_RISK_LOG: '', CYPHER_RISK_PUBLIC_URL: '' }, stdio: 'ignore' });
-  await until(() => fetch(`${base}/api/health`).then((r) => r.ok, () => false), 'start');
+  await untilUp(base, child);
 }
 const stop = () => new Promise((r) => (child.once('exit', r), child.kill()));
 
