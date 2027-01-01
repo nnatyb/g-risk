@@ -117,6 +117,8 @@ try {
   console.log('\nAll steps passed');
 } catch (e) {
   console.error(`\nFAILED: ${e.stack}`);
+  if (e.cause) console.error('because:', e.cause);
+  if (process.platform === 'linux') for (const a of [['systemctl', 'status', 'cypher-risk', '--no-pager', '-l'], ['journalctl', '-u', 'cypher-risk', '--no-pager', '-n', '60']]) sh(...a);
   for (const f of [path.join(HOME, 'logs', 'install.log'), path.join(HOME, 'logs', 'service.log'), '/var/log/cypher-risk/install.log', '/Library/Logs/CYPHER-Risk/install.log', '/Library/Logs/CYPHER-Risk/service.log']) if (fs.existsSync(f)) console.error(`--- ${f}\n${fs.readFileSync(f, 'utf8').slice(-6000)}`);
   process.exit(1);
 }
