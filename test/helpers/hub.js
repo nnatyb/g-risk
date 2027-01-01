@@ -4,12 +4,13 @@ import crypto from 'node:crypto';
 import http from 'node:http';
 import https from 'node:https';
 import { testCertificate } from './cert.js';
+import { freePort } from './port.js';
 
 const b64 = (x) => Buffer.from(typeof x === 'string' ? x : JSON.stringify(x)).toString('base64url');
 const mac = (key, text) => crypto.createHmac('sha256', key).update(text).digest();
 
 /** options: { tls, port }. state: what it stored, and switches for the tests. */
-export async function startHub({ tls = false, port = 0 } = {}) {
+export async function startHub({ tls = false, port } = {}) {
   const cert = tls ? testCertificate('Stand-in GRC Hub') : null;
   const signer = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' });
   const state = { keys: new Map(), active: null, installation: null, registers: new Map(), risks: new Map(), seen: new Set(), log: [], wants: { riskList: true, actions: true }, signIn: null, organisation: { id: 'org-1', name: 'Example SA' }, person: null, answer: null, pages: new Map(), source: null };
@@ -87,7 +88,7 @@ export async function startHub({ tls = false, port = 0 } = {}) {
 
   const server = tls ? https.createServer({ key: cert.privateKey.export({ type: 'pkcs8', format: 'pem' }), cert: cert.pem }, handle) : http.createServer(handle);
   const listen = (p) => new Promise((resolve, reject) => server.once('error', reject).listen(p, '127.0.0.1', resolve));
-  await listen(port);
+  await listen(port ?? (await freePort())); // a port the Hub can take again after an outage
   const at = server.address().port;
   const hub = {
     state,
