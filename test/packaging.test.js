@@ -1,6 +1,7 @@
 // The parts of the installers that can be checked everywhere. The setups themselves: packaging/test.
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -10,7 +11,9 @@ import { fileURLToPath } from 'node:url';
 import { gzip, tar, untar } from '../packaging/lib/archives.mjs';
 import { minimumMacOS } from '../packaging/mac/build.mjs';
 import { PROBLEMS } from '../src/server/startup.js';
+import { temporaryCertificate } from '../scripts/manage.mjs';
 import { openDatabase } from '../src/server/db.js';
+import { createSelfSignedCertificate } from '../src/server/selfsigned.js';
 import { gunzipSync } from 'node:zlib';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -30,8 +33,35 @@ test('an archive gives back what was put in it, long paths and accents included'
   }
 });
 
+test('the setup is told which certificate to trust: the temporary one in use, never another', async (t) => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'trust-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const set = (lines) => fs.writeFileSync(path.join(home, 'cypher-risk.env'), lines.join('\n'));
+  const der = (pem) => new crypto.X509Certificate(pem).raw.toString('base64');
+  fs.mkdirSync(path.join(home, 'certs'));
+  fs.mkdirSync(path.join(home, 'data', 'certificate'), { recursive: true });
+  const write = (dir, name, made) => { fs.writeFileSync(path.join(home, dir, `${name}.crt`), made.cert); fs.writeFileSync(path.join(home, dir, `${name}.key`), made.key); };
+  const names = ['risk.corp.test', 'localhost'];
+  const made = createSelfSignedCertificate({ names, days: 20 });
+  write('certs', 'a', made);
+  set(['CYPHER_RISK_DATA=./data']);
+  assert.equal(temporaryCertificate(home), null, 'no HTTPS');
+  set(['CYPHER_RISK_DATA=./data', 'CYPHER_RISK_TLS_CERT=./certs/a.crt', 'CYPHER_RISK_TLS_KEY=./certs/a.key']);
+  assert.equal(temporaryCertificate(home).der, der(made.cert));
+  // The service may write its renewed certificate, but not one for other names.
+  write('data/certificate', 'server', createSelfSignedCertificate({ names: ['bank.example'] }));
+  assert.equal(temporaryCertificate(home).der, der(made.cert));
+  const renewed = createSelfSignedCertificate({ names });
+  write('data/certificate', 'server', renewed);
+  assert.equal(temporaryCertificate(home).der, der(renewed.cert));
+  const out = JSON.parse(execFileSync(process.execPath, [path.join(ROOT, 'scripts', 'manage.mjs'), 'certificate', '--home', home, '--json'], { encoding: 'utf8' }));
+  assert.equal(out.der, der(renewed.cert));
+  set(['CYPHER_RISK_TLS_PFX=./certs/theirs.pfx']);
+  assert.equal(temporaryCertificate(home), null, 'a .pfx file comes from the organization');
+});
+
 test('every error code is explained in both installation guides', () => {
-  const codes = [...Object.values(PROBLEMS).map((p) => p.code), ...Array.from({ length: 23 }, (_, i) => `CR-${501 + i}`)];
+  const codes = [...Object.values(PROBLEMS).map((p) => p.code), ...Array.from({ length: 24 }, (_, i) => `CR-${501 + i}`)];
   for (const guide of ['docs/INSTALL.md', 'docs/fr/INSTALL.md']) {
     const text = read(guide);
     assert.deepEqual(codes.filter((c) => !text.includes(c)), [], guide);

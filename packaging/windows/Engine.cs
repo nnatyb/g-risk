@@ -9,6 +9,7 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Security.AccessControl;
 using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using System.Security.Principal;
 using System.ServiceProcess;
 using System.Text;
@@ -34,7 +35,7 @@ namespace CypherRisk
         public string Dir, Name = "", Https = "selfsigned", Pfx = "", PfxPassword = "", Import = "", Linux = "", LogFile;
         public string Mode; // personal | shared | null: keep the present settings
         public int Port;    // 0: 4380 (443 when shared), or the next free one
-        public bool Silent, Desktop, Open = true, DeleteData;
+        public bool Silent, Desktop, Open = true, DeleteData, Trust;
     }
 
     class Earlier { public string Version, Dir; }
@@ -50,6 +51,7 @@ namespace CypherRisk
         public Action<int, string> Progress = delegate { };
         public volatile bool Cancelled;
         public string Url, SetupCode, Moved, MovedNote;
+        public bool CanTrust; // the temporary certificate is used, and this computer does not trust it yet
         public Engine(Options options) { o = options; }
 
         static string Info(string key)
@@ -174,6 +176,8 @@ namespace CypherRisk
                 throw new SetupError(516, L.T("A shared installation needs the name colleagues will type, for example risk.example.com.", "Une installation partagée demande le nom que taperont vos collègues, par exemple risques.exemple.fr."), SetupError.Safe, L.T("Give a name made of letters, digits, dots and hyphens (option /name=…).", "Donnez un nom fait de lettres, chiffres, points et tirets (option /name=…)."));
             if (o.Mode == "shared" && o.Https == "pfx" && !File.Exists(o.Pfx))
                 throw new SetupError(516, L.T("The certificate file was not found: ", "Le fichier du certificat est introuvable : ") + o.Pfx, SetupError.Safe, L.T("Choose the .pfx file again.", "Choisissez de nouveau le fichier .pfx."));
+            if (o.Trust && (o.Mode == "personal" || (o.Mode == "shared" && o.Https == "pfx")))
+                throw new SetupError(516, L.T("There is no temporary certificate to trust.", "Il n’y a pas de certificat provisoire à approuver."), SetupError.Safe, L.T("Use /trust with /mode=shared /https=selfsigned only.", "N’utilisez /trust qu’avec /mode=shared /https=selfsigned."));
         }
         public void CheckFolder(Earlier now)
         {
@@ -212,6 +216,81 @@ namespace CypherRisk
             if (chosen || free == 0) throw new SetupError(505, L.T("Port " + o.Port + " is used by another program.", "Le port " + o.Port + " est utilisé par un autre programme."), SetupError.Safe, free == 0 ? L.T("Choose another port.", "Choisissez un autre port.") : L.T("Choose another port, for example " + free + ", which is free.", "Choisissez un autre port, par exemple le " + free + ", qui est libre."));
             Log("port " + o.Port + " is used, taking " + free);
             o.Port = free;
+        }
+
+        // ---------- trust in the temporary certificate, on this computer ----------
+        // Browsers refuse it until then, and some give no way past: when another program uses the same computer name
+        // and asks for strict HTTPS (HSTS). Only what the setup added is ever removed: the list is in this file, which
+        // only administrators can write.
+        static string TrustFile { get { return Path.Combine(Places.Home, "trusted-certificates.txt"); } }
+        static List<string> Ours() { List<string> l = new List<string>(); if (File.Exists(TrustFile)) foreach (string s in File.ReadAllLines(TrustFile)) if (Regex.IsMatch(s, "^[0-9A-F]{40}$")) l.Add(s); return l; }
+        X509Certificate2 Temporary()
+        {
+            if (!Known.Secure) return null;
+            Ran r = Manage(o.Dir, "certificate", "--json");
+#if TESTHOOKS
+            if (Fail("certificate")) r.Code = 1;
+#endif
+            if (r.Code != 0) throw new Exception("the certificate could not be read"); // not the same as "there is none": trust stays
+            string der = Known.Json(r.Out, "der");
+            if (string.IsNullOrEmpty(der)) return null;
+            X509Certificate2 c = new X509Certificate2(Convert.FromBase64String(der));
+            // It must only be able to stand for this server, never to vouch for another certificate.
+            bool end = false, server = false;
+            foreach (X509Extension e in c.Extensions)
+            {
+                X509BasicConstraintsExtension b = e as X509BasicConstraintsExtension;
+                X509EnhancedKeyUsageExtension u = e as X509EnhancedKeyUsageExtension;
+                if (b != null) end = !b.CertificateAuthority;
+                if (u != null) server = u.EnhancedKeyUsages.Count == 1 && u.EnhancedKeyUsages[0].Value == "1.3.6.1.5.5.7.3.1";
+            }
+            if (end && server) return c;
+            Log("the certificate is not one to trust");
+            return null;
+        }
+        /// <summary>This computer trusts the temporary certificate from now on. False when it could not be done.</summary>
+        public bool Trust()
+        {
+            try
+            {
+                X509Certificate2 c = Temporary();
+                if (c == null) return false;
+                if (!Sys.Trusts(c))
+                {
+                    List<string> l = Ours();
+                    if (!l.Contains(c.Thumbprint)) l.Add(c.Thumbprint);
+                    File.WriteAllLines(TrustFile, l.ToArray()); // first, so that it can always be removed
+                    Sys.Trust(c);
+                    Log("trusted on this computer: " + c.Thumbprint);
+                }
+                Distrust(c.Thumbprint);
+                CanTrust = false;
+                return true;
+            }
+            catch (Exception e) { Log("the certificate could not be trusted: " + e); return false; }
+        }
+        /// <summary>Removes what the setup added, except this one.</summary>
+        void Distrust(string except)
+        {
+            try
+            {
+                List<string> l = Ours();
+                foreach (string t in l.ToArray()) if (t != except) { Sys.Distrust(t); l.Remove(t); Log("no longer trusted: " + t); }
+                if (l.Count > 0) File.WriteAllLines(TrustFile, l.ToArray()); else if (File.Exists(TrustFile)) File.Delete(TrustFile);
+            }
+            catch (Exception e) { Log("trust could not be removed: " + e); }
+        }
+        /// <summary>After an update, repair or change: trust follows the certificate, when it was given before.</summary>
+        void KeepTrust()
+        {
+            try
+            {
+                X509Certificate2 c = Temporary();
+                CanTrust = c != null && !Sys.Trusts(c);
+                if (c == null) Distrust(null);
+                else if (o.Trust || Ours().Count > 0) Trust();
+            }
+            catch (Exception e) { Log(e.ToString()); }
         }
 
         // ---------- small tools ----------
@@ -358,6 +437,7 @@ namespace CypherRisk
             undo.Clear();
             if (o.Linux != "") Settle();
             Cleanup();
+            KeepTrust();
             string code = Path.Combine(Places.Data, "setup-code.txt");
             try { if (File.Exists(code)) SetupCode = File.ReadAllText(code).Trim(); } catch (Exception) { }
             Url = Known.Url;
@@ -702,11 +782,15 @@ namespace CypherRisk
             using (RegistryKey k = Machine.CreateSubKey(@"SYSTEM\CurrentControlSet\Services\EventLog\Application\CYPHER-Risk"))
                 k.SetValue("EventMessageFile", Path.Combine(RuntimeEnvironment.GetRuntimeDirectory(), "EventLogMessages.dll"));
         }
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern int GetLongPathName(string path, StringBuilder full, int size);
+        static string Full(string path) { StringBuilder b = new StringBuilder(1024); int n = GetLongPathName(path, b, b.Capacity); return n > 0 && n < b.Capacity ? b.ToString() : path; }
+        /// <summary>Also when one is written with short names, such as C:\PROGRA~1.</summary>
+        static bool SameFile(string a, string b) { return Full(a).Equals(Full(b), StringComparison.OrdinalIgnoreCase); }
         /// <summary>The setup stays with the program, for "Modify" and "Uninstall" in Installed apps.</summary>
         void CopySelf()
         {
             string me = Assembly.GetExecutingAssembly().Location, to = Path.Combine(o.Dir, "setup.exe");
-            if (me.Equals(to, StringComparison.OrdinalIgnoreCase)) return;
+            if (SameFile(me, to)) return;
             string prev = to + ".old";
             Delete(prev);
             if (File.Exists(to)) Move(to, prev);
@@ -743,6 +827,7 @@ namespace CypherRisk
                 StopService();
                 Sys.DeleteService();
                 Sys.RemoveFirewall();
+                Distrust(null);
                 Step2(40, "Removing the program", "Suppression du programme");
                 Delete(Places.StartMenu);
                 Delete(Path.Combine(Places.Desktop, "CYPHER-Risk.lnk"));
@@ -767,7 +852,7 @@ namespace CypherRisk
         void RemoveSelf(string f)
         {
             if (!File.Exists(f)) return;
-            if (!f.Equals(Assembly.GetExecutingAssembly().Location, StringComparison.OrdinalIgnoreCase)) { Delete(f); return; }
+            if (!SameFile(f, Assembly.GetExecutingAssembly().Location)) { Delete(f); return; }
             // A running program cannot be deleted, but it can be moved: Windows deletes it at the next start.
             string temp = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Temp");
 #if TESTHOOKS

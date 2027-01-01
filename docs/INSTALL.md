@@ -68,6 +68,8 @@ The package adds the service `cypher-risk`, which runs under its own account. Tw
 
 Choose *shared*, the name people will type, and the certificate. The first page then asks for a one-time code, shown at the end of the setup. On Mac and Linux, open the port in the firewall yourself if there is one. [DEPLOYMENT.md](DEPLOYMENT.md#5-https) explains certificates and directories.
 
+With the temporary certificate, the last page of the Windows setup offers to **trust its certificate on this computer**. Leave it ticked: otherwise browsers may refuse the page, with no way to continue when another program on the same computer, such as CYPHER GRC-Hub, asks for strict HTTPS. Colleagues' computers [must trust it too](DEPLOYMENT.md#trust-the-temporary-certificate), or use a certificate of your organization. Removing CYPHER-Risk takes the trust away again.
+
 ## Update
 
 Install the new file over the old one. The installer:
@@ -89,7 +91,7 @@ An older version than the one installed is refused, because it could damage data
 
 - **Starts with the computer**, and again after a crash or when it no longer answers. If it cannot start, it tries again every ten minutes (every minute or less on Linux), or at once when you open it from the Windows Start menu.
 - **Copies the database once a day**, opens each copy and compares it. Seven copies are kept, and none is made when it would fill the disk.
-- **Renews the HTTPS certificate** made by its setup 30 days before it ends. The browser may then ask you to accept it once more. A certificate of your organization is not touched: you get a warning.
+- **Renews the HTTPS certificate** made by its setup 30 days before it ends. The browser may then ask you to accept it once more; on Windows, *CYPHER-Risk settings and repair → Repair* trusts the new one. A certificate of your organization is not touched: you get a warning.
 - **Keeps its logs small** and catches up after the computer slept.
 - **Tells the administrators** when something needs them: free space, a copy, a certificate. *Administration → System & requirements* shows the state.
 
@@ -155,6 +157,7 @@ Every message says what happened, whether your data is safe and what to do, with
 | CR-521 | There is no CYPHER-Risk to move, or none to go back to, in this Linux | Open that Linux once, check that CYPHER-Risk works there, then try again |
 | CR-522 | The move from Linux, or the return, failed; what ran before runs again | See the log |
 | CR-523 | You went back to Linux, so nothing starts in Windows | Move it again to use it in Windows |
+| CR-524 | CYPHER-Risk works, but Windows did not accept its temporary certificate | Repair, or [trust it by hand](DEPLOYMENT.md#trust-the-temporary-certificate) |
 | CR-901 | Unexpected error; CYPHER-Risk starts again by itself | If it comes back, make a support file |
 
 CYPHER-Risk stays stopped for causes that trying again cannot cure, such as a damaged database, a wrong setting or a missing certificate. For the others it keeps trying, for a day on Windows.
@@ -190,6 +193,7 @@ Your data is in the latest folder of *Backups before updates*, named after the v
 | `/silent` | No window |
 | `/mode=personal` or `shared` | Default: personal |
 | `/name=` `/port=` `/https=selfsigned` or `pfx` | For shared use |
+| `/trust` | With `selfsigned`: browsers on this computer trust the temporary certificate |
 | `/dir=` | Program folder |
 | `/import=` | Take over the data of an earlier folder |
 | `/from-linux=Ubuntu` | Move from a Linux inside Windows (WSL) |

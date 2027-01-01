@@ -132,6 +132,7 @@ On a shared server, always use HTTPS so passwords and session cookies are encryp
 
 The temporary certificate lets you start immediately. Browsers warn about it until each computer trusts it, so it is best replaced with a certificate from your organization (next section). To trust it meanwhile, copy `certs/cypher-risk.crt` from the server, then:
 
+- **The Windows computer CYPHER-Risk runs on, when its setup file installed it:** nothing to copy. Open *CYPHER-Risk settings and repair* in the Start menu, choose **Repair**, and leave **Trust its certificate on this computer** ticked on the last page.
 - **Many Windows computers:** in Group Policy Management, edit a policy linked to the computers, go to *Computer Configuration → Policies → Windows Settings → Security Settings → Public Key Policies → Trusted Root Certification Authorities*, and import `cypher-risk.crt`.
 - **One Windows computer:** double-click `cypher-risk.crt` → **Install Certificate** → **Local Machine** → **Place all certificates in the following store** → **Trusted Root Certification Authorities**.
 - **Mac:** double-click `cypher-risk.crt`, add it to the **System** keychain, open it and set **When using this certificate** to **Always Trust**.

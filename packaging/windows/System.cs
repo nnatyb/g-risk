@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Security.AccessControl;
+using System.Security.Cryptography.X509Certificates;
 using System.Security.Principal;
 using System.ServiceProcess;
 using System.Text;
@@ -130,6 +131,29 @@ namespace CypherRisk
             Cmd("netsh.exe", "advfirewall", "firewall", "add", "rule", "name=" + Rule, "dir=in", "action=allow", "protocol=TCP", "localport=" + port, "program=" + program, "profile=domain,private");
         }
         public static bool RemoveFirewall() { return Cmd("netsh.exe", "advfirewall", "firewall", "delete", "rule", "name=" + Rule).Code == 0; }
+
+        // ---------- certificates this computer trusts ----------
+#if TESTHOOKS
+        static string Root(string thumbprint) { return Path.Combine(Places.TestRoot, "trusted", thumbprint + ".cer"); }
+        public static bool Trusts(X509Certificate2 c) { return File.Exists(Root(c.Thumbprint)); }
+        public static void Trust(X509Certificate2 c)
+        {
+            if (Environment.GetEnvironmentVariable("CYPHER_RISK_TEST_FAIL") == "trust") throw new UnauthorizedAccessException("test: not allowed");
+            Directory.CreateDirectory(Path.GetDirectoryName(Root("")));
+            File.WriteAllBytes(Root(c.Thumbprint), c.RawData);
+        }
+        public static void Distrust(string thumbprint) { if (File.Exists(Root(thumbprint))) File.Delete(Root(thumbprint)); }
+#else
+        static T Roots<T>(OpenFlags how, Func<X509Store, T> f)
+        {
+            X509Store s = new X509Store(StoreName.Root, StoreLocation.LocalMachine);
+            s.Open(how | OpenFlags.OpenExistingOnly);
+            try { return f(s); } finally { s.Close(); }
+        }
+        public static bool Trusts(X509Certificate2 c) { return Roots(OpenFlags.ReadOnly, delegate(X509Store s) { return s.Certificates.Find(X509FindType.FindByThumbprint, c.Thumbprint, false).Count > 0; }); }
+        public static void Trust(X509Certificate2 c) { Roots(OpenFlags.ReadWrite, delegate(X509Store s) { s.Add(c); return true; }); }
+        public static void Distrust(string thumbprint) { Roots(OpenFlags.ReadWrite, delegate(X509Store s) { foreach (X509Certificate2 c in s.Certificates.Find(X509FindType.FindByThumbprint, thumbprint, false)) s.Remove(c); return true; }); }
+#endif
 
         // ---------- scheduled task of an earlier installation ----------
         public static string TaskXml(string name)

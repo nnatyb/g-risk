@@ -496,6 +496,7 @@ export default {
   'The HTTPS certificate of your organization ends on {day}. Replace it before then.': 'Le certificat HTTPS de votre organisation expire le {day}. Remplacez-le avant cette date.',
   'HTTPS certificate of your organization, valid until {day}.': 'Certificat HTTPS de votre organisation, valable jusqu’au {day}.',
   'The last stop was sudden (power failure, crash or forced end). CYPHER-Risk put the database in order when it started; nothing that was saved is lost.': 'Le dernier arrêt a été brutal (coupure de courant, panne ou arrêt forcé). CYPHER-Risk a remis la base de données en ordre au démarrage ; rien de ce qui était enregistré n’est perdu.',
+  'CYPHER-Risk renewed its HTTPS certificate. So that browsers on the server trust the new one, open "CYPHER-Risk settings and repair" there and choose Repair.': 'CYPHER-Risk a renouvelé son certificat HTTPS. Pour que les navigateurs du serveur fassent confiance au nouveau, ouvrez-y « Réglages et réparation de CYPHER-Risk » et choisissez Réparer.',
   'CYPHER-Risk renewed its HTTPS certificate. Your browser may ask you to accept it once more.': 'CYPHER-Risk a renouvelé son certificat HTTPS. Votre navigateur peut vous demander de l’accepter de nouveau.',
   'Daily copies': 'Copies quotidiennes',
   'The last daily copy failed: {error}': 'La dernière copie quotidienne a échoué : {error}',

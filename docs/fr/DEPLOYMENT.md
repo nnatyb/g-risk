@@ -134,6 +134,7 @@ Sur un serveur partagé, utilisez toujours HTTPS afin que les mots de passe et l
 
 Le certificat temporaire vous permet de commencer immédiatement. Les navigateurs affichent un avertissement tant que chaque ordinateur ne lui fait pas confiance ; il est donc préférable de le remplacer par un certificat de votre organisation (section suivante). Pour lui faire confiance en attendant, copiez `certs/cypher-risk.crt` depuis le serveur, puis :
 
+- **L'ordinateur Windows où CYPHER-Risk fonctionne, s'il a été installé par son fichier d'installation :** rien à copier. Ouvrez *Réglages et réparation de CYPHER-Risk* dans le menu Démarrer, choisissez **Réparer**, et laissez cochée la case **Faire confiance à son certificat sur cet ordinateur** de la dernière page.
 - **Nombreux ordinateurs Windows :** dans la Gestion des stratégies de groupe, modifiez une stratégie liée aux ordinateurs, allez dans *Configuration ordinateur → Stratégies → Paramètres Windows → Paramètres de sécurité → Stratégies de clé publique → Autorités de certification racines de confiance*, et importez `cypher-risk.crt`.
 - **Un seul ordinateur Windows :** double-cliquez sur `cypher-risk.crt` → **Installer le certificat** → **Ordinateur local** → **Placer tous les certificats dans le magasin suivant** → **Autorités de certification racines de confiance**.
 - **Mac :** double-cliquez sur `cypher-risk.crt`, ajoutez-le au trousseau **Système** dans **Trousseaux d'accès**, ouvrez-le et réglez **Lors de l'utilisation de ce certificat** sur **Toujours approuver**.
