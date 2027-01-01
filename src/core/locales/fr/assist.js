@@ -15,7 +15,16 @@ export default {
   // The panel
   'Width of the assistant': "Largeur de l'assistant",
   'Answered by {model} on {host}: it stays on your network.': 'Réponses de {model} sur {host} : tout reste sur votre réseau.',
-  'Questions and the page go to {host} ({model}), outside your network.': 'Les questions et la page sont envoyées à {host} ({model}), hors de votre réseau.',
+  'This conversation and the page go to {host} ({model}), outside your network.': 'Cette conversation et la page sont envoyées à {host} ({model}), hors de votre réseau.',
+  'Local AI': 'IA locale',
+  'Which AI answers': 'IA qui répond',
+  Ask: 'Demander à',
+  'Answered by {name}.': 'Réponse de {name}.',
+  'This AI is no longer connected. Choose again.': "Cette IA n'est plus connectée. Choisissez à nouveau.",
+  'Second AI (optional)': 'Seconde IA (facultatif)',
+  'For example Claude next to an AI on your own network. People choose in the assistant which one answers. The one on your network answers unless they choose the other, and nothing moves from one to the other by itself.':
+    "Par exemple Claude à côté d'une IA sur votre propre réseau. Chacun choisit dans l'assistant laquelle répond. Celle de votre réseau répond, sauf si l'on choisit l'autre, et rien ne passe de l'une à l'autre tout seul.",
+  'Test the second AI': 'Tester la seconde IA',
   'New conversation': 'Nouvelle conversation',
   'Close (Ctrl+J)': 'Fermer (Ctrl+J)',
   'Close the assistant': "Fermer l'assistant",

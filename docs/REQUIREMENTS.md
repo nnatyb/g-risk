@@ -43,7 +43,7 @@ Connections are made only when an administrator enables one of these features:
 
 | Feature | Destination | When | What is sent |
 |---|---|---|---|
-| AI assistant | The endpoint the administrator configures (e.g. `http://localhost:11434/v1` for Ollama, `https://api.anthropic.com`) | Only when someone clicks an AI action, asks the assistant or starts an agent | See "AI" below. |
+| AI assistant | The one or two endpoints the administrator configures (e.g. `http://localhost:11434/v1` for Ollama, `https://api.anthropic.com`) | Only when someone clicks an AI action, asks the assistant or starts an agent | See "AI" below. |
 | LDAP / Active Directory sign-in | The directory URL configured (e.g. `ldaps://dc01.corp.local:636`) | At each directory sign-in, and on *Test* | Service-account bind, user search, then a bind with the user's password to verify it. |
 | OpenID Connect sign-in | The issuer configured (e.g. `https://adfs.corp.local/adfs`, `https://login.microsoftonline.com/<tenant>/v2.0`) | At each SSO sign-in | Discovery document and signing keys (cached 1 hour), then the authorization code exchange. The user's browser is redirected to the provider to sign in. |
 | Asset platform (CMDB, ITSM) | The platform configured (e.g. `https://glpi.corp.local`); for Jira Assets, also `https://api.atlassian.com` | On the schedule chosen, and on *Synchronize now* or *Test* | The account or token, and requests that read. Nothing is written to the platform; some open a session or a search with a POST request. |

@@ -4,7 +4,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startApp } from './helpers/app.js';
 import { startAi } from './helpers/ai.js';
-import { aiPlace } from '../src/server/ai.js';
+import { aiPlace, connectedAis } from '../src/server/ai.js';
 import { pageOf } from '../src/core/agents.js';
 
 let app;
@@ -302,4 +302,47 @@ test('vulnerabilities come sorted, and a decision is prepared only where a risk 
   ai.play(call('list_vulnerabilities', { all: true }), say('ok'));
   await eve('POST', '/api/assist', { path, agent: 'triage' });
   assert.deepEqual(new Set(toolAnswer(1).vulnerabilities.map((v) => v.asset)), new Set([web.ref]));
+});
+
+test('two AIs: the local one answers unless the person chooses the other, and keys stay apart', async () => {
+  const outside = { provider: 'anthropic', baseUrl: 'https://api.anthropic.com', model: 'c' };
+  const local = { provider: 'openai-compatible', baseUrl: 'http://localhost:1/v1', model: 'l' };
+  assert.deepEqual(connectedAis({ ...outside, second: local }).map((x) => x.id), ['second', 'main']);
+  assert.deepEqual(connectedAis({ ...local, second: outside }).map((x) => x.id), ['main', 'second']);
+  assert.deepEqual(connectedAis({ provider: 'none', second: outside }), [], 'disabled turns both off');
+
+  const claude = await startAi([say('From the second')]);
+  try {
+    const second = { provider: 'anthropic', baseUrl: claude.url, model: 'big', apiKey: 'k-2' };
+    await settings({ apiKey: 'k-main', second });
+    const shown = (await app.admin('GET', '/api/settings/ai')).data.settings;
+    assert.deepEqual([shown.hasApiKey, shown.second.hasApiKey, shown.second.model], [true, true, 'big']);
+    assert.ok(!/k-main|k-2/.test(JSON.stringify(shown)), 'keys are never shown');
+    const page = (await app.admin('GET', `/api/assist?path=${registerPath()}`)).data;
+    assert.deepEqual(page.ai.choices.map((x) => x.id), ['main', 'second']);
+
+    const question = { path: registerPath(), messages: [{ role: 'user', text: 'Hi' }] };
+    ai.play(say('From the first'));
+    assert.equal((await app.admin('POST', '/api/assist', question)).data.text, 'From the first');
+    assert.equal(claude.got.length, 0);
+    assert.equal((await app.admin('POST', '/api/assist', { ...question, ai: 'second' })).data.text, 'From the second');
+    assert.deepEqual([claude.got[0].headers['x-api-key'], ai.got[0].headers.authorization], ['k-2', 'Bearer k-main']);
+    assert.equal((await app.admin('POST', '/api/ai/run', { purpose: 'testConnection', ai: 'second' })).data.result, 'From the second');
+
+    // The first one fails: the question does not go to the other.
+    const before = claude.got.length;
+    ai.play(() => ({ status: 500, raw: 'down' }));
+    assert.equal((await app.admin('POST', '/api/assist', question)).status, 502);
+    assert.equal(claude.got.length, before);
+
+    // Saved again without its key it keeps it, at another address it loses it, and "none" removes it.
+    await settings({ second: { ...second, apiKey: '', model: 'bigger' } });
+    assert.equal((await app.admin('GET', '/api/settings/ai')).data.settings.second.hasApiKey, true);
+    const moved = (await settings({ second: { ...second, apiKey: '', baseUrl: 'http://127.0.0.1:9' } })).data;
+    assert.deepEqual([moved.second.hasApiKey, moved.keyRemoved], [false, true]);
+    await settings({ second: { provider: 'none' } });
+    assert.equal((await app.admin('POST', '/api/assist', { ...question, ai: 'second' })).status, 400);
+  } finally {
+    await claude.stop();
+  }
 });

@@ -19,7 +19,7 @@ import { produce } from '../documents.js';
 import { answersOf, complianceOf } from '../../core/compliance.js';
 import { frameworkById, localFramework, packs, textOf } from '../../core/libraries.js';
 import { AGENTS } from '../../core/agents.js';
-import { PROVIDERS, DEFAULT_AI, TASKS, publicAiSettings, buildRequest, runTask } from '../ai.js';
+import { PROVIDERS, DEFAULT_AI, TASKS, publicAiSettings, buildRequest, runTask, chooseAi, connectedAis } from '../ai.js';
 import { cleanRisk, cleanTranslations, inLanguage, scoreRisk, assetRegisterView } from '../services.js';
 import { DEFAULT_COMPARISON, cleanComparison } from '../../core/money.js';
 import { ACCEPTANCE_STATES, END_REASONS } from '../../core/acceptance.js';
@@ -112,7 +112,7 @@ export function systemRoutes(router, ctx) {
     const outbound = [];
     const mail = store.getSetting('mail', {});
     if (mail?.enabled && mail.host) outbound.push({ purpose: t('Mail server — sends notifications by email'), url: `smtp://${mail.host}:${mail.port}` });
-    if (ai.provider !== 'none') outbound.push({ purpose: t('AI provider — only when someone clicks an AI action'), url: buildRequest(ai, TASKS.testConnection(), { mask: true }).url });
+    for (const x of connectedAis(ai)) outbound.push({ purpose: t('AI provider — only when someone clicks an AI action'), url: buildRequest(x, TASKS.testConnection(), { mask: true }).url });
     for (const p of store.listProviders().filter((x) => x.enabled)) {
       if (p.type === 'ldap') outbound.push({ purpose: t('Directory sign-in ({name})', { name: p.name }), url: p.config.url });
       else if (p.type === 'saml') outbound.push({ purpose: t('Single sign-on ({name}) — browsers are redirected there to sign in; the server itself does not connect', { name: p.name }), url: p.config.ssoUrl });
@@ -195,21 +195,32 @@ export function systemRoutes(router, ctx) {
   router.put('/api/settings/ai', A, async ({ auth, body }) => {
     const b = await body();
     const cur = { ...DEFAULT_AI, ...store.getSetting('ai', {}) };
-    if (!PROVIDERS[b.provider]) throw new HttpError(400, 'Unknown AI provider');
-    if (b.baseUrl && !/^https?:\/\/[^\s]+$/i.test(b.baseUrl)) throw new HttpError(400, 'The endpoint must be an http(s) URL');
+    let keyRemoved = false;
+    const connection = (x, was) => {
+      if (!PROVIDERS[x.provider]) throw new HttpError(400, 'Unknown AI provider');
+      if (x.baseUrl && !/^https?:\/\/[^\s]+$/i.test(x.baseUrl)) throw new HttpError(400, 'The endpoint must be an http(s) URL');
+      const next = {
+        provider: x.provider,
+        baseUrl: String(x.baseUrl ?? '').trim(),
+        model: String(x.model ?? '').trim(),
+        apiKey: x.clearApiKey ? '' : typeof x.apiKey === 'string' && x.apiKey ? x.apiKey.trim() : was.apiKey,
+        timeoutSec: Math.min(Math.max(Number(x.timeoutSec) || 180, 10), 900),
+        refusalFallback: x.refusalFallback !== false,
+      };
+      // The key was given for one address: pointing CYPHER-Risk at another one must not send it there.
+      if (next.apiKey && !x.apiKey && (next.provider !== was.provider || !sameServer(next.baseUrl, was.baseUrl))) {
+        next.apiKey = '';
+        keyRemoved = true;
+      }
+      return next;
+    };
+    const second = b.second === undefined ? cur.second : b.second && b.second.provider !== 'none' ? connection(b.second, { ...DEFAULT_AI, ...cur.second }) : null;
     const next = {
-      provider: b.provider,
-      baseUrl: String(b.baseUrl ?? '').trim(),
-      model: String(b.model ?? '').trim(),
-      apiKey: b.clearApiKey ? '' : typeof b.apiKey === 'string' && b.apiKey ? b.apiKey.trim() : cur.apiKey,
-      timeoutSec: Math.min(Math.max(Number(b.timeoutSec) || 180, 10), 900),
-      refusalFallback: b.refusalFallback !== false,
+      ...connection(b, cur),
       scope: ['page', 'all'].includes(b.scope) ? b.scope : cur.scope,
       agentsOff: Array.isArray(b.agentsOff) ? AGENTS.map((a) => a.id).filter((id) => b.agentsOff.includes(id)) : cur.agentsOff,
+      second,
     };
-    // The key was given for one address: pointing CYPHER-Risk at another one must not send it there.
-    const keyRemoved = Boolean(next.apiKey) && !b.apiKey && (next.provider !== cur.provider || !sameServer(next.baseUrl, cur.baseUrl));
-    if (keyRemoved) next.apiKey = '';
     store.setSetting('ai', next, auth.user.id);
     return { ...publicAiSettings(next), keyRemoved };
   });
@@ -250,20 +261,19 @@ export function systemRoutes(router, ctx) {
   }
 
   router.post('/api/ai/preview', async ({ req, auth, body }) => {
-    const settings = { ...DEFAULT_AI, ...store.getSetting('ai', {}) };
-    const task = aiTask(auth, await body(), ctx.lang(req, auth));
+    const b = await body();
+    const task = aiTask(auth, b, ctx.lang(req, auth));
     try {
-      return buildRequest(settings, task, { mask: true });
+      return buildRequest(chooseAi(store.getSetting('ai', {}), b.ai), task, { mask: true });
     } catch (e) {
       throw new HttpError(400, e.msg ?? e.message);
     }
   });
   router.post('/api/ai/run', async ({ req, auth, body }) => {
     const b = await body();
-    const settings = { ...DEFAULT_AI, ...store.getSetting('ai', {}) };
     const task = aiTask(auth, b, ctx.lang(req, auth));
     try {
-      return { result: await runTask(store, settings, b.purpose, task, auth.user.id) };
+      return { result: await runTask(store, chooseAi(store.getSetting('ai', {}), b.ai), b.purpose, task, auth.user.id) };
     } catch (e) {
       throw new HttpError(502, e.msg ?? e.message);
     }

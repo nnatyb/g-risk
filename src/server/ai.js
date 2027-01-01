@@ -23,11 +23,12 @@ export const PROVIDERS = {
   },
 };
 
-export const DEFAULT_AI = { provider: 'none', baseUrl: '', model: '', apiKey: '', timeoutSec: 180, refusalFallback: true, scope: 'page', agentsOff: [] };
+export const DEFAULT_AI = { provider: 'none', baseUrl: '', model: '', apiKey: '', timeoutSec: 180, refusalFallback: true, scope: 'page', agentsOff: [], second: null };
 
+const withoutKey = ({ apiKey, ...rest }) => ({ ...rest, hasApiKey: Boolean(apiKey) });
 export function publicAiSettings(s) {
-  const { apiKey, ...rest } = { ...DEFAULT_AI, ...s };
-  return { ...rest, hasApiKey: Boolean(apiKey) };
+  const all = { ...DEFAULT_AI, ...s };
+  return { ...withoutKey(all), second: all.second ? withoutKey(all.second) : null };
 }
 
 // Addresses of this computer or of a private network: what is sent there does not leave the organization.
@@ -45,6 +46,27 @@ export function aiPlace(settings) {
     /* an address that cannot be read: the call itself will say so */
   }
   return { on: true, model: s.model || def.defaults.model, host, local: PRIVATE.some((re) => re.test(host)) || (host !== '' && !/[.:]/.test(host)) };
+}
+
+/**
+ * The AIs that are connected: none, one or two, as settings for one call each, with an id ('main' or 'second'). One on
+ * the own network comes first: it answers unless the person asks for the other one. Nothing ever moves from one to
+ * the other by itself, so a local AI that is down does not send its question outside.
+ */
+export function connectedAis(settings) {
+  const { second, ...main } = { ...DEFAULT_AI, ...settings };
+  if (!PROVIDERS[main.provider]?.defaults) return [];
+  const { scope, agentsOff } = main;
+  const all = [{ ...main, id: 'main' }, ...(PROVIDERS[second?.provider]?.defaults ? [{ ...DEFAULT_AI, ...second, scope, agentsOff, id: 'second' }] : [])];
+  return all.sort((a, b) => Number(aiPlace(b).local) - Number(aiPlace(a).local));
+}
+
+/** The AI for a call: the one asked for, or the one that answers by default. */
+export function chooseAi(settings, id = '') {
+  const all = connectedAis(settings);
+  const found = id ? all.find((x) => x.id === id) : all[0] ?? { ...DEFAULT_AI, ...settings };
+  if (!found) throw userError(L('This AI is no longer connected. Choose again.'));
+  return found;
 }
 
 const SYSTEM = `You are a risk management assistant inside CYPHER-Risk, an open-source risk management platform.

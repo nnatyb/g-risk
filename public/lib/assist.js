@@ -20,6 +20,7 @@ let busy = null; // { steps: [], stopped } while an answer is on its way
 let draft = '';
 let allChecks = false;
 let asking = null; // { id, text } while an agent waits for the text it starts from
+let chosen = ''; // the AI the person chose when two are connected; empty for the one that answers by default
 let interview = null; // { id, path, title } while an agent asks its questions: they stay about the page it began on
 
 // An interview is kept until the browser tab closes, so that reloading the page does not lose the answers.
@@ -117,10 +118,16 @@ export async function pageChanged() {
 }
 
 // ---------- drawing ----------
+const aiNow = () => info.ai.choices.find((x) => x.id === chosen) ?? info.ai.choices[0];
+const aiName = (x) => {
+  const name = (y) => (y.local ? t('Local AI') : y.provider === 'anthropic' ? 'Claude' : y.host);
+  return info.ai.choices.filter((y) => name(y) === name(x)).length > 1 ? x.model : name(x);
+};
+
 function placeText() {
-  const { ai } = info;
+  const ai = aiNow();
   if (ai.local) return t('Answered by {model} on {host}: it stays on your network.', { model: ai.model, host: ai.host });
-  return t('Questions and the page go to {host} ({model}), outside your network.', { model: ai.model, host: ai.host });
+  return t('This conversation and the page go to {host} ({model}), outside your network.', { model: ai.model, host: ai.host });
 }
 
 function draw() {
@@ -234,15 +241,18 @@ function drawFoot() {
     return mount(el, html`<div class="as-off"><b>${t('AI is not connected')}</b><p class="small">${t('The checks above work without it. To ask questions and start agents, connect an AI of your choice; it can run on your own computer.')}</p>
       ${state.me.isAdmin ? html`<a class="btn btn-sm primary" href="#/admin/ai">${t('Connect an AI')}</a>` : html`<p class="small muted">${t('Ask your administrator.')}</p>`}</div>`);
   }
+  const which = info.ai.choices.length > 1
+    ? html`<div class="as-which" role="group" aria-label="${t('Which AI answers')}"><span class="small muted">${t('Ask')}</span>${info.ai.choices.map((x) => html`<button type="button" data-ai="${x.id}" aria-pressed="${x === aiNow()}" ${busy ? 'disabled' : ''} title="${x.model} · ${x.host}">${aiName(x)}</button>`)}</div>`
+    : '';
   if (interview) {
-    return mount(el, html`<div class="as-talks"><span class="small"><b>${t(agentById(interview.id).name)}</b> ${interview.title}</span>
+    return mount(el, html`${which}<div class="as-talks"><span class="small"><b>${t(agentById(interview.id).name)}</b> ${interview.title}</span>
         ${answersSoFar() ? html`<button type="button" class="link small accent" data-finish ${busy ? 'disabled' : ''}>${t('Prepare the result now')}</button>` : ''}<button type="button" class="link small" data-end>${t('End the interview')}</button></div>
       ${questionForm(t('Your answer'), t('Answer in your own words. “I don’t know” is fine.'))}
-      <p class="as-place ${info.ai.local ? '' : 'out'}">${placeText()}</p>`);
+      <p class="as-place ${aiNow().local ? '' : 'out'}">${placeText()}</p>`);
   }
   const hint = { home: t('e.g. What should I do first this week?'), register: t('e.g. What does this register miss?'), risk: t('e.g. Explain this risk to a manager'), supplier: t('e.g. What should I ask this supplier?'), other: t('e.g. How do I share a register?') }[info.page.kind];
-  mount(el, html`${questionForm(t('Your question'), hint)}
-    <p class="as-place ${info.ai.local ? '' : 'out'}">${placeText()} <button type="button" class="link accent" data-preview>${t('See what is sent')}</button></p>`);
+  mount(el, html`${which}${questionForm(t('Your question'), hint)}
+    <p class="as-place ${aiNow().local ? '' : 'out'}">${placeText()} <button type="button" class="link accent" data-preview>${t('See what is sent')}</button></p>`);
 }
 
 // ---------- asking ----------
@@ -253,6 +263,7 @@ function listen() {
     talk = [];
     interview = null;
     asking = null;
+    chosen = '';
     keep();
     draft = '';
     if ($('#as-q')) $('#as-q').value = '';
@@ -285,6 +296,12 @@ function listen() {
     interview = null;
     keep();
     draw();
+  });
+  on(host, 'click', '[data-ai]', (e, b) => {
+    chosen = b.dataset.ai;
+    draft = $('#as-q').value;
+    drawFoot();
+    $(`[data-ai="${chosen}"]`, host)?.focus({ preventScroll: true });
   });
   on(host, 'click', '[data-stop]', stop);
   on(host, 'click', '[data-preview]', preview);
@@ -345,9 +362,10 @@ async function send(what, message) {
   drawTalk();
   let answer;
   const talks = interview;
+  const by = info.ai.choices.length > 1 ? aiName(aiNow()) : '';
   try {
-    const r = await api.post('/api/assist', { path: talks?.path ?? parseHash().path, ...what, messages: what.agent && !talks ? [] : spoken() });
-    const notes = [];
+    const r = await api.post('/api/assist', { path: talks?.path ?? parseHash().path, ai: aiNow().id, ...what, messages: what.agent && !talks ? [] : spoken() });
+    const notes = by ? [t('Answered by {name}.', { name: by })] : [];
     if (r.cut) notes.push(t('The answer was cut because it was too long.'));
     if (!r.tools && what.agent) notes.push(t('This model cannot look things up or prepare proposals. A larger one can.'));
     answer = { role: 'assistant', text: r.text, proposals: r.proposals, note: notes.join(' ') };
@@ -378,7 +396,7 @@ function stop() {
 async function preview() {
   const q = $('#as-q').value.trim();
   try {
-    const r = await api.post('/api/assist/preview', { path: parseHash().path, messages: [...spoken(), { role: 'user', text: q || t('(your question)') }] });
+    const r = await api.post('/api/assist/preview', { path: parseHash().path, ai: aiNow().id, messages: [...spoken(), { role: 'user', text: q || t('(your question)') }] });
     await modal({ title: t('What is sent'), wide: true, body: html`<p>${t('This is the request for a question on this page. The assistant can then ask for more with the tools listed in it; names of people and comments are never included, unless someone wrote them in a text. Administrators find every request in the log.')}</p><div class="field-label">${r.url}</div><pre class="code small">${JSON.stringify(r.body, null, 2)}</pre>`, actions: [{ label: t('Close'), kind: 'primary', value: () => null }] });
   } catch (e) {
     toast(e.message, 'error');

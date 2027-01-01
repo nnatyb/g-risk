@@ -12,6 +12,14 @@ Le volet liste ce qui demande votre attention sur la page ouverte : actions en r
 
 Un administrateur connecte une IA dans **Administration → Assistant IA**. Elle peut fonctionner sur votre ordinateur ou votre réseau, avec Ollama, LM Studio ou vLLM, ou être un fournisseur extérieur. Le volet indique toujours laquelle répond et si des données quittent votre réseau. *Voir ce qui est envoyé* montre la requête.
 
+### Deux IA
+
+Vous pouvez connecter une seconde IA sur la même page, par exemple Claude à côté d'une IA sur votre propre ordinateur. L'assistant affiche alors un choix, *IA locale* ou *Claude*, pour les questions et les agents.
+
+- L'IA de votre réseau répond, sauf si vous choisissez l'autre. Les boutons d'IA des pages l'utilisent toujours.
+- Quand vous choisissez celle de l'extérieur, le volet l'indique, et la conversation déjà tenue part avec votre question suivante. *Nouvelle conversation* revient à l'IA locale.
+- Si l'IA locale ne répond pas, vous recevez une erreur. Votre question n'est jamais envoyée à l'extérieur à la place.
+
 Vous pouvez alors poser une question sur la page ou lancer un agent :
 
 | Agent | Où | Ce qu'il fait |

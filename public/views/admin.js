@@ -435,58 +435,76 @@ async function branding(view) {
 // ---------- AI ----------
 async function ai(view) {
   const [{ settings: s, providers: P }, log] = await Promise.all([api.get('/api/settings/ai'), api.get('/api/ai/log')]);
+  // The fields of one connection; those of the second one start with "second.".
+  const fields = (c, at = '') => html`
+        <label class="field"><span>${t('Endpoint URL')}</span><input type="text" name="${at}baseUrl" value="${c.baseUrl}"><div class="help">${t('e.g. {examples}', { examples: 'http://localhost:11434/v1 (Ollama), http://localhost:1234/v1 (LM Studio), https://api.anthropic.com' })}</div></label>
+        <div class="grid2"><label class="field"><span>${t('Model')}</span><input type="text" name="${at}model" value="${c.model}"></label>
+          <label class="field"><span>${t('Timeout (seconds)')}</span><input type="number" name="${at}timeoutSec" value="${c.timeoutSec ?? 180}"></label></div>
+        <label class="field"><span>${t('API key')} ${c.hasApiKey ? html`<span class="tag green">${t('stored')}</span>` : ''}</span><input type="password" name="${at}apiKey" placeholder="${c.hasApiKey ? t('Leave empty to keep the stored key') : t('Not needed for most local servers')}" autocomplete="new-password"><div class="help">${t('Stored on this server only, never shown again, and masked in previews and logs.')}</div></label>
+        ${c.hasApiKey ? html`<label class="check"><input type="checkbox" name="${at}clearApiKey"> ${t('Remove the stored key')}</label>` : ''}
+        <label class="check" data-claude="${at}"><input type="checkbox" name="${at}refusalFallback" ${c.refusalFallback !== false ? 'checked' : ''}> ${t('If Claude declines a request, retry automatically on a fallback model (Anthropic only)')}</label>`;
+  const two = s.second ?? { provider: 'none', baseUrl: '', model: '' };
+  const choices = (c, none) => Object.entries(P).map(([k, v]) => html`<option value="${k}" ${c.provider === k ? 'selected' : ''}>${k === 'none' && none ? none : t(v.label)}</option>`);
   mount(view, html`<div class="page-head"><div><h1>${t('AI assistant')}</h1><p>${t('Connect your own AI for the assistant on the right of every page, its agents and the AI buttons. Off by default. Nothing is sent until someone asks, and every call is logged below.')}</p></div></div>
     <div class="split"><form id="af" class="card">
-      <label class="field"><span>${t('Provider')}</span><select name="provider">${Object.entries(P).map(([k, v]) => html`<option value="${k}" ${s.provider === k ? 'selected' : ''}>${t(v.label)}</option>`)}</select>
+      <label class="field"><span>${t('Provider')}</span><select name="provider">${choices(s)}</select>
         <div class="help">${t('For fully local AI, run Ollama, LM Studio or vLLM on your network and choose "OpenAI-compatible".')}</div></label>
       <div class="ai-on">
-        <label class="field"><span>${t('Endpoint URL')}</span><input type="text" name="baseUrl" value="${s.baseUrl}"><div class="help">${t('e.g. {examples}', { examples: 'http://localhost:11434/v1 (Ollama), http://localhost:1234/v1 (LM Studio), https://api.anthropic.com' })}</div></label>
-        <div class="grid2"><label class="field"><span>${t('Model')}</span><input type="text" name="model" value="${s.model}"></label>
-          <label class="field"><span>${t('Timeout (seconds)')}</span><input type="number" name="timeoutSec" value="${s.timeoutSec}"></label></div>
-        <label class="field"><span>${t('API key')} ${s.hasApiKey ? html`<span class="tag green">${t('stored')}</span>` : ''}</span><input type="password" name="apiKey" placeholder="${s.hasApiKey ? t('Leave empty to keep the stored key') : t('Not needed for most local servers')}" autocomplete="new-password"><div class="help">${t('Stored on this server only, never shown again, and masked in previews and logs.')}</div></label>
-        ${s.hasApiKey ? html`<label class="check"><input type="checkbox" name="clearApiKey"> ${t('Remove the stored key')}</label>` : ''}
-        <label class="check anthropic-only"><input type="checkbox" name="refusalFallback" ${s.refusalFallback !== false ? 'checked' : ''}> ${t('If Claude declines a request, retry automatically on a fallback model (Anthropic only)')}</label>
+        ${fields(s)}
+        <div class="ai-second"><label class="field"><span>${t('Second AI (optional)')}</span><select name="second.provider">${choices(two, t('None'))}</select>
+          <div class="help">${t('For example Claude next to an AI on your own network. People choose in the assistant which one answers. The one on your network answers unless they choose the other, and nothing moves from one to the other by itself.')}</div></label>
+          <div class="ai-two">${fields(two, 'second.')}</div></div>
         <label class="field"><span>${t('What the assistant may read')}</span><select name="scope"><option value="page" ${s.scope === 'all' ? '' : 'selected'}>${t('Only the page that is open')}</option><option value="all" ${s.scope === 'all' ? 'selected' : ''}>${t('Every register and supplier the person can open')}</option></select>
           <div class="help">${t('With the second choice people can ask about several registers at once, and more data goes to the AI provider.')}</div></label>
         <fieldset class="field" style="border:0;padding:0;margin:0 0 14px"><legend class="field-label" style="padding:0">${t('Agents people can start')}</legend>${AGENTS.map((a) => html`<label class="check"><input type="checkbox" data-agent-on="${a.id}" ${s.agentsOff?.includes(a.id) ? '' : 'checked'}><span><b>${t(a.name)}</b><br><span class="small muted">${t(a.about)}</span></span></label>`)}</fieldset>
       </div>
-      <div class="actions"><button class="btn primary">${t('Save')}</button><button type="button" class="btn" id="ai-test">${t('Test connection')}</button><button type="button" class="btn" id="ai-preview">${t('Show what would be sent')}</button></div>
+      <div class="actions"><button class="btn primary">${t('Save')}</button><button type="button" class="btn" data-ai-test="main">${t('Test connection')}</button>${s.second ? html`<button type="button" class="btn" data-ai-test="second">${t('Test the second AI')}</button>` : ''}<button type="button" class="btn" id="ai-preview">${t('Show what would be sent')}</button></div>
       <div id="ai-out" style="margin-top:12px"></div></form>
       <div class="card"><h3>${t('What is sent')}</h3><p class="small">${t("An AI button sends the register's name, description and scope, the methodology's fields and options, and the titles or fields of the risk concerned. The assistant and its agents send the page that is open, such as a register with its risks and the assets they concern, a risk or a supplier, and the other registers and suppliers only if you allow it. Never passwords, comments or the names of your users, unless someone wrote a name in a text.")}</p><p class="small">${t('Agents only prepare proposals. A person picks what to keep, and it is saved with that person’s rights.')}</p><p class="small muted">${t('Using a cloud AI provider sends that data to it, under your agreement with that provider. Local providers keep everything on your network.')}</p></div></div>
     <div class="card"><h2>${t('AI call log')}</h2>${log.length ? html`<div class="table-wrap"><table class="data"><thead><tr><th>${t('When')}</th><th>${t('Who')}</th><th>${t('Purpose')}</th><th>${t('Model')}</th><th>${t('Result')}</th><th>${t('Time')}</th></tr></thead><tbody>${log.map((l) => html`<tr><td class="small nowrap">${timeAgo(l.at)}</td><td class="small">${l.user_name ?? ''}</td><td class="small">${l.purpose}</td><td class="small">${l.provider} · ${l.model}</td><td>${l.ok ? html`<span class="tag green">${t('ok')}</span>` : html`<span class="tag red" title="${l.response}">${t('failed')}</span>`}</td><td class="small">${t('{s} s', { s: t.num(l.ms / 1000, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })}</td></tr>`)}</tbody></table></div>` : html`<p class="muted small">${t('No AI calls yet.')}</p>`}</div>`);
   const f = $('#af');
   const sync = () => {
     $('.ai-on').classList.toggle('hidden', f.provider.value === 'none');
-    $('.anthropic-only').classList.toggle('hidden', f.provider.value !== 'anthropic');
+    $('.ai-two').classList.toggle('hidden', f['second.provider'].value === 'none');
+    for (const x of $$('[data-claude]', f)) x.classList.toggle('hidden', f[`${x.dataset.claude}provider`].value !== 'anthropic');
   };
-  f.provider.addEventListener('change', () => {
-    const d = P[f.provider.value]?.defaults;
-    if (d) {
-      f.baseUrl.value = d.baseUrl;
-      f.model.value = d.model;
-    }
-    sync();
-  });
+  for (const at of ['', 'second.']) {
+    f[`${at}provider`].addEventListener('change', () => {
+      const def = P[f[`${at}provider`].value]?.defaults;
+      if (def) {
+        f[`${at}baseUrl`].value = def.baseUrl;
+        f[`${at}model`].value = def.model;
+      }
+      sync();
+    });
+  }
   sync();
   f.addEventListener('submit', async (e) => {
     e.preventDefault();
+    const mine = {};
+    const theirs = {};
+    for (const [k, v] of Object.entries(formData(f))) {
+      if (k.startsWith('second.')) theirs[k.slice(7)] = v;
+      else mine[k] = v;
+    }
     try {
-      const saved = await api.put('/api/settings/ai', { ...formData(f), agentsOff: $$('[data-agent-on]:not(:checked)', f).map((x) => x.dataset.agentOn) });
+      const saved = await api.put('/api/settings/ai', { ...mine, second: theirs, agentsOff: $$('[data-agent-on]:not(:checked)', f).map((x) => x.dataset.agentOn) });
       toast(saved.keyRemoved ? t('Saved. The address changed, so the saved API key was removed: enter the key for the new one.') : t('AI settings saved'), saved.keyRemoved ? 'info' : undefined);
       ai(view);
     } catch (x) {
       toast(x.message, 'error');
     }
   });
-  $('#ai-test').addEventListener('click', async () => {
+  const test = async (b) => {
     mount($('#ai-out'), html`<p class="muted">${t('Contacting the AI provider…')}</p>`);
     try {
-      const { result } = await api.post('/api/ai/run', { purpose: 'testConnection' });
+      const { result } = await api.post('/api/ai/run', { purpose: 'testConnection', ai: b.dataset.aiTest });
       mount($('#ai-out'), html`<div class="note">✓ ${t('The AI replied: "{reply}"', { reply: String(result).slice(0, 200) })}</div>`);
     } catch (x) {
       mount($('#ai-out'), html`<div class="err-list">✗ ${x.message}</div>`);
     }
-  });
+  };
+  for (const b of $$('[data-ai-test]', f)) b.addEventListener('click', () => test(b));
   $('#ai-preview').addEventListener('click', async () => {
     try {
       const r = await api.post('/api/ai/preview', { purpose: 'testConnection' });

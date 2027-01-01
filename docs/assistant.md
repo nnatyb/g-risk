@@ -12,6 +12,14 @@ The panel lists what needs attention on the open page: late actions, risks above
 
 An administrator connects an AI in **Administration → AI assistant**. It can run on your own computer or network, with Ollama, LM Studio or vLLM, or be an outside provider. The panel always says which one answers and whether data leaves your network. *See what is sent* shows the request.
 
+### Two AIs
+
+You can connect a second AI on the same page, for example Claude next to an AI on your own computer. The assistant then shows a switch, *Local AI* or *Claude*, for questions and agents.
+
+- The AI on your network answers unless you choose the other one. The AI buttons on the pages always use it.
+- When you choose the outside one, the panel says so, and the conversation so far goes with your next question. *New conversation* goes back to the local AI.
+- If the local AI does not answer, you get an error. Your question is never sent outside instead.
+
 You can then ask a question about the page, or start an agent:
 
 | Agent | Where | What it does |

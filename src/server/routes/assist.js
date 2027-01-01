@@ -1,6 +1,6 @@
 // The assistant panel: what it knows about the open page, conversations and agents.
 import { HttpError } from '../http.js';
-import { DEFAULT_AI, aiPlace, buildRequest, runAgent } from '../ai.js';
+import { DEFAULT_AI, aiPlace, buildRequest, chooseAi, connectedAis, runAgent } from '../ai.js';
 import { agentById } from '../../core/agents.js';
 import { agentsFor, busyText, openPage, pageChecks, prepareRun } from '../agents.js';
 
@@ -13,17 +13,22 @@ export function assistRoutes(router, ctx) {
     const settings = settingsNow();
     const page = openPage(ctx, auth, url.searchParams.get('path'), ctx.lang(req, auth));
     return {
-      ai: { ...aiPlace(settings), scope: settings.scope },
+      ai: { on: connectedAis(settings).length > 0, scope: settings.scope, choices: connectedAis(settings).map((x) => ({ id: x.id, provider: x.provider, ...aiPlace(x) })) },
       page: { kind: page.kind, title: page.risk ? `${page.risk.ref} ${page.risk.title}` : page.supplier?.name ?? page.reg?.name ?? '' },
       agents: agentsFor(ctx, page, settings.agentsOff).map((a) => a.id),
       checks: pageChecks(ctx, page),
     };
   });
 
-  /** { path, agent, input?, messages? } starts an agent, or answers one that asks questions; { path, messages: [{ role, text }] } goes on with a conversation. */
+  /** `ai`: 'main' or 'second', for another AI than the one that answers by default. { path, agent, input?, messages? } starts an agent, or answers one that asks questions; { path, messages: [{ role, text }] } goes on with a conversation. */
   async function prepare({ req, auth, body }, step) {
     const b = await body();
-    const settings = settingsNow();
+    let settings;
+    try {
+      settings = chooseAi(settingsNow(), b.ai);
+    } catch (e) {
+      throw new HttpError(400, e.msg ?? e.message);
+    }
     const page = openPage(ctx, auth, b.path, ctx.lang(req, auth));
     const agent = b.agent ? agentById(b.agent) : null;
     if (b.agent && !agentsFor(ctx, page, settings.agentsOff).includes(agent)) throw new HttpError(403, 'This agent cannot be used on this page');
