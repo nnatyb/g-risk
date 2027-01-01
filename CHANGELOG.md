@@ -2,6 +2,10 @@
 
 Versions follow [semantic versioning](https://semver.org). Before 1.0, a new minor version (0.2, 0.3…) may change how things work; the notes say so.
 
+## Next version (not released yet)
+
+- **GRC Hub:** connect CYPHER-Risk to CYPHER GRC-Hub, choose the registers it may receive and send a finished version. The GRC Hub shows the risks, 14 visuals and the reports of that version, and can sign people in. Nothing is sent before someone asks. [How it works](https://github.com/nnatyb/g-risk/blob/main/docs/grc-hub.md).
+
 ## 0.2.0 (not released yet)
 
 - **New name: G-Risk is now CYPHER-Risk.** An existing installation keeps its data, accounts, settings, access tokens and backups. If you send events to a log server, download its rules again. [What to do](https://github.com/nnatyb/g-risk/blob/main/docs/DEPLOYMENT.md#upgrading).
@@ -15,7 +19,6 @@ Versions follow [semantic versioning](https://semver.org). Before 1.0, a new min
 - **Six new methodologies:** HAZOP for process safety, CNIL PIA for GDPR impact assessments, STRIDE / PASTA threat modeling, MONARC, Basel operational risk, and NIST AI RMF with ISO/IEC 42001. That makes 18. [What each one does and where its rules come from](https://github.com/nnatyb/g-risk/blob/main/docs/frameworks.md).
 - **Lost connection:** pages try again by themselves when the connection drops for a moment, then say so clearly with a *Try again* button.
 - **Suppliers:** one directory of third parties linked to assets and risks, a tier worked out with its reasons, a map of what stops when a supplier fails, contracts with notice dates and clauses, reviews with reminders, and a chapter in every report. New ones go from a request to an approval with an end date. A questionnaire sized to the tier is filled in by the supplier in a web page or Excel file, without an account, and weak answers become findings that show their effect on your risks. After the approval, CYPHER-Risk follows incidents, service levels and subcontractors, says when a supplier has to be assessed again and why, shows the companies and countries several suppliers depend on, and prepares the steps to leave one. [How it works](https://github.com/nnatyb/g-risk/blob/main/docs/third-parties.md).
-- **GRC Hub:** connect CYPHER-Risk to CYPHER GRC-Hub, choose the registers it may receive and send a finished version. The GRC Hub shows the risks, 14 visuals and the reports of that version, and can sign people in. Nothing is sent before someone asks. [How it works](https://github.com/nnatyb/g-risk/blob/main/docs/grc-hub.md).
 - **Compliance:** follow ISO/IEC 27001 Annex A, NIST CSF 2.0, CIS Controls v8 or the ANSSI hygiene guide. The state of each item comes from your treatment actions and control tests, and the Statement of Applicability is ready in Excel. [How it works](https://github.com/nnatyb/g-risk/blob/main/docs/follow-up.md).
 - **Evidence and checks:** attach files to risks, actions, controls and compliance items, and have finished actions confirmed by someone else.
 - **Costs and simulation:** give each action a cost, see what a set of actions would change, or let CYPHER-Risk pick the best one for a budget.
