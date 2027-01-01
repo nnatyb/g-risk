@@ -11,8 +11,8 @@ export const LOW_DISK = 1024 * MB;
 export const VERY_LOW_DISK = 300 * MB;
 
 export class Care {
-  constructor({ dataDir, backups, certificate = null, admins = () => [], notifier = null, now = () => Date.now(), free }) {
-    Object.assign(this, { dataDir, backups, certificate, admins, notifier, now });
+  constructor({ dataDir, backups, certificate = null, admins = () => [], notifier = null, now = () => Date.now(), free, repairs = process.platform === 'win32' && Boolean(process.env.CYPHER_RISK_HOME) }) {
+    Object.assign(this, { dataDir, backups, certificate, admins, notifier, now, repairs }); // repairs: installed by the Windows setup
     this.file = path.join(dataDir, 'care.json');
     this.freeSpace = free ?? (() => {
       const s = fs.statfsSync(dataDir);
@@ -99,7 +99,10 @@ export class Care {
     if (renewed) {
       console.log(`  The HTTPS certificate was renewed, until ${renewed.until.toISOString().slice(0, 10)}.`);
       this.onCertificate?.(renewed);
-      this.#tell('renewed', L('CYPHER-Risk renewed its HTTPS certificate. Your browser may ask you to accept it once more.'));
+      // Only an administrator may tell Windows to trust it: the setup does, and the service cannot.
+      this.#tell('renewed', this.repairs
+        ? L('CYPHER-Risk renewed its HTTPS certificate. So that browsers on the server trust the new one, open "CYPHER-Risk settings and repair" there and choose Repair.')
+        : L('CYPHER-Risk renewed its HTTPS certificate. Your browser may ask you to accept it once more.'));
     }
     const told = { ...this.state.told };
     for (const x of this.report()) {

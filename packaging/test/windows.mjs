@@ -8,6 +8,7 @@
 //                                                      FOLDER/broken: a later version that cannot start
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
@@ -229,6 +230,21 @@ const tests = {
     assert.match(c.commands, new RegExp(`firewall add rule "name=CYPHER-Risk \\(setup\\)" dir=in action=allow protocol=TCP localport=${port} "program=.*node.exe" profile=domain,private`));
     assert.equal(await c.run(path.join(c.program, 'CYPHER-Risk.exe'), ['/check']), 0, 'the launcher accepts HTTPS on this computer');
     assert.ok(c.has('ProgramData', 'CYPHER-Risk', 'data', 'setup-code.txt'));
+    // Trust in the temporary certificate: only when asked for; it follows the certificate and leaves with it.
+    const trusted = () => (c.has('trusted') ? fs.readdirSync(path.join(c.root, 'trusted')).map((f) => f.replace('.cer', '')) : []);
+    const used = () => new crypto.X509Certificate(fs.readFileSync(path.join(c.home, 'certs', 'cypher-risk.crt'))).fingerprint.replaceAll(':', '');
+    assert.deepEqual(trusted(), []);
+    assert.equal(await c.setup(NOW, ['/trust'], { fail: 'trust' }), 524, 'it works, without trust');
+    assert.equal(await c.run(path.join(c.program, 'CYPHER-Risk.exe'), ['/check']), 0);
+    assert.equal(await c.setup(NOW, ['/trust']), 0, c.log);
+    const first = used();
+    assert.deepEqual(trusted(), [first]);
+    fs.writeFileSync(path.join(c.root, 'trusted', `${'A'.repeat(40)}.cer`), 'someone else trusts this');
+    assert.equal(await c.setup(NOW, []), 0, 'a repair keeps it');
+    assert.deepEqual(trusted(), [first, 'A'.repeat(40)].sort());
+    assert.equal(await c.setup(NOW, ['/mode=shared', '/name=risk.example.com', `/port=${port}`]), 0, c.log);
+    assert.notEqual(used(), first);
+    assert.deepEqual(trusted(), [used(), 'A'.repeat(40)].sort(), 'the new certificate instead of the earlier one');
     // A certificate that does not open: the settings of before come back.
     const bad = path.join(c.root, 'bad.pfx');
     const secret = path.join(c.root, 'pw.txt');
@@ -242,6 +258,12 @@ const tests = {
     assert.equal(await c.setup(NOW, ['/mode=personal', `/port=${port}`]), 0, c.log);
     assert.ok(await c.up);
     assert.match(c.commands.split('firewall add').at(-1), /firewall delete rule/);
+    assert.deepEqual(trusted(), ['A'.repeat(40)], 'only what the setup added is removed');
+    assert.equal(await c.setup(NOW, ['/mode=personal', `/port=${port}`, '/trust']), 516);
+    assert.equal(await c.setup(NOW, ['/mode=shared', '/name=risk.example.com', `/port=${port}`, '/trust']), 0, c.log);
+    assert.equal(trusted().length, 2);
+    assert.equal(await c.setup(NOW, ['/uninstall']), 0, c.log);
+    assert.deepEqual(trusted(), ['A'.repeat(40)], 'removal takes it away');
   },
   async 'takes over an earlier installation, and gives it back when it fails'(c) {
     const from = path.join(c.root, 'Old G-Risk');

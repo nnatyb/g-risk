@@ -9,6 +9,7 @@
 //   node scripts/manage.mjs restore --from FOLDER   put such a copy back (stop it first)
 //   node scripts/manage.mjs inspect --from FOLDER   what another installation holds
 //   node scripts/manage.mjs import --from FOLDER    take over its data, settings and certificates (stop it first)
+//   node scripts/manage.mjs certificate          the temporary HTTPS certificate in use, for a program that trusts it
 //   node scripts/manage.mjs port [--want 4380]   the first free port from this one
 //   node scripts/manage.mjs recover              when the database is damaged: back to the latest good daily copy (stop it first)
 //                     --stopped: whoever calls has stopped it; what answers at this address is another one
@@ -31,6 +32,7 @@ import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { APP_ID, APP_NAME } from '../src/core/app.js';
 import { OLD } from '../src/core/legacy.js';
+import { Certificate } from '../src/server/certificate.js';
 import { DATA_VERSION } from '../src/server/db.js';
 import { databaseFile, readSettings, upgradeSettingsFile } from '../src/server/legacy.js';
 import { explain, homeOf, lastProblem, problemOf, systemLang } from '../src/server/startup.js';
@@ -200,6 +202,14 @@ export async function inspect(folder) {
     }
   }
   return out;
+}
+
+/** The certificate that our own setup made, or its renewal, as the server uses it. Null for any other one: that is not ours to trust. */
+export function temporaryCertificate(home) {
+  const { settings: s, dataDir } = installation(home);
+  if (s.CYPHER_RISK_TLS_PFX || !s.CYPHER_RISK_TLS_CERT || !s.CYPHER_RISK_TLS_KEY) return null;
+  const c = new Certificate({ cert: path.resolve(home, s.CYPHER_RISK_TLS_CERT), key: path.resolve(home, s.CYPHER_RISK_TLS_KEY), dataDir }).load();
+  return c.own ? { names: c.names, until: c.until.toISOString(), der: new crypto.X509Certificate(c.cert).raw.toString('base64') } : null;
 }
 
 /**
@@ -391,6 +401,11 @@ async function main() {
     return 0;
   }
   if (command === 'inspect') return say(await inspect(need('from')), JSON.stringify(await inspect(need('from')), null, 2)) ?? 0;
+  if (command === 'certificate') {
+    const c = temporaryCertificate(home);
+    say(c ?? {}, c ? T(`Temporary certificate for ${c.names.join(', ')}, until ${c.until.slice(0, 10)}`, `Certificat provisoire pour ${c.names.join(', ')}, jusqu’au ${c.until.slice(0, 10)}`) : T('No temporary certificate is used.', 'Aucun certificat provisoire n’est utilisé.'));
+    return 0;
+  }
   if (command === 'backup' || command === 'restore') {
     if (!o.stopped && (await health(i))) throw new Error(T(`Stop ${APP_NAME} first.`, `Arrêtez d’abord ${APP_NAME}.`));
     const r = command === 'backup' ? await backup(home, need('to')) : await restore(home, need('from'));

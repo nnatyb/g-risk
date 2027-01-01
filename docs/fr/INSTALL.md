@@ -68,6 +68,8 @@ Le paquet ajoute le service `cypher-risk`, qui fonctionne sous son propre compte
 
 Choisissez l’usage *partagé*, le nom que chacun saisira et le certificat. La première page demande ensuite un code à usage unique, affiché à la fin. Sur Mac et Linux, ouvrez vous-même le port dans le pare-feu s’il y en a un. [DEPLOYMENT.md](DEPLOYMENT.md#5-https) explique les certificats et les annuaires.
 
+Avec le certificat provisoire, la dernière page de l’installation Windows propose de **faire confiance à son certificat sur cet ordinateur**. Gardez la case cochée : sinon, les navigateurs peuvent refuser la page, sans possibilité de continuer si un autre programme du même ordinateur, comme CYPHER GRC-Hub, impose un HTTPS strict. Les ordinateurs de vos collègues doivent [l’approuver aussi](DEPLOYMENT.md#faire-confiance-au-certificat-temporaire), ou utilisez un certificat de votre organisation. La désinstallation retire cette confiance.
+
 ## Mettre à jour
 
 Installez le nouveau fichier par-dessus l’ancien. Le programme :
@@ -89,7 +91,7 @@ Une version plus ancienne que celle installée est refusée : elle pourrait endo
 
 - **Il démarre avec l’ordinateur**, et de nouveau après une panne ou s’il ne répond plus. S’il ne peut pas démarrer, il réessaie toutes les dix minutes (toutes les minutes ou moins sous Linux), ou aussitôt quand vous l’ouvrez depuis le menu Démarrer de Windows.
 - **Il copie la base de données une fois par jour**, ouvre chaque copie et la compare. Sept copies sont gardées, et aucune n’est faite si elle risque de remplir le disque.
-- **Il renouvelle le certificat HTTPS** créé par son installation 30 jours avant la fin. Le navigateur peut alors vous demander de l’accepter de nouveau. Il ne touche pas au certificat de votre organisation : vous recevez un avertissement.
+- **Il renouvelle le certificat HTTPS** créé par son installation 30 jours avant la fin. Le navigateur peut alors vous demander de l’accepter de nouveau ; sous Windows, *Réglages et réparation de CYPHER-Risk → Réparer* fait confiance au nouveau. Il ne touche pas au certificat de votre organisation : vous recevez un avertissement.
 - **Il limite la taille de ses journaux** et rattrape son retard après une mise en veille.
 - **Il prévient les administrateurs** quand quelque chose a besoin d’eux : place libre, copie, certificat. *Administration → Système et prérequis* montre l’état.
 
@@ -155,6 +157,7 @@ Chaque message dit ce qui s’est passé, si vos données sont intactes et quoi 
 | CR-521 | Il n’y a pas de CYPHER-Risk à déplacer, ou auquel revenir, dans ce Linux | Ouvrez ce Linux une fois, vérifiez que CYPHER-Risk y fonctionne, puis réessayez |
 | CR-522 | Le déplacement depuis Linux, ou le retour, a échoué ; ce qui fonctionnait avant fonctionne de nouveau | Voir le journal |
 | CR-523 | Vous êtes revenu à Linux : rien ne démarre dans Windows | Déplacez-le de nouveau pour l’utiliser dans Windows |
+| CR-524 | CYPHER-Risk fonctionne, mais Windows n’a pas accepté son certificat provisoire | Réparez, ou [approuvez-le à la main](DEPLOYMENT.md#faire-confiance-au-certificat-temporaire) |
 | CR-901 | Erreur inattendue ; CYPHER-Risk redémarre tout seul | Si elle revient, créez un fichier d’assistance |
 
 CYPHER-Risk reste arrêté pour les causes qu’un nouvel essai ne peut pas corriger : base de données endommagée, paramètre incorrect, certificat absent. Pour les autres, il continue d’essayer, pendant une journée sous Windows.
@@ -190,6 +193,7 @@ Vos données sont dans le dernier dossier des *Sauvegardes avant mise à jour*, 
 | `/silent` | Sans fenêtre |
 | `/mode=personal` ou `shared` | Par défaut : personal (seul) |
 | `/name=` `/port=` `/https=selfsigned` ou `pfx` | Pour un usage partagé |
+| `/trust` | Avec `selfsigned` : les navigateurs de cet ordinateur font confiance au certificat provisoire |
 | `/dir=` | Dossier du programme |
 | `/import=` | Reprendre les données d’un ancien dossier |
 | `/from-linux=Ubuntu` | Déplacer depuis un Linux dans Windows (WSL) |

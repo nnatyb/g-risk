@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 if (process.env.GITHUB_ACTIONS !== 'true' && process.env.CYPHER_RISK_TEST_COMPUTER !== 'this computer is only for tests') {
@@ -111,6 +112,33 @@ try {
   step('install again: the data is there');
   assert.equal(install('build/next'), 0);
   await same('90.0.0');
+  if (win) {
+    step('shared, with the temporary certificate: a browser on this computer opens it once Windows trusts it');
+    const name = os.hostname().toLowerCase();
+    const edge = [process.env['ProgramFiles(x86)'], process.env.ProgramFiles].map((d) => path.join(d, 'Microsoft', 'Edge', 'Application', 'msedge.exe')).find((f) => fs.existsSync(f));
+    const chrome = [process.env.ProgramFiles, process.env['ProgramFiles(x86)']].map((d) => path.join(d, 'Google', 'Chrome', 'Application', 'chrome.exe')).find((f) => fs.existsSync(f));
+    const browsers = [edge, chrome].filter(Boolean);
+    assert.ok(browsers.length);
+    const opens = (exe) => {
+      const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'browser-'));
+      const r = spawnSync(exe, ['--headless=new', '--disable-gpu', '--no-first-run', `--user-data-dir=${profile}`, '--dump-dom', `https://${name}:8443/api/health`], { encoding: 'utf8', timeout: 60_000 });
+      console.log(`${path.basename(exe)}: ${r.stdout.slice(0, 200)}`);
+      return r.stdout.includes('CYPHER-Risk') && r.stdout.includes('90.0.0');
+    };
+    const shared = ['/mode=shared', `/name=${name}`, '/port=8443'];
+    assert.equal(install('build/next', ...shared), 0);
+    for (const b of browsers) assert.ok(!opens(b), 'refused before');
+    assert.equal(install('build/next', '/trust'), 0);
+    for (const b of browsers) assert.ok(opens(b), 'accepted after');
+    const ours = () => spawnSync('powershell', ['-NoProfile', '-Command', "@(Get-ChildItem Cert:\\LocalMachine\\Root | Where-Object Subject -like '*CYPHER-Risk*').Count"], { encoding: 'utf8', env: { ...process.env, PSModulePath: undefined } }).stdout.trim();
+    assert.equal(ours(), '1');
+    assert.equal(install('build/next', ...shared), 0);
+    assert.equal(ours(), '1', 'a new certificate takes the place of the earlier one');
+    for (const b of browsers) assert.ok(opens(b), 'the new one is accepted');
+    assert.equal(remove(), 0);
+    assert.equal(ours(), '0');
+    assert.equal(install('build/next'), 0);
+  }
   step('remove with the data');
   if (mac) assert.equal(sh('/usr/local/bin/cypher-risk', 'delete-data', '--yes'), 0);
   assert.equal(remove('/deletedata'), 0);

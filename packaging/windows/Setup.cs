@@ -32,6 +32,7 @@ namespace CypherRisk
 /mode=shared /name=…    colleagues open it at this name
 /port=…                 default: 4380, or 443 when shared
 /https=selfsigned|pfx   certificate of a shared installation; with /pfx=FILE /pfxpasswordfile=FILE
+/trust                  with the temporary certificate: browsers on this computer accept it
 /dir=…                  folder of the program
 /import=…               take over the data of an earlier folder
 /from-linux=…           move from a Linux inside Windows (WSL), for example Ubuntu
@@ -46,6 +47,7 @@ namespace CypherRisk
 /mode=shared /name=…    vos collègues l’ouvrent à ce nom
 /port=…                 par défaut : 4380, ou 443 en usage partagé
 /https=selfsigned|pfx   certificat d’une installation partagée ; avec /pfx=FICHIER /pfxpasswordfile=FICHIER
+/trust                  avec le certificat provisoire : les navigateurs de cet ordinateur l’acceptent
 /dir=…                  dossier du programme
 /import=…               reprendre les données d’un dossier antérieur
 /from-linux=…           déplacer depuis un Linux dans Windows (WSL), par exemple Ubuntu
@@ -79,6 +81,7 @@ namespace CypherRisk
                     case "/https": o.Https = v.ToLowerInvariant(); if (o.Https != "selfsigned" && o.Https != "pfx") return null; break;
                     case "/pfx": o.Pfx = Path.GetFullPath(v); o.Https = "pfx"; break;
                     case "/pfxpasswordfile": o.PfxPassword = File.ReadAllText(v).Trim(); break;
+                    case "/trust": o.Trust = true; break;
                     case "/dir": o.Dir = v; break;
                     case "/import": o.Import = v; break;
                     case "/from-linux": if (!System.Text.RegularExpressions.Regex.IsMatch(v, @"^[\w.][\w. -]*$")) return null; o.Linux = v; break;
@@ -150,7 +153,11 @@ namespace CypherRisk
             {
                 if (o.Action == "uninstall") e.Uninstall();
                 else if (o.Action == "back") e.Back();
-                else e.Install();
+                else
+                {
+                    e.Install();
+                    if (o.Trust && e.CanTrust) { e.Log("CR-524"); return 524; }
+                }
                 return 0;
             }
             catch (SetupError x)
@@ -653,9 +660,18 @@ namespace CypherRisk
             if (engine.Moved != null) { Say(engine.Moved, 0, false, true); y += 8; Say(engine.MovedNote, 0, false, false); }
             else Say(L.T("On the first page you create the administrator account. To learn the basics in a few minutes, open \"Learn\" in the menu.", "La première page crée le compte administrateur. Pour découvrir l’essentiel en quelques minutes, ouvrez « Apprendre » dans le menu."), 0, false, false);
             y += 14;
+            CheckBox trust = null;
+            if (engine.CanTrust)
+            {
+                trust = Put(new CheckBox { Text = L.T("&Trust its certificate on this computer (recommended)", "Faire &confiance à son certificat sur cet ordinateur (conseillé)"), Checked = true }, 0, 480, 24);
+                Say(L.T("Without this, browsers here may refuse to open the page. Colleagues’ computers must trust it too, or use your organization’s certificate: see the guide.", "Sinon, les navigateurs d’ici peuvent refuser d’ouvrir la page. Les ordinateurs de vos collègues doivent aussi l’approuver, ou utilisez le certificat de votre organisation : voir le guide."), 20, true, false);
+                y += 8;
+            }
             CheckBox open = Put(new CheckBox { Text = L.T("&Open CYPHER-Risk now", "&Ouvrir CYPHER-Risk maintenant"), Checked = o.Open }, 0, 480, 24);
             onNext = delegate
             {
+                if (trust != null && trust.Checked && !engine.Trust())
+                    MessageBox.Show(this, L.T("CYPHER-Risk works, but Windows did not accept its certificate, so browsers may refuse the page. To try again, open \"CYPHER-Risk settings and repair\" and choose Repair.\n\n(CR-524)", "CYPHER-Risk fonctionne, mais Windows n’a pas accepté son certificat : les navigateurs peuvent refuser la page. Pour réessayer, ouvrez « Réglages et réparation de CYPHER-Risk » et choisissez Réparer.\n\n(CR-524)"), Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 // Through the desktop, so that the browser does not get the administrator rights of the setup.
                 if (open.Checked) try { Process.Start(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), "\"" + Path.Combine(o.Dir, "CYPHER-Risk.exe") + "\""); } catch (Exception) { }
                 Close();
@@ -719,8 +735,9 @@ namespace CypherRisk
             Use(); save("use-shared");
             Where(); save("folder");
             Work(); engine.Progress(82, L.T("Starting CYPHER-Risk", "Démarrage de CYPHER-Risk")); save("progress");
-            engine.Url = "https://risk.example.com"; engine.SetupCode = "7KQ2-M9XA-4TRD";
+            engine.Url = "https://risk.example.com"; engine.SetupCode = "7KQ2-M9XA-4TRD"; engine.CanTrust = true;
             Finished(); save("finished");
+            engine.CanTrust = false;
             engine.Url = "https://localhost:4380"; engine.SetupCode = null;
             engine.Moved = L.T("41 tables, 12,480 rows and 15 files were copied from Ubuntu and compared: all identical.", "41 tables, 12 480 lignes et 15 fichiers ont été copiés depuis Ubuntu et comparés : tout est identique.");
             engine.MovedNote = L.T("CYPHER-Risk in Ubuntu is switched off; its files stay there. You no longer need to keep Ubuntu open. To return: \"CYPHER-Risk settings and repair\".", "CYPHER-Risk dans Ubuntu est désactivé ; ses fichiers y restent. Vous n’avez plus besoin de garder Ubuntu ouvert. Pour y revenir : « Réglages et réparation de CYPHER-Risk ».");
