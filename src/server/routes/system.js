@@ -18,6 +18,7 @@ import { sanitizeBranding, DEFAULT_BRANDING } from '../report.js';
 import { produce } from '../documents.js';
 import { answersOf, complianceOf } from '../../core/compliance.js';
 import { frameworkById, localFramework, packs, textOf } from '../../core/libraries.js';
+import { AGENTS } from '../../core/agents.js';
 import { PROVIDERS, DEFAULT_AI, TASKS, publicAiSettings, buildRequest, runTask } from '../ai.js';
 import { cleanRisk, cleanTranslations, inLanguage, scoreRisk, assetRegisterView } from '../services.js';
 import { DEFAULT_COMPARISON, cleanComparison } from '../../core/money.js';
@@ -203,6 +204,8 @@ export function systemRoutes(router, ctx) {
       apiKey: b.clearApiKey ? '' : typeof b.apiKey === 'string' && b.apiKey ? b.apiKey.trim() : cur.apiKey,
       timeoutSec: Math.min(Math.max(Number(b.timeoutSec) || 180, 10), 900),
       refusalFallback: b.refusalFallback !== false,
+      scope: ['page', 'all'].includes(b.scope) ? b.scope : cur.scope,
+      agentsOff: Array.isArray(b.agentsOff) ? AGENTS.map((a) => a.id).filter((id) => b.agentsOff.includes(id)) : cur.agentsOff,
     };
     // The key was given for one address: pointing CYPHER-Risk at another one must not send it there.
     const keyRemoved = Boolean(next.apiKey) && !b.apiKey && (next.provider !== cur.provider || !sameServer(next.baseUrl, cur.baseUrl));

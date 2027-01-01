@@ -31,6 +31,7 @@ export const DEFAULT_BRANDING = {
   footer: '',
   showPoweredBy: true,
   defaultLang: 'auto',
+  menuStyle: 'cool', // the menu of the application: its own quiet colors, or the primary color ('brand')
 };
 
 const FONTS = {
@@ -55,6 +56,7 @@ export function sanitizeBranding(input = {}) {
   for (const k of ['primaryColor', 'accentColor']) if (COLOR_RE.test(input[k] ?? '')) b[k] = input[k];
   if (FONTS[input.font]) b.font = input.font;
   if (typeof input.showPoweredBy === 'boolean') b.showPoweredBy = input.showPoweredBy;
+  if (['cool', 'brand'].includes(input.menuStyle)) b.menuStyle = input.menuStyle;
   if (input.defaultLang === 'auto' || LANGS[input.defaultLang]) b.defaultLang = input.defaultLang;
   return b;
 }
