@@ -1,17 +1,17 @@
 {
   "id": "iso-31000",
   "name": "ISO 31000:2018 Risk Management",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "kind": "builtin",
   "reference": "ISO 31000:2018 Risk management — Guidelines",
-  "summary": "The general-purpose international standard. A qualitative Likelihood × Consequence approach that works for any organization and any type of risk.",
+  "summary": "The general-purpose international standard. Its process, with a qualitative likelihood × consequence rating, works for any organization and any type of risk.",
   "tags": ["enterprise", "generic", "qualitative", "international standard"],
   "strengths": ["Applicable to any risk type and organization size", "Widely recognized by auditors and regulators", "Clear, iterative process with communication built in"],
   "limitations": ["Ratings are subjective and hard to compare across teams", "Does not express risk in money"],
   "fit": {
-    "domain": { "enterprise": 3, "cyber": 1, "engineering": 1, "safety": 2, "project": 3, "general": 3 },
+    "domain": { "enterprise": 3, "cyber": 1, "engineering": 1, "safety": 2, "project": 3, "general": 3, "privacy": 1, "ai": 2, "financial": 1 },
     "quant": { "yes": 0, "unsure": 2, "no": 3 },
-    "alignment": { "iso31000": 3, "iso27001": 1, "nist": 0, "coso": 1, "iec60812": 0, "anssi": 1, "clusif": 1, "none": 2 },
+    "alignment": { "iso31000": 3, "iso27001": 1, "nist": 0, "coso": 1, "iec60812": 0, "anssi": 1, "clusif": 1, "none": 2, "gdpr": 1, "iso42001": 2, "basel": 1 },
     "data": { "low": 3, "medium": 3, "high": 2 },
     "size": { "small": 2, "medium": 3, "large": 3 },
     "effort": { "light": 2, "thorough": 2 }
@@ -24,6 +24,7 @@
         { "id": "analyse", "name": "Risk analysis", "description": "Understand the nature of each risk, its sources, likelihood, consequences and existing controls." },
         { "id": "evaluate", "name": "Risk evaluation", "description": "Compare analysis results with the risk criteria to decide where action is needed." },
         { "id": "treat", "name": "Risk treatment", "description": "Select and implement options for addressing risk." },
+        { "id": "communicate", "name": "Communication & consultation", "description": "Involve stakeholders at every step: share what is known, and gather their knowledge and views before deciding." },
         { "id": "monitor", "name": "Monitoring & review", "description": "Check that the process, controls and risk ratings remain current and effective." },
         { "id": "record", "name": "Recording & reporting", "description": "Document and report outcomes to support decisions and accountability." }
       ]
@@ -71,6 +72,7 @@
     "levels": {
       "basis": "normalized",
       "appetite": "medium",
+      "note": "ISO 31000 gives principles and a process, but no scales, matrix or thresholds. The 1–5 scales, their wording and the level thresholds here are CYPHER-Risk defaults: set your own criteria.",
       "bands": [
         { "id": "low", "label": "Low", "min": 0, "color": "#2e7d32", "action": "Accept and manage through routine procedures.", "reviewDays": 365 },
         { "id": "medium", "label": "Medium", "min": 0.2, "color": "#9a6700", "action": "Treat where cost-effective; assign an owner.", "reviewDays": 180 },

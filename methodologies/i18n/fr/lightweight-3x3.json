@@ -89,7 +89,7 @@
     }
   },
   "levels": {
-    "note": "",
+    "note": "Une méthode propre à CYPHER-Risk : ses échelles et ses seuils ne viennent d'aucune norme.",
     "bands": {
       "low": {
         "label": "Faible",

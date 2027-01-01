@@ -29,6 +29,7 @@ export function extractStrings(m) {
   for (const f of c.fields ?? []) {
     o.fields[f.id] = { label: f.label, help: f.help ?? '' };
     if (f.options) o.fields[f.id].options = [...f.options];
+    if (f.prompts) o.fields[f.id].prompts = [...f.prompts];
   }
   for (const f of c.factors ?? []) {
     const x = { label: f.label, help: f.help ?? '' };
@@ -85,6 +86,7 @@ export function localizeMethodology(m, lang, catalog) {
     const ids = item('fields', f.id);
     f.label = S(f.label, (o) => o?.fields?.[f.id]?.label, ids);
     f.help = S(f.help, (o) => o?.fields?.[f.id]?.help, ids);
+    if (f.prompts) f.prompts = f.prompts.map((v, i) => S(v, (o) => o?.fields?.[f.id]?.prompts?.[i], ids));
     if (f.options) f.optionLabels = f.options.map((v, i) => S(v, (o) => o?.fields?.[f.id]?.options?.[i], ids));
   }
   for (const f of c.factors ?? []) {

@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { assess, heatmapGrid } from '../src/core/engine.js';
+import { heatmapCounts, topRisks } from '../src/core/stats.js';
 import { validateMethodology } from '../src/core/validate.js';
 import { composeMethodology, forkMethodology, takeSlot } from '../src/core/compose.js';
 import { recommend } from '../src/core/recommend.js';
@@ -30,10 +31,47 @@ test('matrix scoring follows the lookup table', () => {
   assert.equal(heatmapGrid(nist).grid.length, 5);
 });
 
-test('FMEA severity escalation overrides a low RPN', () => {
-  const r = assess(get('fmea'), { severity: 10, occurrence: 1, detection: 1 });
-  assert.equal(r.score, 10);
-  assert.equal(r.band.id, 'high');
+test('FMEA: severe failures rise with their occurrence, and the label never contradicts the RPN', () => {
+  const m = get('fmea');
+  const at = (severity, occurrence, detection) => assess(m, { severity, occurrence, detection });
+  assert.deepEqual([at(10, 1, 1), at(10, 1, 10), at(10, 2, 1), at(9, 4, 1), at(10, 10, 1)].map((r) => [r.score, r.band.id]), [[10, 'low'], [100, 'medium'], [20, 'medium'], [36, 'high'], [100, 'high']]);
+  assert.ok(m.components.levels.bands.every((b) => !/\d/.test(b.label)));
+});
+
+test('OCTAVE Allegro: pools follow the published matrix and empty areas count as Low', () => {
+  const m = get('octave-allegro');
+  const areas = m.components.factors.find((f) => f.id === 'impact').dimensions.map((d) => d.id);
+  const all = (v, over = {}) => ({ ...Object.fromEntries(areas.map((id) => [id, v])), ...over });
+  const pool = (probability, impact) => assess(m, { probability, impact }).band.id;
+  // Impact scores 15, 16, 29, 30 and 45, each with low, medium and high probability.
+  const cases = { 15: all(1), 16: all(1, { legal: 2 }), 29: all(2, { legal: 1 }), 30: all(2), 45: all(3) };
+  const got = Object.entries(cases).map(([score, impact]) => {
+    assert.equal(assess(m, { probability: 1, impact }).score, Number(score));
+    return [1, 2, 3].map((p) => pool(p, impact).slice(-1)).join('');
+  });
+  assert.deepEqual(got, ['432', '322', '322', '321', '321']);
+  // One area rated: the others count as Low, and the result says so.
+  const one = assess(m, { probability: 2, impact: { reputation: 3 } });
+  const full = assess(m, { probability: 2, impact: all(1, { reputation: 3 }) });
+  assert.deepEqual([one.score, one.band.id, one.assumed.length], [full.score, full.band.id, 4]);
+  assert.equal(full.assumed, undefined);
+  assert.equal(assess(m, { probability: 2, impact: {} }).complete, false);
+  // The heat map has one column per score range.
+  const g = heatmapGrid(m);
+  assert.deepEqual(g.cols.map((c) => c.label), ['0–15', '16–29', '30–45']);
+  assert.deepEqual(g.grid.map((r) => r.map((x) => x.band.id.slice(-1)).join('')), ['433', '322', '221']);
+  assert.deepEqual(heatmapCounts(m, [{ ref: 'R1', inherent_result: full }], 'inherent')[1], [[], ['R1'], []]);
+  const bad = structuredClone(m);
+  bad.components.scoring.params.columns = [0, 30, 16];
+  assert.equal(validateMethodology(bad).valid, false);
+});
+
+test('top risks: the level comes first, then the score', () => {
+  const m = get('fmea');
+  const risk = (ref, severity, occurrence, detection) => ({ ref, status: 'open', inherent_result: assess(m, { severity, occurrence, detection }) });
+  // A = 96 (Low), B = 45 raised to High, C = 150 (Medium), D = 180 raised to High.
+  const order = topRisks([risk('A', 4, 4, 6), risk('B', 9, 5, 1), risk('C', 5, 5, 6), risk('D', 9, 4, 5)], 4).map((r) => r.ref);
+  assert.deepEqual(order, ['D', 'B', 'C', 'A']);
 });
 
 test('FAIR simulation is reproducible per seed and plausible', () => {

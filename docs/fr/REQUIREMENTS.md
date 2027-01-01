@@ -1,6 +1,6 @@
 *[English](../REQUIREMENTS.md) · Français*
 
-# Ce dont G-Risk a besoin, et toutes les connexions qu'il établit
+# Ce dont CYPHER-Risk a besoin, et toutes les connexions qu'il établit
 
 Cette page s'adresse aux personnes qui valident les logiciels : informatique, sécurité, protection des données et achats.
 
@@ -8,8 +8,8 @@ Cette page s'adresse aux personnes qui valident les logiciels : informatique, s�
 
 | Composant | Version | Raison |
 |---|---|---|
-| Node.js | 22.13 ou ultérieure (LTS recommandée) | Exécute G-Risk. Son module SQLite intégré stocke les données : il n'y a donc aucune base de données distincte à installer. |
-| Paquets tiers | **Aucun** | G-Risk n'utilise que des modules intégrés à Node.js. Il n'y a pas de dossier `node_modules` : vous n'avez donc aucune chaîne d'approvisionnement de dépendances à auditer. |
+| Node.js | 26.15.1 LTS dans les [programmes d’installation](INSTALL.md), tel que publié par nodejs.org. À la main : 22.13 ou ultérieure | Exécute CYPHER-Risk. Son module SQLite intégré stocke les données : il n'y a donc aucune base de données distincte à installer. |
+| Paquets tiers | **Aucun** | CYPHER-Risk n'utilise que des modules intégrés à Node.js. Il n'y a pas de dossier `node_modules` : vous n'avez donc aucune chaîne d'approvisionnement de dépendances à auditer. |
 | Navigateur web | Edge, Chrome, Firefox, Safari récents | L'interface. Elle ne charge aucune police, aucun script ni aucune image depuis Internet. |
 
 ## Matériel
@@ -21,23 +21,23 @@ Cette page s'adresse aux personnes qui valident les logiciels : informatique, s�
 
 Les simulations FAIR exécutent 5 000 itérations par appréciation et prennent quelques millisecondes.
 
-## Fichiers écrits par G-Risk
+## Fichiers écrits par CYPHER-Risk
 
-Uniquement dans son dossier de données (`./data` par défaut, défini avec `GRISK_DATA`) :
+Uniquement dans son dossier de données (`./data` par défaut, défini avec `CYPHER_RISK_DATA`) :
 
-- `g-risk.db`, ainsi que ses fichiers compagnons `-wal` et `-shm` : la base de données.
+- `cypher-risk.db`, ainsi que ses fichiers compagnons `-wal` et `-shm` : la base de données.
 
-Sauvegardez le dossier entier lorsque G-Risk est arrêté, ou utilisez *Administration → Système et prérequis → Télécharger une sauvegarde* pendant son exécution.
+Sauvegardez le dossier entier lorsque CYPHER-Risk est arrêté, ou utilisez *Administration → Système et prérequis → Télécharger une sauvegarde* pendant son exécution.
 
 ## Réseau : entrant
 
 | Port | Par défaut | Qui se connecte |
 |---|---|---|
-| TCP 4380 (`GRISK_PORT`) | Écoute sur 127.0.0.1 uniquement | Les navigateurs. Définissez `GRISK_HOST=0.0.0.0` pour autoriser la connexion d'autres ordinateurs. |
+| TCP 4380 (`CYPHER_RISK_PORT`) | Écoute sur 127.0.0.1 uniquement | Les navigateurs. Définissez `CYPHER_RISK_HOST=0.0.0.0` pour autoriser la connexion d'autres ordinateurs. |
 
 ## Réseau : sortant
 
-**Par défaut, G-Risk n'établit aucune connexion sortante.** Il n'a ni télémétrie, ni vérification de mise à jour, ni vérification de licence, ni CDN.
+**Par défaut, CYPHER-Risk n'établit aucune connexion sortante.** Il n'a ni télémétrie, ni vérification de mise à jour, ni vérification de licence, ni CDN.
 
 Des connexions ne sont établies que lorsqu'un administrateur active l'une de ces fonctionnalités :
 
@@ -46,8 +46,10 @@ Des connexions ne sont établies que lorsqu'un administrateur active l'une de ce
 | Assistant IA | Le point de terminaison configuré par l'administrateur (par ex. `http://localhost:11434/v1` pour Ollama, `https://api.anthropic.com`) | Uniquement lorsqu'une personne clique sur une action IA | Voir « IA » ci-dessous. |
 | Connexion LDAP / Active Directory | L'URL d'annuaire configurée (par ex. `ldaps://dc01.corp.local:636`) | À chaque connexion via l'annuaire, et lors d'un clic sur *Tester* | Liaison (bind) avec le compte de service, recherche de l'utilisateur, puis liaison avec le mot de passe de l'utilisateur pour le vérifier. |
 | Connexion OpenID Connect | L'émetteur configuré (par ex. `https://adfs.corp.local/adfs`, `https://login.microsoftonline.com/<tenant>/v2.0`) | À chaque connexion SSO | Document de découverte et clés de signature (mis en cache 1 heure), puis échange du code d'autorisation. Le navigateur de l'utilisateur est redirigé vers le fournisseur d'identité pour se connecter. |
+| Plateforme d'actifs (CMDB, ITSM) | La plateforme configurée (par ex. `https://glpi.corp.local`) ; pour Jira Assets, aussi `https://api.atlassian.com` | À la fréquence choisie, et lors d'un clic sur *Synchroniser maintenant* ou *Tester* | Le compte ou le jeton, et des requêtes de lecture. Rien n'est écrit sur la plateforme ; certaines ouvrent une session ou une recherche par une requête POST. |
+| Serveur de journaux (SIEM) | L'adresse configurée (par ex. `siem.corp.local:6514`) | Quand un événement est enregistré, et lors d'un événement de test | Les événements : noms, adresses réseau, titres de risques et d'actifs, valeurs modifiées. Ni mots de passe ni clés. |
 
-La page *Système et prérequis* de G-Risk liste les connexions sortantes de votre configuration actuelle.
+La page *Système et prérequis* de CYPHER-Risk liste les connexions sortantes de votre configuration actuelle.
 
 ## Conception de la sécurité
 
@@ -72,8 +74,11 @@ La page *Système et prérequis* de G-Risk liste les connexions sortantes de vot
   - Les signatures des jetons d'identité (RS/PS/ES 256–512) sont vérifiées avec les clés publiées par le fournisseur d'identité.
   - L'émetteur, l'audience, l'expiration et le nonce sont contrôlés.
 - **Autorisation :** vérifiée côté serveur pour chaque requête. Les personnes ne voient que les registres partagés avec elles, directement ou via un groupe.
-- **Audit :** les connexions, les échecs, les modifications, les partages, les exports, les rapports et les appels IA sont enregistrés avec qui, quoi et quand.
-- **Secrets :** la clé de l'IA et les secrets de l'annuaire et du SSO sont stockés dans la base de données. Ils ne sont jamais renvoyés au navigateur, et sont masqués dans les aperçus et les journaux.
+- **Annuaire interne :** chacun ne trouve que les personnes avec qui il partage un registre ou un groupe, et que les méthodologies personnalisées qu’il peut utiliser. Partager avec quelqu’un d’autre demande une adresse ou un nom exact, et les essais infructueux répétés sont ralentis. Les administrateurs peuvent ouvrir l’annuaire à tous.
+- **Jetons d’accès :** 256 bits d’aléa, affichés une seule fois ; seule une empreinte SHA-256 est stockée, et ils ne figurent pas dans les fichiers de sauvegarde. Ils expirent en un an au plus, n’accèdent qu’aux opérations de [api.md](api.md) et s’arrêtent avec le compte.
+- **Acceptation des risques élevés :** la personne qui demande ne peut pas approuver, sauf si personne d’autre ne le peut ; la trace le dit alors.
+- **Journal des événements :** les connexions, les échecs, les modifications, les partages, les exports, les rapports et les appels IA sont enregistrés avec qui, quoi, quand, d'où, et les valeurs avant et après. Les événements sont chaînés par des empreintes : une modification dans la base se voit. Voir [integrations.md](integrations.md#2-le-journal-des-événements) pour ce que cela prouve et ne prouve pas.
+- **Secrets :** la clé de l'IA et les secrets de l'annuaire, du SSO, de la messagerie, des plateformes d'actifs et des serveurs de journaux sont stockés dans la base de données. Ils ne sont jamais renvoyés au navigateur, et sont masqués dans les aperçus et les journaux.
 
 ## IA : ce qui est envoyé
 
@@ -86,8 +91,8 @@ Uniquement lorsqu'une personne clique sur une action IA, et uniquement les donn�
 | Synthèse pour la direction | Nom et périmètre du registre ; nom de la méthodologie ; nombre de risques par niveau ; référence, titre, niveau et option de traitement des 8 principaux risques. |
 | Tester la connexion | Une phrase fixe. |
 
-G-Risk n'envoie jamais de noms d'utilisateur, de commentaires, de mots de passe ni de données d'autres registres. Les administrateurs peuvent prévisualiser la requête exacte (clé masquée) avant d'activer l'assistant. Choisissez un modèle local pour que tout reste sur votre réseau.
+CYPHER-Risk n'envoie jamais de noms d'utilisateur, de commentaires, de mots de passe ni de données d'autres registres. Les administrateurs peuvent prévisualiser la requête exacte (clé masquée) avant d'activer l'assistant. Choisissez un modèle local pour que tout reste sur votre réseau.
 
 ## Protection des données
 
-G-Risk stocke les noms, identifiants et adresses e-mail de ses utilisateurs, ainsi que tout ce que les personnes écrivent dans les risques et les commentaires. Tout reste dans le dossier de données de votre serveur. La suppression d'un utilisateur supprime son compte ; ses commentaires passés restent, attribués à « ancien utilisateur ».
+CYPHER-Risk stocke les noms, identifiants et adresses e-mail de ses utilisateurs, ainsi que tout ce que les personnes écrivent dans les risques et les commentaires. Tout reste dans le dossier de données de votre serveur. La suppression d'un utilisateur supprime son compte ; ses commentaires passés restent, attribués à « ancien utilisateur ».

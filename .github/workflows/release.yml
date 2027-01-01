@@ -11,7 +11,12 @@ permissions:
   contents: write
 
 jobs:
+  installers:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/installers.yml
   release:
+    needs: installers
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -26,8 +31,15 @@ jobs:
         run: node scripts/release.mjs "$TAG"
         env:
           TAG: ${{ github.ref_name }}
+      - uses: actions/download-artifact@v7
+        with: { path: dist/installers, merge-multiple: true, pattern: '{windows,linux,mac}-*' }
+      - name: One list of checksums for every file
+        run: |
+          rm dist/installers/SHA256SUMS.txt
+          mv dist/installers/* dist/
+          cd dist && sha256sum *.zip *.tar.gz *.exe *.deb *.rpm *.pkg > SHA256SUMS.txt
       - name: Publish
-        run: gh release create "$TAG" dist/*.zip dist/*.tar.gz dist/SHA256SUMS.txt --title "G-Risk ${TAG#v}" --notes-file dist/NOTES.md --verify-tag
+        run: gh release create "$TAG" dist/*.zip dist/*.tar.gz dist/*.exe dist/*.deb dist/*.rpm dist/*.pkg dist/SHA256SUMS.txt --title "CYPHER-Risk ${TAG#v}" --notes-file dist/NOTES.md --verify-tag
         env:
           TAG: ${{ github.ref_name }}
           GH_TOKEN: ${{ github.token }}

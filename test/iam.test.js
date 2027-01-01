@@ -5,6 +5,11 @@ import assert from 'node:assert/strict';
 import net from 'node:net';
 import http from 'node:http';
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { Iam } from '../src/server/iam/iam.js';
+import { openDatabase, Store } from '../src/server/db.js';
 import { decode, encodeFilter, escapeFilterValue, ldapAuthenticate } from '../src/server/iam/ldap.js';
 import { startLogin, takeFlow, finishLogin, verifyIdToken } from '../src/server/iam/oidc.js';
 import { hashPassword, verifyPassword, totp, verifyTotp, base32Encode, passwordProblems } from '../src/server/iam/crypto.js';
@@ -117,7 +122,7 @@ before(async () => {
       lastTokenForm = new URLSearchParams(body);
       const now = Math.floor(Date.now() / 1000);
       return json({
-        id_token: sign({ iss: issuer, aud: 'g-risk', sub: 'u-1', oid: 'oid-1', exp: now + 300, iat: now, nonce: nextNonce, preferred_username: 'jane@corp.example', name: 'Jane SSO', email: 'jane@corp.example', groups: ['g-risk-managers'] }),
+        id_token: sign({ iss: issuer, aud: 'cypher-risk', sub: 'u-1', oid: 'oid-1', exp: now + 300, iat: now, nonce: nextNonce, preferred_username: 'jane@corp.example', name: 'Jane SSO', email: 'jane@corp.example', groups: ['cypher-risk-managers'] }),
       });
     }
     res.writeHead(404).end();
@@ -128,24 +133,26 @@ before(async () => {
 after(() => idp.close());
 
 test('OIDC: PKCE authorization flow and validated ID token', async () => {
-  const provider = { id: 'oidc-test', type: 'oidc', config: { issuer, clientId: 'g-risk', clientSecret: 's3cret' } };
-  const url = new URL(await startLogin(provider, 'http://localhost/cb', '/#/registers'));
+  const provider = { id: 'oidc-test', type: 'oidc', config: { issuer, clientId: 'cypher-risk', clientSecret: 's3cret' } };
+  const url = new URL(await startLogin(provider, 'http://localhost/cb', '/#/registers', 'browser-1'));
   assert.equal(url.searchParams.get('code_challenge_method'), 'S256');
   nextNonce = url.searchParams.get('nonce');
-  const flow = takeFlow(url.searchParams.get('state'));
+  assert.equal(takeFlow(url.searchParams.get('state')), null, 'another browser cannot finish the sign-in');
+  assert.equal(takeFlow(url.searchParams.get('state'), 'browser-2'), null);
+  const flow = takeFlow(url.searchParams.get('state'), 'browser-1');
   assert.ok(flow);
-  assert.equal(takeFlow(url.searchParams.get('state')), null, 'state is single-use');
+  assert.equal(takeFlow(url.searchParams.get('state'), 'browser-1'), null, 'state is single-use');
   const profile = await finishLogin(provider, flow, 'the-code', 'http://localhost/cb');
   assert.equal(profile.displayName, 'Jane SSO');
-  assert.deepEqual(profile.groups, ['g-risk-managers']);
+  assert.deepEqual(profile.groups, ['cypher-risk-managers']);
   assert.equal(lastTokenForm.get('code_verifier'), flow.verifier);
   assert.equal(crypto.createHash('sha256').update(flow.verifier).digest('base64url'), url.searchParams.get('code_challenge'));
 });
 
 test('OIDC: tampered, foreign, expired and replayed tokens are rejected', async () => {
   const now = Math.floor(Date.now() / 1000);
-  const opts = { jwksUri: `${issuer}/jwks`, issuer, clientId: 'g-risk', nonce: 'n1' };
-  const good = { iss: issuer, aud: 'g-risk', sub: 'x', exp: now + 60, nonce: 'n1' };
+  const opts = { jwksUri: `${issuer}/jwks`, issuer, clientId: 'cypher-risk', nonce: 'n1' };
+  const good = { iss: issuer, aud: 'cypher-risk', sub: 'x', exp: now + 60, nonce: 'n1' };
   assert.ok(await verifyIdToken(sign(good), opts));
   const [h, , s] = sign(good).split('.');
   const forged = `${h}.${Buffer.from(JSON.stringify({ ...good, sub: 'admin' })).toString('base64url')}.${s}`;
@@ -156,6 +163,24 @@ test('OIDC: tampered, foreign, expired and replayed tokens are rejected', async 
   await assert.rejects(verifyIdToken(sign({ ...good, exp: now - 600 }), opts), /expired/);
   await assert.rejects(verifyIdToken(sign({ ...good, nonce: 'other' }), opts), /nonce/);
   await assert.rejects(verifyIdToken(sign({ ...good, iss: 'https://evil.example' }), opts), /issuer/);
+});
+
+test('linking by email: only a verified address, and only an account nobody has used', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cypher-risk-link-'));
+  const db = openDatabase(dir);
+  const store = new Store(db);
+  const iam = new Iam(store);
+  const provider = { id: 'sso', type: 'oidc', name: 'SSO', config: { linkByEmail: true } };
+  const person = (externalId, over = {}) => ({ externalId, username: externalId, email: 'Jane@corp.example', emailVerified: true, displayName: 'X', groups: [], ...over });
+  const jane = iam.provision(provider, person('jane'));
+  assert.notEqual(iam.provision(provider, person('mallory')).id, jane.id, 'an account in use is never linked');
+  store.createUser({ id: 'restored', username: 'old-bob', email: 'bob@corp.example', display_name: 'Bob', source: 'oidc:sso' });
+  assert.notEqual(iam.provision(provider, person('eve', { email: 'bob@corp.example', emailVerified: false })).id, 'restored');
+  store.db.prepare("DELETE FROM users WHERE username = 'eve'").run();
+  assert.equal(iam.provision(provider, person('bob', { email: 'bob@corp.example' })).id, 'restored');
+  assert.equal(iam.provision(provider, person('bob2', { email: 'bob@corp.example' })).id === 'restored', false, 'and only once');
+  db.close();
+  fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 });
 
 // ---------- passwords & TOTP ----------
@@ -173,6 +198,9 @@ test('TOTP matches the RFC 6238 test vector', () => {
   const secret = base32Encode(Buffer.from('12345678901234567890'));
   assert.equal(totp(secret, 59 * 1000, 30, 8), '94287082');
   assert.equal(totp(secret, 1111111109 * 1000, 30, 8), '07081804');
-  assert.ok(verifyTotp(secret, totp(secret)));
-  assert.ok(!verifyTotp(secret, '000000') || totp(secret) === '000000');
+  const code = totp(secret);
+  const step = verifyTotp(secret, code);
+  assert.ok(step > 0);
+  assert.equal(verifyTotp(secret, code, { after: step }), 0, 'a code works once');
+  assert.equal(verifyTotp(secret, 'abcdef'), 0);
 });

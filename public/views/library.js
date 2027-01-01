@@ -21,7 +21,7 @@ const VIEWS = [
   ['guide', 'Identification guide'],
 ];
 const VIEW_LABEL = { scenarios: () => t('Risk scenarios'), controls: () => t('Controls'), weaknesses: () => t('Asset weaknesses'), vulns: () => t('Vulnerability database'), guide: () => t('Identification guide') };
-// Where to download vulnerability feeds (opened in the person's browser; G-Risk itself never connects).
+// Where to download vulnerability feeds (opened in the person's browser; CYPHER-Risk itself never connects).
 const FEEDS = [
   { name: 'CISA Known Exploited Vulnerabilities (KEV)', url: 'https://www.cisa.gov/known-exploited-vulnerabilities-catalog', hint: N_('JSON or CSV. Small, updated on working days: the vulnerabilities attackers use now.') },
   { name: 'NVD (NIST National Vulnerability Database)', url: 'https://nvd.nist.gov/vuln/data-feeds', hint: N_('JSON feeds by year or recent changes, with affected products and versions. Upload the .json.gz file as it is.') },
@@ -57,10 +57,10 @@ export async function renderLibrary(view, _params, query) {
   function scenarios(host) {
     const methods = lib.filter((m) => m.kind === 'builtin');
     mount(host, html`<div class="toolbar">
-        <input type="search" id="q" placeholder="${t('Search scenarios…')}" value="${f.q}">
-        <select id="f-cat"><option value="">${t('All categories')}</option>${CATEGORIES.map((x) => html`<option value="${x.id}" ${f.cat === x.id ? 'selected' : ''}>${x.icon} ${t(x.label)}</option>`)}</select>
-        <select id="f-dom"><option value="">${t('All sectors')}</option>${DOMAINS.filter((d) => d.id !== 'general').map((d) => html`<option value="${d.id}" ${f.domain === d.id ? 'selected' : ''}>${t(d.label)}</option>`)}</select>
-        <select id="f-method"><option value="">${t('Any methodology')}</option>${methods.map((m) => html`<option value="${m.id}" ${f.method === m.id ? 'selected' : ''}>${m.name}</option>`)}</select>
+        <input type="search" id="q" aria-label="${t('Search scenarios…')}" placeholder="${t('Search scenarios…')}" value="${f.q}">
+        <select id="f-cat" aria-label="${t('All categories')}"><option value="">${t('All categories')}</option>${CATEGORIES.map((x) => html`<option value="${x.id}" ${f.cat === x.id ? 'selected' : ''}>${x.icon} ${t(x.label)}</option>`)}</select>
+        <select id="f-dom" aria-label="${t('All sectors')}"><option value="">${t('All sectors')}</option>${DOMAINS.filter((d) => d.id !== 'general').map((d) => html`<option value="${d.id}" ${f.domain === d.id ? 'selected' : ''}>${t(d.label)}</option>`)}</select>
+        <select id="f-method" aria-label="${t('Any methodology')}"><option value="">${t('Any methodology')}</option>${methods.map((m) => html`<option value="${m.id}" ${f.method === m.id ? 'selected' : ''}>${m.name}</option>`)}</select>
         <span style="flex:1"></span>
         <button class="btn primary" id="add-sel" disabled>${t('Add selected to a register…')}</button>
       </div><div id="list"></div>`);
@@ -120,11 +120,11 @@ export async function renderLibrary(view, _params, query) {
   function controls(host) {
     const frameworks = ['ISO/IEC 27001', 'NIST CSF', 'CIS', 'ISO 22301', 'ISO 45001', 'ISO 9001', 'GDPR'];
     mount(host, html`<div class="toolbar">
-        <input type="search" id="cq" placeholder="${t('Search controls…')}" value="${c.q}">
-        <select id="c-fam"><option value="">${t('All families')}</option>${Object.entries(CONTROL_FAMILIES).map(([k, v]) => html`<option value="${k}" ${c.family === k ? 'selected' : ''}>${t(v)}</option>`)}</select>
-        <select id="c-type"><option value="">${t('All types')}</option>${Object.entries(CONTROL_TYPES).map(([k, v]) => html`<option value="${k}" ${c.type === k ? 'selected' : ''}>${t(v)}</option>`)}</select>
-        <select id="c-str"><option value="">${t('Any effect')}</option>${Object.entries(STRATEGIES).filter(([k]) => k !== 'accept').map(([k, v]) => html`<option value="${k}" ${c.strategy === k ? 'selected' : ''}>${t(v)}</option>`)}</select>
-        <select id="c-fw"><option value="">${t('Any framework')}</option>${frameworks.map((x) => html`<option value="${x}" ${c.framework === x ? 'selected' : ''}>${x}</option>`)}</select>
+        <input type="search" id="cq" aria-label="${t('Search controls…')}" placeholder="${t('Search controls…')}" value="${c.q}">
+        <select id="c-fam" aria-label="${t('All families')}"><option value="">${t('All families')}</option>${Object.entries(CONTROL_FAMILIES).map(([k, v]) => html`<option value="${k}" ${c.family === k ? 'selected' : ''}>${t(v)}</option>`)}</select>
+        <select id="c-type" aria-label="${t('All types')}"><option value="">${t('All types')}</option>${Object.entries(CONTROL_TYPES).map(([k, v]) => html`<option value="${k}" ${c.type === k ? 'selected' : ''}>${t(v)}</option>`)}</select>
+        <select id="c-str" aria-label="${t('Any effect')}"><option value="">${t('Any effect')}</option>${Object.entries(STRATEGIES).filter(([k]) => k !== 'accept').map(([k, v]) => html`<option value="${k}" ${c.strategy === k ? 'selected' : ''}>${t(v)}</option>`)}</select>
+        <select id="c-fw" aria-label="${t('Any framework')}"><option value="">${t('Any framework')}</option>${frameworks.map((x) => html`<option value="${x}" ${c.framework === x ? 'selected' : ''}>${x}</option>`)}</select>
       </div><div id="clist"></div>`);
     const pager = createPager('controls', () => draw());
     pager.bind($('#clist', host));
@@ -174,11 +174,11 @@ export async function renderLibrary(view, _params, query) {
   function weaknesses(host) {
     const w = { q: '', type: '', family: '' };
     const types = DEFAULT_ASSET_CONFIG.types;
-    mount(host, html`<p class="muted">${t('The usual weaknesses of common assets. On a risk, G-Risk proposes those of the linked assets, from their type and platform, with the controls that treat them.')}</p>
+    mount(host, html`<p class="muted">${t('The usual weaknesses of common assets. On a risk, CYPHER-Risk proposes those of the linked assets, from their type and platform, with the controls that treat them.')}</p>
       <div class="toolbar">
-        <input type="search" id="w-q" placeholder="${t('Search weaknesses…')}">
-        <select id="w-type"><option value="">${t('All asset types')}</option>${types.map((x) => html`<option value="${x.id}">${t(x.label)}</option>`)}</select>
-        <select id="w-fam"><option value="">${t('All product families')}</option>${Object.entries(PLATFORM_FAMILIES).map(([k, v]) => html`<option value="${k}">${t(v)}</option>`)}</select>
+        <input type="search" id="w-q" aria-label="${t('Search weaknesses…')}" placeholder="${t('Search weaknesses…')}">
+        <select id="w-type" aria-label="${t('All asset types')}"><option value="">${t('All asset types')}</option>${types.map((x) => html`<option value="${x.id}">${t(x.label)}</option>`)}</select>
+        <select id="w-fam" aria-label="${t('All product families')}"><option value="">${t('All product families')}</option>${Object.entries(PLATFORM_FAMILIES).map(([k, v]) => html`<option value="${k}">${t(v)}</option>`)}</select>
       </div><div id="w-list"></div>
       <details class="card" style="margin-top:14px"><summary><b>${t.n(PLATFORMS.length, '{n} platform recognized', '{n} platforms recognized')}</b></summary>
         ${Object.entries(PLATFORM_FAMILIES).map(([k, v]) => {
@@ -225,8 +225,8 @@ export async function renderLibrary(view, _params, query) {
     const SEV_LABEL = { critical: t('Critical'), high: t('High'), medium: t('Medium'), low: t('Low') };
     mount(host, html`<div id="v-head"></div>
       <div class="toolbar">
-        <input type="search" id="v-q" placeholder="${t('Search by CVE, product or words…')}">
-        <select id="v-sev"><option value="">${t('All severities')}</option>${SEVS.map((x) => html`<option value="${x}">${SEV_LABEL[x]}</option>`)}</select>
+        <input type="search" id="v-q" aria-label="${t('Search by CVE, product or words…')}" placeholder="${t('Search by CVE, product or words…')}">
+        <select id="v-sev" aria-label="${t('All severities')}"><option value="">${t('All severities')}</option>${SEVS.map((x) => html`<option value="${x}">${SEV_LABEL[x]}</option>`)}</select>
         <label class="check"><input type="checkbox" id="v-kev"> ${t('Exploited in the wild only')}</label>
       </div>
       <div id="v-list"></div><div id="v-hist"></div>`);
@@ -239,7 +239,7 @@ export async function renderLibrary(view, _params, query) {
           <div class="card stat"><div class="num">${t.num(st.high)}</div><div class="small muted">${t('High')}</div></div></div>
         <div class="card"><div class="card-head"><h2>${t('Keep the database up to date')}</h2>
           ${data.canImport ? html`<div class="actions"><label class="btn primary">${t('Import a feed…')}<input type="file" id="v-file" class="hidden" accept=".json,.gz,.zip,.csv,.xlsx,application/json,text/csv"></label><button class="btn" id="v-refresh" title="${t('Look again for vulnerabilities on the assets of open risks, for example after recording products and versions')}">${t('Check risks now')}</button>${data.canClear && st.total ? html`<button class="btn danger" id="v-clear">${t('Empty the database')}</button>` : ''}</div>` : ''}</div>
-          <p class="small">${t('Download a feed from a public database, then import it here. G-Risk matches each vulnerability to the assets whose product and version are affected. Open risks on those assets are refreshed, and their owners and the people concerned are alerted, in G-Risk and by email when it is set up.')}</p>
+          <p class="small">${t('Download a feed from a public database, then import it here. CYPHER-Risk matches each vulnerability to the assets whose product and version are affected. Open risks on those assets are refreshed, and their owners and the people concerned are alerted, in CYPHER-Risk and by email when it is set up.')}</p>
           <ul class="plain small">${FEEDS.map((x) => html`<li><a href="${x.url}" target="_blank" rel="noopener noreferrer">${x.name}</a> — ${t(x.hint)}</li>`)}</ul>
           <p class="help">${t('Also accepted: a CSV or Excel export from your vulnerability scanner, with columns such as CVE, vendor, product, version and severity. Large files: upload them compressed (.gz or .zip).')}</p>
           ${data.canImport ? '' : html`<p class="help">${t('Administrators and risk managers can import feeds.')}</p>`}</div>`);
@@ -344,7 +344,7 @@ export async function renderLibrary(view, _params, query) {
           <li><b>${t('Go category by category.')}</b> ${t('Ask the questions below. Each answer that worries someone is a candidate risk.')}</li>
           <li><b>${t('Check the library.')}</b> ${t('Compare with the sample scenarios of your sector to find what the group missed.')}</li>
           <li><b>${t('Write each risk as cause, event and consequence.')}</b> ${t('“Because of a cause, an event may happen, leading to a consequence.” Specific risks are easier to rate and to treat.')}</li>
-          <li><b>${t('Give every risk an owner.')}</b> ${t('Then assess it, decide the treatment and pick controls — G-Risk proposes them at each step.')}</li>
+          <li><b>${t('Give every risk an owner.')}</b> ${t('Then assess it, decide the treatment and pick controls — CYPHER-Risk proposes them at each step.')}</li>
         </ol>
         <p class="help">${t('In a register, the Identify risks button runs this workshop for you: questions, ranked scenarios and your own risks in one place.')}</p></div>
       <h2 style="margin:18px 0 10px">${t('Categories and the questions to ask')}</h2>

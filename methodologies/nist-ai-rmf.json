@@ -1,0 +1,447 @@
+{
+  "id": "nist-ai-rmf",
+  "name": "NIST AI RMF / ISO/IEC 42001",
+  "version": "1.0.0",
+  "kind": "builtin",
+  "reference": "NIST AI 100-1, Artificial Intelligence Risk Management Framework (AI RMF 1.0), 2023; ISO/IEC 42001:2023, Artificial intelligence – Management system",
+  "summary": "Risk management for AI systems. Four functions – Govern, Map, Measure, Manage – cover the whole life cycle. Each risk is rated by likelihood and by harm to people, organizations and ecosystems, then adjusted by the system’s trustworthiness profile across seven characteristics, where the weakest one counts. The records support an ISO/IEC 42001 management system.",
+  "tags": [
+    "AI",
+    "NIST",
+    "ISO 42001",
+    "trustworthy AI",
+    "EU AI Act",
+    "qualitative"
+  ],
+  "strengths": [
+    "Covers harms to people and society, not only to the organization",
+    "The trustworthiness profile shows which quality of the system is missing",
+    "Suits systems you build and systems you buy"
+  ],
+  "limitations": [
+    "The AI RMF is voluntary and sets no scoring: the scales and multipliers here are CYPHER-Risk defaults to adjust",
+    "It does not replace the legal classification and duties of the EU AI Act",
+    "Evidence about models ages quickly: plan frequent reviews"
+  ],
+  "fit": {
+    "domain": {
+      "enterprise": 1,
+      "cyber": 1,
+      "engineering": 2,
+      "safety": 1,
+      "project": 1,
+      "general": 0,
+      "privacy": 1,
+      "ai": 3,
+      "financial": 0
+    },
+    "quant": {
+      "yes": 0,
+      "unsure": 1,
+      "no": 3
+    },
+    "alignment": {
+      "iso31000": 2,
+      "iso27001": 1,
+      "nist": 3,
+      "coso": 1,
+      "iec60812": 0,
+      "anssi": 0,
+      "clusif": 0,
+      "gdpr": 1,
+      "iso42001": 3,
+      "basel": 0,
+      "none": 2
+    },
+    "data": {
+      "low": 2,
+      "medium": 3,
+      "high": 2
+    },
+    "size": {
+      "small": 2,
+      "medium": 3,
+      "large": 3
+    },
+    "effort": {
+      "light": 1,
+      "thorough": 3
+    }
+  },
+  "components": {
+    "process": {
+      "phases": [
+        {
+          "id": "govern",
+          "name": "Govern",
+          "description": "Policies, roles, risk tolerance and an inventory of AI systems. This function runs through the other three."
+        },
+        {
+          "id": "map",
+          "name": "Map",
+          "description": "Establish the context: purpose, users, people affected, data, third parties, benefits and possible harms."
+        },
+        {
+          "id": "measure",
+          "name": "Measure",
+          "description": "Test and track the system against the trustworthiness characteristics, with metrics and human judgement."
+        },
+        {
+          "id": "manage",
+          "name": "Manage",
+          "description": "Prioritize, respond, monitor in use, and plan how to switch the system off or recover."
+        }
+      ]
+    },
+    "fields": [
+      {
+        "id": "asset",
+        "label": "AI system",
+        "type": "text",
+        "required": true,
+        "fill": "asset",
+        "help": "Name, version, and the model or provider behind it."
+      },
+      {
+        "id": "ai_role",
+        "label": "Your role",
+        "type": "select",
+        "options": [
+          "Provider / developer",
+          "Deployer / user",
+          "Both"
+        ]
+      },
+      {
+        "id": "lifecycle_stage",
+        "label": "Life cycle stage",
+        "type": "select",
+        "options": [
+          "Plan and design",
+          "Collect and process data",
+          "Build and use model",
+          "Verify and validate",
+          "Deploy and use",
+          "Operate and monitor"
+        ]
+      },
+      {
+        "id": "eu_ai_act",
+        "label": "EU AI Act category",
+        "type": "select",
+        "options": [
+          "Prohibited practice",
+          "High risk",
+          "Transparency duties",
+          "General-purpose AI model",
+          "Minimal risk",
+          "Not determined / not applicable"
+        ],
+        "help": "Your own classification, to be confirmed by legal counsel."
+      },
+      {
+        "id": "characteristic",
+        "label": "Trustworthiness characteristic at stake",
+        "type": "select",
+        "required": true,
+        "options": [
+          "Valid and reliable",
+          "Safe",
+          "Secure and resilient",
+          "Accountable and transparent",
+          "Explainable and interpretable",
+          "Privacy-enhanced",
+          "Fair, with harmful bias managed"
+        ],
+        "prompts": [
+          "Could the system be wrong, or stop being right over time? Think of new situations, drifting data and confident false answers.",
+          "Could it endanger life, health, property or the environment, in normal use or when misused?",
+          "Could someone poison its data, trick it with crafted input, steal the model or make it unavailable?",
+          "Do people know they deal with AI, and is someone answerable for its results?",
+          "Can you explain a result to the person it concerns, and can operators interpret it correctly?",
+          "Could it reveal, infer or reuse personal data in ways people would not expect?",
+          "Could some groups get worse results or be left out? Think of the data, the design and how people use the output."
+        ]
+      },
+      {
+        "id": "description",
+        "label": "Risk description",
+        "type": "textarea",
+        "required": true
+      },
+      {
+        "id": "affected_people",
+        "label": "People and groups affected",
+        "type": "text",
+        "help": "Users, people subject to decisions, bystanders, society."
+      },
+      {
+        "id": "cause",
+        "label": "Causes",
+        "type": "textarea",
+        "help": "Data, model, human oversight, integration, third-party component or misuse."
+      },
+      {
+        "id": "consequence",
+        "label": "Possible harms",
+        "type": "textarea"
+      },
+      {
+        "id": "evidence",
+        "label": "Tests and metrics",
+        "type": "textarea",
+        "help": "What you measured, on which data, and when: it justifies the profile below."
+      },
+      {
+        "id": "existing_controls",
+        "label": "Existing controls and human oversight",
+        "type": "textarea"
+      },
+      {
+        "id": "kri",
+        "label": "Indicators in use",
+        "type": "text",
+        "help": "What tells you the system is drifting or being misused."
+      }
+    ],
+    "factors": [
+      {
+        "id": "likelihood",
+        "label": "Likelihood",
+        "role": "likelihood",
+        "help": "How likely the harm is, given how widely and in which setting the system is used.",
+        "scale": {
+          "type": "ordinal",
+          "levels": [
+            {
+              "value": 1,
+              "label": "Rare",
+              "description": "Only in exceptional circumstances."
+            },
+            {
+              "value": 2,
+              "label": "Unlikely",
+              "description": "Seen elsewhere, not expected here."
+            },
+            {
+              "value": 3,
+              "label": "Possible",
+              "description": "Could occur during normal use."
+            },
+            {
+              "value": 4,
+              "label": "Likely",
+              "description": "Expected to occur in some cases."
+            },
+            {
+              "value": 5,
+              "label": "Almost certain",
+              "description": "Already observed, or bound to occur at this scale of use."
+            }
+          ]
+        }
+      },
+      {
+        "id": "impact",
+        "label": "Harm",
+        "role": "impact",
+        "help": "Rate the harm for each group concerned. The highest counts.",
+        "dimensions": [
+          {
+            "id": "people",
+            "label": "People (rights, safety, livelihood, communities)"
+          },
+          {
+            "id": "organization",
+            "label": "Organization (operations, finance, reputation)"
+          },
+          {
+            "id": "ecosystem",
+            "label": "Ecosystem (connected systems, supply chain, environment)"
+          }
+        ],
+        "aggregation": "max",
+        "scale": {
+          "type": "ordinal",
+          "levels": [
+            {
+              "value": 1,
+              "label": "Negligible",
+              "description": "No lasting effect."
+            },
+            {
+              "value": 2,
+              "label": "Minor",
+              "description": "Limited and easily corrected."
+            },
+            {
+              "value": 3,
+              "label": "Moderate",
+              "description": "Real harm, correctable with effort."
+            },
+            {
+              "value": 4,
+              "label": "Major",
+              "description": "Serious harm to rights, health or finances, or to many people."
+            },
+            {
+              "value": 5,
+              "label": "Severe",
+              "description": "Irreversible or widespread harm."
+            }
+          ]
+        }
+      },
+      {
+        "id": "trustworthiness",
+        "label": "Trustworthiness profile",
+        "role": "trustworthiness",
+        "effect": "modifier",
+        "help": "How well each characteristic is demonstrated for this system. The weakest one adjusts the score. Leave blank what does not matter for this risk.",
+        "dimensions": [
+          {
+            "id": "valid",
+            "label": "Valid and reliable"
+          },
+          {
+            "id": "safe",
+            "label": "Safe"
+          },
+          {
+            "id": "secure",
+            "label": "Secure and resilient"
+          },
+          {
+            "id": "accountable",
+            "label": "Accountable and transparent"
+          },
+          {
+            "id": "explainable",
+            "label": "Explainable and interpretable"
+          },
+          {
+            "id": "private",
+            "label": "Privacy-enhanced"
+          },
+          {
+            "id": "fair",
+            "label": "Fair, with harmful bias managed"
+          }
+        ],
+        "aggregation": "min",
+        "scale": {
+          "type": "ordinal",
+          "levels": [
+            {
+              "value": 1,
+              "label": "Not demonstrated",
+              "description": "No evidence, or tests show a problem.",
+              "multiplier": 1.5
+            },
+            {
+              "value": 2,
+              "label": "Partly demonstrated",
+              "description": "Some evidence, with known gaps.",
+              "multiplier": 1.25
+            },
+            {
+              "value": 3,
+              "label": "Demonstrated",
+              "description": "Tested before deployment against set criteria.",
+              "multiplier": 1
+            },
+            {
+              "value": 4,
+              "label": "Demonstrated and monitored",
+              "description": "Tested, then followed in use with independent review.",
+              "multiplier": 0.8
+            }
+          ]
+        }
+      }
+    ],
+    "scoring": {
+      "model": "product",
+      "params": {
+        "note": "Score = likelihood × highest harm, adjusted by the weakest trustworthiness characteristic. The multipliers are CYPHER-Risk defaults: adjust them to your own practice."
+      }
+    },
+    "levels": {
+      "basis": "normalized",
+      "appetite": "moderate",
+      "bands": [
+        {
+          "id": "low",
+          "label": "Low",
+          "min": 0,
+          "color": "#2e7d32",
+          "action": "Deploy with routine monitoring.",
+          "reviewDays": 180
+        },
+        {
+          "id": "moderate",
+          "label": "Moderate",
+          "min": 0.2,
+          "color": "#9a6700",
+          "action": "Deploy with documented controls and human oversight.",
+          "reviewDays": 90
+        },
+        {
+          "id": "high",
+          "label": "High",
+          "min": 0.4,
+          "color": "#c2410c",
+          "action": "Reduce before deployment, or restrict the use.",
+          "reviewDays": 60
+        },
+        {
+          "id": "unacceptable",
+          "label": "Unacceptable",
+          "min": 0.64,
+          "color": "#991b1b",
+          "action": "Stop developing or using the system until the risk is brought down.",
+          "reviewDays": 30
+        }
+      ],
+      "escalations": [
+        {
+          "factor": "impact",
+          "gte": 5,
+          "minBand": "high"
+        }
+      ]
+    },
+    "treatment": {
+      "options": [
+        {
+          "id": "mitigate",
+          "label": "Mitigate",
+          "description": "Better data, testing, guardrails, human oversight or narrower use."
+        },
+        {
+          "id": "transfer",
+          "label": "Transfer",
+          "description": "Share responsibility with providers by contract, or insure."
+        },
+        {
+          "id": "avoid",
+          "label": "Avoid",
+          "description": "Do not use AI for this purpose, or withdraw the system."
+        },
+        {
+          "id": "accept",
+          "label": "Accept",
+          "description": "Documented decision, with the residual risk disclosed to users."
+        }
+      ]
+    },
+    "monitoring": {
+      "practices": [
+        "Track performance, drift and complaints in real use",
+        "Re-test after each change of model, data, prompt or provider",
+        "Keep a way to override or switch off the system, and test it",
+        "Keep the AI inventory and impact assessments current for ISO/IEC 42001 audits"
+      ]
+    }
+  }
+}

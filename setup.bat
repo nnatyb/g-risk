@@ -1,12 +1,12 @@
 @echo off
-rem G-Risk guided setup for Windows. Double-click this file to choose how G-Risk is shared.
+rem CYPHER-Risk guided setup for Windows. Double-click this file to choose how CYPHER-Risk is shared.
 setlocal
 cd /d "%~dp0"
-title G-Risk setup
+title CYPHER-Risk setup
 where node >nul 2>nul
 if errorlevel 1 (
   echo.
-  echo   G-Risk needs Node.js 22.13 or newer, which is not installed on this computer.
+  echo   CYPHER-Risk needs Node.js 22.13 or newer, which is not installed on this computer.
   echo   Download the "LTS" installer from https://nodejs.org, install it, then double-click setup.bat again.
   echo.
   pause

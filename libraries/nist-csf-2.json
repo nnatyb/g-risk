@@ -1,0 +1,185 @@
+{
+ "format": "cypher-risk-library/1",
+ "id": "nist-csf-2",
+ "name": {
+  "en": "NIST CSF 2.0",
+  "fr": "NIST CSF 2.0"
+ },
+ "version": "1.0.0",
+ "frameworks": [
+  {
+   "id": "nist-csf-2",
+   "name": {
+    "en": "NIST CSF 2.0",
+    "fr": "NIST CSF 2.0"
+   },
+   "reference": "NIST Cybersecurity Framework 2.0 (2024)",
+   "note": {
+    "en": "The 106 outcomes by identifier, with short labels written for CYPHER-Risk.",
+    "fr": "Les 106 résultats attendus par identifiant, avec des libellés courts rédigés pour CYPHER-Risk."
+   },
+   "groups": [
+    {
+     "id": "GV",
+     "name": {
+      "en": "Govern",
+      "fr": "Gouverner"
+     },
+     "items": [
+      { "id": "GV.OC-01", "title": { "en": "The mission guides risk decisions", "fr": "La mission guide les décisions de risque" }, "controls": ["gov-strategy-review"] },
+      { "id": "GV.OC-02", "title": { "en": "Needs of stakeholders are known", "fr": "Besoins des parties prenantes connus" }, "controls": ["gov-stakeholder"] },
+      { "id": "GV.OC-03", "title": { "en": "Legal and contractual duties are managed", "fr": "Obligations légales et contractuelles gérées" }, "controls": ["gov-compliance-register"] },
+      { "id": "GV.OC-04", "title": { "en": "Services others depend on are known", "fr": "Services dont d’autres dépendent connus" }, "controls": ["res-bcp"] },
+      { "id": "GV.OC-05", "title": { "en": "Services the organization depends on are known", "fr": "Services dont l’organisation dépend connus" }, "controls": ["tp-due-diligence", "res-bcp"] },
+      { "id": "GV.RM-01", "title": { "en": "Risk objectives are agreed", "fr": "Objectifs de risque convenus" }, "controls": ["gov-risk-process"] },
+      { "id": "GV.RM-02", "title": { "en": "Risk appetite is stated", "fr": "Appétence pour le risque énoncée" }, "controls": ["gov-risk-process", "gov-board-oversight"] },
+      { "id": "GV.RM-03", "title": { "en": "Cyber risk is part of enterprise risk", "fr": "Le risque cyber fait partie des risques de l’entreprise" }, "controls": ["gov-risk-process"] },
+      { "id": "GV.RM-04", "title": { "en": "Ways to respond to risk are set", "fr": "Manières de répondre au risque définies" }, "controls": ["gov-risk-process"] },
+      { "id": "GV.RM-05", "title": { "en": "Risk is reported across the organization", "fr": "Le risque est communiqué dans toute l’organisation" }, "controls": ["gov-risk-process", "gov-kri"] },
+      { "id": "GV.RM-06", "title": { "en": "One method to rate and rank risks", "fr": "Une méthode unique pour évaluer et classer les risques" }, "controls": ["gov-risk-process"] },
+      { "id": "GV.RM-07", "title": { "en": "Opportunities are considered too", "fr": "Les opportunités sont aussi considérées" }, "controls": ["gov-strategy-review"] },
+      { "id": "GV.RR-01", "title": { "en": "Leaders answer for cyber risk", "fr": "Les dirigeants répondent du risque cyber" }, "controls": ["gov-board-oversight"] },
+      { "id": "GV.RR-02", "title": { "en": "Roles and authority are known", "fr": "Rôles et autorités connus" }, "controls": ["gov-roles"] },
+      { "id": "GV.RR-03", "title": { "en": "Resources match the strategy", "fr": "Moyens à la hauteur de la stratégie" }, "controls": ["gov-board-oversight"] },
+      { "id": "GV.RR-04", "title": { "en": "Security is part of staff management", "fr": "La sécurité fait partie de la gestion du personnel" }, "controls": ["ppl-screening", "ppl-joiner-leaver"] },
+      { "id": "GV.PO-01", "title": { "en": "A policy is set and applied", "fr": "Une politique est établie et appliquée" }, "controls": ["gov-policy"] },
+      { "id": "GV.PO-02", "title": { "en": "The policy is reviewed", "fr": "La politique est revue" }, "controls": ["gov-policy"] },
+      { "id": "GV.OV-01", "title": { "en": "Results are used to adjust the strategy", "fr": "Les résultats servent à ajuster la stratégie" }, "controls": ["gov-board-oversight"] },
+      { "id": "GV.OV-02", "title": { "en": "The strategy is reviewed for coverage", "fr": "La couverture de la stratégie est revue" }, "controls": ["gov-board-oversight", "gov-internal-audit"] },
+      { "id": "GV.OV-03", "title": { "en": "Performance is measured", "fr": "La performance est mesurée" }, "controls": ["gov-kri"] },
+      { "id": "GV.SC-01", "title": { "en": "A supplier risk programme exists", "fr": "Un programme de risque fournisseurs existe" }, "controls": ["tp-due-diligence"] },
+      { "id": "GV.SC-02", "title": { "en": "Roles of suppliers and partners are set", "fr": "Rôles des fournisseurs et partenaires définis" }, "controls": ["tp-contract-clauses", "gov-roles"] },
+      { "id": "GV.SC-03", "title": { "en": "Supplier risk is part of risk management", "fr": "Le risque fournisseurs fait partie de la gestion des risques" }, "controls": ["gov-risk-process", "tp-due-diligence"] },
+      { "id": "GV.SC-04", "title": { "en": "Suppliers are known and ranked", "fr": "Fournisseurs connus et classés" }, "controls": ["tp-due-diligence"] },
+      { "id": "GV.SC-05", "title": { "en": "Requirements are in contracts", "fr": "Exigences inscrites dans les contrats" }, "controls": ["tp-contract-clauses"] },
+      { "id": "GV.SC-06", "title": { "en": "Checks before a relationship starts", "fr": "Vérifications avant le début d’une relation" }, "controls": ["tp-due-diligence"] },
+      { "id": "GV.SC-07", "title": { "en": "Supplier risk is followed over time", "fr": "Risque fournisseurs suivi dans le temps" }, "controls": ["tp-monitoring"] },
+      { "id": "GV.SC-08", "title": { "en": "Suppliers take part in incident plans", "fr": "Les fournisseurs participent aux plans d’incident" }, "controls": ["res-incident-response", "tp-contract-clauses"] },
+      { "id": "GV.SC-09", "title": { "en": "Supply chain security is checked throughout", "fr": "Sécurité de la chaîne d’approvisionnement vérifiée de bout en bout" }, "controls": ["sec-supply-chain"] },
+      { "id": "GV.SC-10", "title": { "en": "The end of a relationship is planned", "fr": "La fin d’une relation est prévue" }, "controls": ["tp-exit-plan"] }
+     ]
+    },
+    {
+     "id": "ID",
+     "name": {
+      "en": "Identify",
+      "fr": "Identifier"
+     },
+     "items": [
+      { "id": "ID.AM-01", "title": { "en": "Inventory of hardware", "fr": "Inventaire du matériel" }, "controls": ["sec-asset-inventory"] },
+      { "id": "ID.AM-02", "title": { "en": "Inventory of software and services", "fr": "Inventaire des logiciels et services" }, "controls": ["sec-asset-inventory"] },
+      { "id": "ID.AM-03", "title": { "en": "Map of network and data flows", "fr": "Carte des flux réseau et de données" }, "controls": ["sec-asset-inventory", "sec-segmentation"] },
+      { "id": "ID.AM-04", "title": { "en": "Inventory of supplier services", "fr": "Inventaire des services des fournisseurs" }, "controls": ["tp-due-diligence"] },
+      { "id": "ID.AM-05", "title": { "en": "Assets ranked by importance", "fr": "Actifs classés par importance" }, "controls": ["data-classification", "sec-asset-inventory"] },
+      { "id": "ID.AM-07", "title": { "en": "Inventory of data", "fr": "Inventaire des données" }, "controls": ["data-classification", "priv-ropa"] },
+      { "id": "ID.AM-08", "title": { "en": "Assets managed for their whole life", "fr": "Actifs gérés durant toute leur vie" }, "controls": ["res-obsolescence", "phy-disposal"] },
+      { "id": "ID.RA-01", "title": { "en": "Vulnerabilities are found and recorded", "fr": "Vulnérabilités trouvées et consignées" }, "controls": ["sec-testing", "sec-patch"] },
+      { "id": "ID.RA-02", "title": { "en": "Threat information is received", "fr": "Informations sur les menaces reçues" }, "controls": ["sec-soc"] },
+      { "id": "ID.RA-03", "title": { "en": "Threats are identified", "fr": "Menaces identifiées" }, "controls": ["sec-threat-model", "sec-soc"] },
+      { "id": "ID.RA-04", "title": { "en": "Likelihood and impact are rated", "fr": "Vraisemblance et impact évalués" }, "controls": ["gov-risk-process"] },
+      { "id": "ID.RA-05", "title": { "en": "Risk is used to set priorities", "fr": "Le risque sert à fixer les priorités" }, "controls": ["gov-risk-process"] },
+      { "id": "ID.RA-06", "title": { "en": "Responses are chosen and followed", "fr": "Réponses choisies et suivies" }, "controls": ["gov-risk-process"] },
+      { "id": "ID.RA-07", "title": { "en": "Changes and exceptions are managed", "fr": "Changements et exceptions gérés" }, "controls": ["res-change-mgmt"] },
+      { "id": "ID.RA-08", "title": { "en": "Vulnerability reports are handled", "fr": "Signalements de vulnérabilités traités" }, "controls": ["sec-patch"] },
+      { "id": "ID.RA-09", "title": { "en": "Hardware and software are checked before use", "fr": "Matériels et logiciels vérifiés avant usage" }, "controls": ["sec-supply-chain"] },
+      { "id": "ID.RA-10", "title": { "en": "Critical suppliers are assessed first", "fr": "Fournisseurs critiques évalués au préalable" }, "controls": ["tp-due-diligence"] },
+      { "id": "ID.IM-01", "title": { "en": "Evaluations lead to improvements", "fr": "Les évaluations mènent à des améliorations" }, "controls": ["gov-internal-audit"] },
+      { "id": "ID.IM-02", "title": { "en": "Tests and exercises lead to improvements", "fr": "Tests et exercices mènent à des améliorations" }, "controls": ["res-crisis-mgmt", "sec-testing"] },
+      { "id": "ID.IM-03", "title": { "en": "Daily work leads to improvements", "fr": "Le travail quotidien mène à des améliorations" }, "controls": ["qa-capa"] },
+      { "id": "ID.IM-04", "title": { "en": "Plans are kept up to date", "fr": "Plans tenus à jour" }, "controls": ["res-incident-response", "res-bcp"] }
+     ]
+    },
+    {
+     "id": "PR",
+     "name": {
+      "en": "Protect",
+      "fr": "Protéger"
+     },
+     "items": [
+      { "id": "PR.AA-01", "title": { "en": "Identities are managed", "fr": "Identités gérées" }, "controls": ["ppl-joiner-leaver", "iam-access-review"] },
+      { "id": "PR.AA-02", "title": { "en": "People are identified before access", "fr": "Personnes identifiées avant tout accès" }, "controls": ["ppl-screening"] },
+      { "id": "PR.AA-03", "title": { "en": "Users and devices are authenticated", "fr": "Utilisateurs et équipements authentifiés" }, "controls": ["iam-mfa"] },
+      { "id": "PR.AA-04", "title": { "en": "Proof of identity is protected", "fr": "Preuves d’identité protégées" }, "controls": ["sec-secrets"] },
+      { "id": "PR.AA-05", "title": { "en": "Permissions follow least privilege", "fr": "Droits limités au strict nécessaire" }, "controls": ["iam-least-privilege", "iam-pam"] },
+      { "id": "PR.AA-06", "title": { "en": "Physical access is controlled", "fr": "Accès physique contrôlé" }, "controls": ["phy-access"] },
+      { "id": "PR.AT-01", "title": { "en": "Staff are trained", "fr": "Personnel formé" }, "controls": ["ppl-awareness"] },
+      { "id": "PR.AT-02", "title": { "en": "Specialists are trained", "fr": "Spécialistes formés" }, "controls": ["ppl-training"] },
+      { "id": "PR.DS-01", "title": { "en": "Stored data is protected", "fr": "Données stockées protégées" }, "controls": ["data-encryption"] },
+      { "id": "PR.DS-02", "title": { "en": "Data in transit is protected", "fr": "Données en transit protégées" }, "controls": ["data-encryption"] },
+      { "id": "PR.DS-10", "title": { "en": "Data in use is protected", "fr": "Données en cours d’utilisation protégées" }, "controls": ["data-dlp", "data-masking"] },
+      { "id": "PR.DS-11", "title": { "en": "Backups are made and tested", "fr": "Sauvegardes faites et testées" }, "controls": ["data-backup"] },
+      { "id": "PR.PS-01", "title": { "en": "Configurations are managed", "fr": "Configurations gérées" }, "controls": ["sec-hardening"] },
+      { "id": "PR.PS-02", "title": { "en": "Software is maintained or replaced", "fr": "Logiciels entretenus ou remplacés" }, "controls": ["sec-patch", "res-obsolescence"] },
+      { "id": "PR.PS-03", "title": { "en": "Hardware is maintained or replaced", "fr": "Matériel entretenu ou remplacé" }, "controls": ["res-maintenance", "res-obsolescence"] },
+      { "id": "PR.PS-04", "title": { "en": "Logs are produced", "fr": "Journaux produits" }, "controls": ["sec-logging"] },
+      { "id": "PR.PS-05", "title": { "en": "Unapproved software is blocked", "fr": "Logiciels non approuvés bloqués" }, "controls": ["sec-hardening"] },
+      { "id": "PR.PS-06", "title": { "en": "Development is secure", "fr": "Développement sécurisé" }, "controls": ["sec-sdlc"] },
+      { "id": "PR.IR-01", "title": { "en": "Networks are protected from misuse", "fr": "Réseaux protégés contre les abus" }, "controls": ["sec-segmentation"] },
+      { "id": "PR.IR-02", "title": { "en": "Equipment is protected from its surroundings", "fr": "Matériel protégé de son environnement" }, "controls": ["phy-environment", "phy-fire"] },
+      { "id": "PR.IR-03", "title": { "en": "Systems keep working in bad conditions", "fr": "Systèmes résistants aux conditions dégradées" }, "controls": ["res-redundancy"] },
+      { "id": "PR.IR-04", "title": { "en": "Capacity is sufficient", "fr": "Capacité suffisante" }, "controls": ["res-capacity"] }
+     ]
+    },
+    {
+     "id": "DE",
+     "name": {
+      "en": "Detect",
+      "fr": "Détecter"
+     },
+     "items": [
+      { "id": "DE.CM-01", "title": { "en": "Networks are monitored", "fr": "Réseaux surveillés" }, "controls": ["sec-soc", "sec-logging"] },
+      { "id": "DE.CM-02", "title": { "en": "Premises are monitored", "fr": "Locaux surveillés" }, "controls": ["phy-surveillance"] },
+      { "id": "DE.CM-03", "title": { "en": "Staff activity is monitored", "fr": "Activité du personnel surveillée" }, "controls": ["sec-logging", "data-dlp"] },
+      { "id": "DE.CM-06", "title": { "en": "Supplier activity is monitored", "fr": "Activité des fournisseurs surveillée" }, "controls": ["tp-monitoring"] },
+      { "id": "DE.CM-09", "title": { "en": "Computers and software are monitored", "fr": "Ordinateurs et logiciels surveillés" }, "controls": ["sec-edr"] },
+      { "id": "DE.AE-02", "title": { "en": "Unusual events are analysed", "fr": "Événements inhabituels analysés" }, "controls": ["sec-soc"] },
+      { "id": "DE.AE-03", "title": { "en": "Information from several sources is combined", "fr": "Informations de plusieurs sources combinées" }, "controls": ["sec-logging", "sec-soc"] },
+      { "id": "DE.AE-04", "title": { "en": "The extent of events is estimated", "fr": "Étendue des événements estimée" }, "controls": ["sec-soc"] },
+      { "id": "DE.AE-06", "title": { "en": "The right people are told", "fr": "Les bonnes personnes sont informées" }, "controls": ["res-incident-response", "sec-soc"] },
+      { "id": "DE.AE-07", "title": { "en": "Threat knowledge is used in the analysis", "fr": "Connaissance des menaces utilisée dans l’analyse" }, "controls": ["sec-soc"] },
+      { "id": "DE.AE-08", "title": { "en": "Incidents are declared on set criteria", "fr": "Incidents déclarés selon des critères définis" }, "controls": ["res-incident-response"] }
+     ]
+    },
+    {
+     "id": "RS",
+     "name": {
+      "en": "Respond",
+      "fr": "Répondre"
+     },
+     "items": [
+      { "id": "RS.MA-01", "title": { "en": "The incident plan is carried out", "fr": "Plan d’incident exécuté" }, "controls": ["res-incident-response"] },
+      { "id": "RS.MA-02", "title": { "en": "Reports are sorted and checked", "fr": "Signalements triés et vérifiés" }, "controls": ["res-incident-response"] },
+      { "id": "RS.MA-03", "title": { "en": "Incidents are ranked", "fr": "Incidents classés" }, "controls": ["res-incident-response"] },
+      { "id": "RS.MA-04", "title": { "en": "Incidents are escalated when needed", "fr": "Incidents remontés si nécessaire" }, "controls": ["res-incident-response"] },
+      { "id": "RS.MA-05", "title": { "en": "Criteria to start recovery are applied", "fr": "Critères de début de reprise appliqués" }, "controls": ["res-incident-response", "res-drp"] },
+      { "id": "RS.AN-03", "title": { "en": "The cause is found", "fr": "Cause trouvée" }, "controls": ["res-incident-response"] },
+      { "id": "RS.AN-06", "title": { "en": "Investigation steps are recorded", "fr": "Étapes d’enquête consignées" }, "controls": ["res-incident-response"] },
+      { "id": "RS.AN-07", "title": { "en": "Incident data is kept intact", "fr": "Données d’incident conservées intactes" }, "controls": ["res-incident-response", "sec-logging"] },
+      { "id": "RS.AN-08", "title": { "en": "The size of the incident is confirmed", "fr": "Ampleur de l’incident confirmée" }, "controls": ["res-incident-response"] },
+      { "id": "RS.CO-02", "title": { "en": "Stakeholders are told", "fr": "Parties prenantes informées" }, "controls": ["gov-crisis-comms", "priv-breach"] },
+      { "id": "RS.CO-03", "title": { "en": "Information is shared with those concerned", "fr": "Informations partagées avec les personnes concernées" }, "controls": ["gov-crisis-comms"] },
+      { "id": "RS.MI-01", "title": { "en": "Incidents are contained", "fr": "Incidents contenus" }, "controls": ["res-incident-response", "sec-segmentation"] },
+      { "id": "RS.MI-02", "title": { "en": "Their cause is removed", "fr": "Leur cause est éliminée" }, "controls": ["res-incident-response"] }
+     ]
+    },
+    {
+     "id": "RC",
+     "name": {
+      "en": "Recover",
+      "fr": "Rétablir"
+     },
+     "items": [
+      { "id": "RC.RP-01", "title": { "en": "The recovery plan is carried out", "fr": "Plan de reprise exécuté" }, "controls": ["res-drp"] },
+      { "id": "RC.RP-02", "title": { "en": "Recovery actions are chosen and ranked", "fr": "Actions de reprise choisies et classées" }, "controls": ["res-drp", "res-bcp"] },
+      { "id": "RC.RP-03", "title": { "en": "Backups are checked before use", "fr": "Sauvegardes vérifiées avant usage" }, "controls": ["data-backup"] },
+      { "id": "RC.RP-04", "title": { "en": "Critical services come back first", "fr": "Services critiques rétablis en premier" }, "controls": ["res-bcp"] },
+      { "id": "RC.RP-05", "title": { "en": "Restored systems are checked", "fr": "Systèmes rétablis vérifiés" }, "controls": ["res-drp"] },
+      { "id": "RC.RP-06", "title": { "en": "The end of recovery is declared", "fr": "Fin de la reprise déclarée" }, "controls": ["res-drp"] },
+      { "id": "RC.CO-03", "title": { "en": "Progress is shared", "fr": "Avancement communiqué" }, "controls": ["gov-crisis-comms"] },
+      { "id": "RC.CO-04", "title": { "en": "The public is informed", "fr": "Public informé" }, "controls": ["gov-crisis-comms"] }
+     ]
+    }
+   ]
+  }
+ ]
+}

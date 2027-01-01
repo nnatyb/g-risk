@@ -85,8 +85,8 @@ export default {
 
   // ----- import and export -----
   'Import assets': 'Importer des actifs',
-  'Choose a CSV file, an Excel workbook (.xlsx, first sheet) or a G-Risk JSON export. The first row must hold the column names. Nothing is saved until you confirm.':
-    'Choisissez un fichier CSV, un classeur Excel (.xlsx, première feuille) ou un export JSON de G-Risk. La première ligne doit contenir les noms des colonnes. Rien n’est enregistré avant votre confirmation.',
+  'Choose a CSV file, an Excel workbook (.xlsx, first sheet) or a CYPHER-Risk JSON export. The first row must hold the column names. Nothing is saved until you confirm.':
+    'Choisissez un fichier CSV, un classeur Excel (.xlsx, première feuille) ou un export JSON de CYPHER-Risk. La première ligne doit contenir les noms des colonnes. Rien n’est enregistré avant votre confirmation.',
   File: 'Fichier',
   'Not sure how to lay it out? {template} with the expected columns.': 'Vous ne savez pas comment le présenter ? {template} avec les colonnes attendues.',
   'Download a template': 'Téléchargez un modèle',
@@ -98,10 +98,10 @@ export default {
   'New "more information" field': 'Nouveau champ « information complémentaire »',
   'Do not import': 'Ne pas importer',
   'Match the columns': 'Correspondance des colonnes',
-  '{n} row found in {file}. Tell G-Risk what each column holds; suggestions are pre-selected.':
-    '{n} ligne trouvée dans {file}. Indiquez à G-Risk ce que contient chaque colonne ; des suggestions sont présélectionnées.',
-  '{n} rows found in {file}. Tell G-Risk what each column holds; suggestions are pre-selected.':
-    '{n} lignes trouvées dans {file}. Indiquez à G-Risk ce que contient chaque colonne ; des suggestions sont présélectionnées.',
+  '{n} row found in {file}. Tell CYPHER-Risk what each column holds; suggestions are pre-selected.':
+    '{n} ligne trouvée dans {file}. Indiquez à CYPHER-Risk ce que contient chaque colonne ; des suggestions sont présélectionnées.',
+  '{n} rows found in {file}. Tell CYPHER-Risk what each column holds; suggestions are pre-selected.':
+    '{n} lignes trouvées dans {file}. Indiquez à CYPHER-Risk ce que contient chaque colonne ; des suggestions sont présélectionnées.',
   'Column in the file': 'Colonne du fichier',
   'Imported as': 'Importée comme',
   'First values': 'Premières valeurs',
@@ -324,8 +324,8 @@ export default {
   'Asset not found': 'Actif introuvable',
   'Contributors can only edit assets they own or added': 'Les contributeurs ne peuvent modifier que les actifs dont ils sont propriétaires ou qu’ils ont ajoutés',
   'The file is empty': 'Le fichier est vide',
-  'This file could not be read. Use a CSV file, an Excel workbook (.xlsx) or a G-Risk JSON export, with column names in the first row.':
-    'Ce fichier n’a pas pu être lu. Utilisez un fichier CSV, un classeur Excel (.xlsx) ou un export JSON de G-Risk, avec les noms des colonnes sur la première ligne.',
+  'This file could not be read. Use a CSV file, an Excel workbook (.xlsx) or a CYPHER-Risk JSON export, with column names in the first row.':
+    'Ce fichier n’a pas pu être lu. Utilisez un fichier CSV, un classeur Excel (.xlsx) ou un export JSON de CYPHER-Risk, avec les noms des colonnes sur la première ligne.',
   'Choose the column that holds the asset names': 'Choisissez la colonne qui contient les noms des actifs',
   '{threat} – {assets}': '{threat} – {assets}',
   'Link this risk register to an asset register first (Settings tab)': 'Reliez d’abord ce registre des risques à un registre des actifs (onglet Paramètres)',

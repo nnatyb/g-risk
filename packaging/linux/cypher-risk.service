@@ -1,0 +1,46 @@
+[Unit]
+Description=CYPHER-Risk risk management platform
+Documentation=file:///usr/share/doc/cypher-risk/INSTALL.md
+After=network-online.target
+Wants=network-online.target
+# It is tried again until it works, ever more slowly: a full disk or a taken port often goes away by itself.
+# "cypher-risk status" says why it does not run.
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=cypher-risk
+Group=cypher-risk
+Environment=CYPHER_RISK_HOME=/etc/cypher-risk
+WorkingDirectory=/usr/lib/cypher-risk/app
+ExecStart=/usr/lib/cypher-risk/bin/node --env-file-if-exists=/etc/cypher-risk/cypher-risk.env server.js
+Restart=on-failure
+RestartSec=10
+# From 10 seconds to a minute (systemd 254 and later; earlier ones ignore these two lines).
+RestartSteps=5
+RestartMaxDelaySec=60
+# Causes that trying again cannot cure (see src/server/startup.js).
+RestartPreventExitStatus=@PERMANENT@
+TimeoutStopSec=20
+StateDirectory=cypher-risk
+StateDirectoryMode=0750
+LogsDirectory=cypher-risk
+LogsDirectoryMode=0750
+
+# Only the data and log folders can be written, and port 443 can be used.
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target

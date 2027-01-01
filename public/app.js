@@ -1,17 +1,25 @@
-// G-Risk single-page application: sign-in, shell, routing, live collaboration.
+// CYPHER-Risk single-page application: sign-in, shell, routing, live collaboration.
 import { api, getBranding } from './lib/api.js';
-import { html, raw, mount, $, on, toast } from './lib/dom.js';
+import { html, raw, mount, $, on, toast, modal } from './lib/dom.js';
 import { state, emitLive, onLive, parseHash, go, clearScoped, avatar, timeAgo, announcePath, getDirectory } from './lib/shell.js';
 import { renderDashboard } from './views/dashboard.js';
 import { renderRegisters, renderRegister } from './views/registers.js';
 import { renderAssetRegisters, renderAssetRegister, renderAsset } from './views/assets.js';
 import { renderRisk } from './views/risk.js';
+import { renderSuppliers, renderSupplier } from './views/suppliers.js';
+import { renderAssessment } from './views/supplier-review.js';
+import { renderShared } from './views/supplier-life.js';
 import { renderLibrary, renderMethodology, renderGuide, renderComposer } from './views/methodologies.js';
 import { renderAdmin } from './views/admin.js';
 import { renderLibrary as renderRiskLibrary } from './views/library.js';
+import { renderApi } from './views/api.js';
+import { renderLearn, renderLesson } from './views/learn.js';
 import { renderAccount, mfaEnrollBox, passwordBox } from './views/account.js';
 import { N_ } from '/core/i18n.js';
+import { useLibrary } from '/core/libraries.js';
+import { openPalette } from './lib/palette.js';
 import { t, setLang, getLang, storedLang, initialLang, onLangChange, hasUnsaved, langSwitchHtml } from './lib/i18n.js';
+import { APP_NAME } from '/core/app.js';
 
 const appEl = $('#app');
 const view = $('#view');
@@ -24,6 +32,10 @@ const ROUTES = [
   [/^\/assets$/, renderAssetRegisters],
   [/^\/assets\/([\w-]+)$/, renderAssetRegister],
   [/^\/assets\/([\w-]+)\/a\/([\w-]+)$/, renderAsset],
+  [/^\/suppliers$/, renderSuppliers],
+  [/^\/supplier-links$/, renderShared],
+  [/^\/supplier-assessments\/([\w-]+)$/, renderAssessment],
+  [/^\/suppliers\/([\w-]+)$/, renderSupplier],
   [/^\/library$/, renderRiskLibrary],
   [/^\/methodologies$/, renderLibrary],
   [/^\/methodologies\/([\w-]+)$/, renderMethodology],
@@ -31,7 +43,14 @@ const ROUTES = [
   [/^\/compose$/, renderComposer],
   [/^\/admin(?:\/([\w-]+))?$/, renderAdmin],
   [/^\/account$/, renderAccount],
+  [/^\/api$/, renderApi],
+  [/^\/learn$/, renderLearn],
+  [/^\/learn\/([\w-]+)$/, renderLesson],
 ];
+
+// Forms are always sent by code. Without this, Enter in a form with a single field would reload the page and put
+// what was typed in the address.
+document.addEventListener('submit', (e) => e.preventDefault());
 
 // ---------- boot & authentication ----------
 async function boot() {
@@ -39,7 +58,9 @@ async function boot() {
   try {
     status = await api.get('/api/auth/status');
   } catch (e) {
-    return bare(html`<div class="auth"><div class="auth-box"><h2>${t('G-Risk cannot be reached')}</h2><p class="muted">${e.message}</p><button class="btn primary" onclick="location.reload()">${t('Try again')}</button></div></div>`);
+    bare(html`<div class="auth"><div class="auth-box"><h2>${t('CYPHER-Risk cannot be reached')}</h2><p class="muted">${e.message}</p><button class="btn primary" id="boot-again">${t('Try again')}</button></div></div>`);
+    $('#boot-again').addEventListener('click', () => location.reload());
+    return;
   }
   const branding = await getBranding().catch(() => ({}));
   if (!langReady) {
@@ -65,14 +86,26 @@ function bare(content) {
   view.style.maxWidth = 'none';
 }
 
+// The name a new installation has until an administrator enters one.
+const UNNAMED_ORG = 'Your Organization';
+
+/** The CYPHER logo, the name of the app, then the company that uses it. */
+function brandBlock(b, { dark = false } = {}) {
+  const logo = html`<img class="brand-logo" src="/brand/logo-on-${dark ? 'dark' : 'light'}.svg" alt="CYPHER Solutions">`;
+  const name = b.orgName === UNNAMED_ORG ? '' : b.orgName;
+  return html`${dark ? html`<picture><source media="(max-height: 800px)" srcset="/brand/shield.svg">${logo}</picture>` : logo}
+    <b class="brand-app">${APP_NAME}</b>
+    ${name || b.logo ? html`<div class="brand-org">${b.logo ? html`<img src="${b.logo}" alt="">` : ''}${name ? html`<span title="${name}">${name}</span>` : ''}</div>` : ''}`;
+}
+
 function authLogo(b) {
-  return html`${raw(langSwitchHtml('auth-lang'))}<div class="auth-logo"><img src="${b.logo || '/favicon.svg'}" alt=""><div><b>${b.orgName || 'G-Risk'}</b><div class="small muted">${b.orgName ? t('Risk management · G-Risk') : t('Open-source risk management')}</div></div></div>`;
+  return html`${raw(langSwitchHtml('auth-lang'))}<div class="auth-logo">${brandBlock(b)}</div>`;
 }
 
 function loginScreen(status, b) {
   const { query } = parseHash();
   const returnTo = location.hash && !location.hash.startsWith('#/login') ? location.hash.slice(1) : '/';
-  const sso = status.providers.filter((p) => p.type === 'oidc');
+  const sso = status.providers.filter((p) => p.type !== 'ldap');
   const ldap = status.providers.filter((p) => p.type === 'ldap');
   const showForm = status.localLogin || ldap.length;
   bare(html`<div class="auth"><div class="auth-box">
@@ -80,7 +113,7 @@ function loginScreen(status, b) {
     <h2>${t('Sign in')}</h2>
     ${query.error ? html`<div class="err-list">${query.error}</div>` : ''}
     <div id="login-err"></div>
-    ${sso.map((p) => html`<a class="btn sso-btn" href="/api/auth/oidc/${encodeURIComponent(p.id)}/start?returnTo=${encodeURIComponent('/#' + returnTo)}">${p.buttonLabel}</a>`)}
+    ${sso.map((p) => html`<a class="btn sso-btn" href="/api/auth/${p.type}/${encodeURIComponent(p.id)}/start?returnTo=${encodeURIComponent('/#' + returnTo)}">${p.buttonLabel}</a>`)}
     ${sso.length && showForm ? html`<div class="divider">${t('or')}</div>` : ''}
     ${showForm
       ? html`<form id="login">
@@ -88,7 +121,7 @@ function loginScreen(status, b) {
         <label class="field"><span>${t('Password')}</span><input type="password" name="password" autocomplete="current-password" required></label>
         ${ldap.length > 1 ? html`<label class="field"><span>${t('Directory')}</span><select name="providerId"><option value="">${t('Automatic')}</option>${ldap.map((p) => html`<option value="${p.id}">${p.name}</option>`)}</select></label>` : ''}
         <button class="btn primary" style="width:100%;justify-content:center;height:40px">${t('Sign in')}</button>
-        ${ldap.length ? html`<p class="help">${status.localLogin ? t('Use your {directory} account or a local G-Risk account.', { directory: ldap.map((p) => p.name).join(' / ') }) : t('Use your {directory} account.', { directory: ldap.map((p) => p.name).join(' / ') })}</p>` : ''}
+        ${ldap.length ? html`<p class="help">${status.localLogin ? t('Use your {directory} account or a local CYPHER-Risk account.', { directory: ldap.map((p) => p.name).join(' / ') }) : t('Use your {directory} account.', { directory: ldap.map((p) => p.name).join(' / ') })}</p>` : ''}
       </form>`
       : ''}
     ${!sso.length && !showForm ? html`<p class="muted">${t('No sign-in method is enabled. Ask your administrator.')}</p>` : ''}
@@ -143,11 +176,11 @@ function mfaScreen(b) {
 function setupScreen(b, needCode) {
   bare(html`<div class="auth"><div class="auth-box wide">
     ${authLogo(b)}
-    <h2>${t('Welcome to G-Risk')}</h2>
+    <h2>${t('Welcome to CYPHER-Risk')}</h2>
     <p class="muted">${t("Create the administrator account. You can add colleagues, groups and your organization's sign-in (Active Directory, LDAP, Microsoft 365, ADFS, Keycloak…) afterwards.")}</p>
     <div id="setup-err"></div>
     <form id="setup">
-      ${needCode ? html`<label class="field"><span>${t('Setup code')}</span><input type="text" name="setupCode" required autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX" style="font-family:var(--mono, monospace);letter-spacing:.08em"><div class="help">${t('This server is shared, so only the person who installed it can create the administrator. The code is shown in the window where G-Risk started, in its log file, and in setup-code.txt in the data folder.')}</div></label>` : ''}
+      ${needCode ? html`<label class="field"><span>${t('Setup code')}</span><input type="text" name="setupCode" required autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX" style="font-family:var(--mono, monospace);letter-spacing:.08em"><div class="help">${t('This server is shared, so only the person who installed it can create the administrator. The code is shown in the window where CYPHER-Risk started, in its log file, and in setup-code.txt in the data folder.')}</div></label>` : ''}
       <label class="field"><span>${t('Organization name')}</span><input type="text" name="orgName" placeholder="${t('Acme Ltd')}" value="${b.orgName ?? ''}"><div class="help">${t('Shown on the sign-in page and on reports. You can change it later.')}</div></label>
       <div class="grid2">
         <label class="field"><span>${t('Your name')}</span><input type="text" name="displayName" required autocomplete="name"></label>
@@ -229,7 +262,9 @@ onLangChange(async () => {
 // ---------- shell ----------
 let events = null;
 
-function startShell(branding) {
+async function startShell(branding) {
+  // Scenarios, controls and weaknesses of library packs, if there are any.
+  for (const doc of (await api.get('/api/libraries').catch(() => ({ knowledge: [] }))).knowledge) useLibrary(doc);
   appEl.className = '';
   view.style.padding = '';
   view.style.maxWidth = '';
@@ -240,7 +275,7 @@ function startShell(branding) {
   route();
 }
 
-const CLOSED = 'g-risk:menu-closed';
+const CLOSED = 'cypher-risk:menu-closed';
 function closedSections() {
   try {
     return new Set(JSON.parse(localStorage.getItem(CLOSED) ?? '[]'));
@@ -268,12 +303,14 @@ function renderSidebar(b) {
   const section = (id, label, items) => html`<div class="nav-sec ${closed.has(id) ? 'closed' : ''}" data-sec="${id}"><button type="button" class="nav-label" aria-expanded="${!closed.has(id)}" aria-controls="nav-${id}"><span>${label}</span><i aria-hidden="true"></i></button><ul class="nav" id="nav-${id}">${items}</ul></div>`;
   const item = (href, ico, label) => html`<li><a href="${href}" data-nav="${href}"><span class="ico">${ico}</span>${label}</a></li>`;
   mount($('#sidebar'), html`
-    <div class="brand"><img src="${b.logo || '/favicon.svg'}" alt=""><div>${b.orgName || 'G-Risk'}<small>${b.orgName ? 'G-Risk' : t('Risk management')}</small></div></div>
+    <div class="brand">${brandBlock(b, { dark: true })}</div>
     <nav class="nav-scroll" tabindex="-1" aria-label="${t('Menu')}">
     ${section('workspace', t('Workspace'), html`${item('#/', '⌂', t('Home'))}
       ${item('#/assets', '◫', t('Asset registers'))}
       ${item('#/registers', '▤', t('Risk registers'))}
-      ${item('#/library', '⌘', t('Risk library'))}`)}
+      ${item('#/suppliers', '⇆', t('Suppliers'))}
+      ${item('#/library', '⌘', t('Risk library'))}
+      ${item('#/learn', '?', t('Learn'))}`)}
     ${section('methods', t('Methodologies'), html`${item('#/methodologies', '❖', t('Library'))}
       ${item('#/guide', '✓', t('Selection guide'))}
       ${me.canManageMethodologies ? item('#/compose', '✚', t('Build your own')) : ''}`)}
@@ -282,12 +319,16 @@ function renderSidebar(b) {
           ${item('#/admin/providers', '🔑', t('Sign-in & directories'))}
           ${item('#/admin/access', '⇄', t('Access map'))}
           ${item('#/admin/branding', '🎨', t('Branding'))}
+          ${item('#/admin/comparison', '⚖', t('Currency & comparison'))}
           ${item('#/admin/ai', '✦', t('AI assistant'))}
           ${item('#/admin/mail', '✉', t('Email notifications'))}
+          ${item('#/admin/integrations', '🔗', t('Integrations'))}
+          ${item('#/admin/events', '📜', t('Event log'))}
+          ${item('#/admin/siem', '📡', t('Log servers (SIEM)'))}
           ${item('#/admin/system', 'ⓘ', t('System & requirements'))}`)
       : ''}
     </nav>
-    <div class="side-foot">${t('G-Risk · open source (GPL-3.0)')}<br>${t('Runs on your own server')}</div>`);
+    <div class="side-foot">${t('CYPHER-Risk · open source (GPL-3.0)')}<br>${t('Runs on your own server')}</div>`);
 }
 
 function renderTopbar() {
@@ -295,12 +336,14 @@ function renderTopbar() {
   mount($('#topbar'), html`
     <button class="icon-btn menu-toggle" id="menu-toggle" aria-label="${t('Menu')}">☰</button>
     <div class="crumbs" id="crumbs"></div>
+    <button class="btn find-btn" id="find" aria-keyshortcuts="Control+K Meta+K"><span aria-hidden="true">🔍</span> <span class="find-t">${t('Search…')}</span> <kbd>Ctrl K</kbd></button>
     <div class="presence" id="presence"></div>
     ${raw(langSwitchHtml())}
     <div class="drop"><button class="icon-btn bell" id="bell" aria-label="${t('Notifications')}">🔔<span class="count hidden" id="bell-count"></span></button></div>
     <div class="drop"><button class="btn ghost" id="user-btn" style="padding:0 6px">${avatar(u.displayName, u.id, 'sm')}<span class="small">${u.displayName}</span> ▾</button></div>`);
   setUnread(state.me.unread);
   $('#menu-toggle').addEventListener('click', () => $('#sidebar').classList.toggle('open'));
+  $('#find').addEventListener('click', openPalette);
   $('#bell').addEventListener('click', (e) => {
     e.stopPropagation();
     toggleNotifications();
@@ -329,6 +372,7 @@ function toggleUserMenu() {
     <button id="logout">${t('Sign out')}</button>`);
   host.append(m);
   m.querySelector('#logout').addEventListener('click', async () => {
+    if (!(await mayLeave())) return;
     await api.post('/api/auth/logout').catch(() => {});
     events?.close();
     location.hash = '#/';
@@ -357,7 +401,7 @@ async function toggleNotifications() {
   m.innerHTML = String(html`
     <div class="card-head" style="padding:6px 10px;margin:0"><b>${t('Notifications')}</b>${unread ? html`<button class="btn btn-sm ghost" id="read-all" style="width:auto">${t('Mark all read')}</button>` : ''}</div>
     ${items.length
-      ? items.map((n) => html`<div class="notif ${n.read ? '' : 'unread'}" data-id="${n.id}" data-link="${n.link ?? ''}">${avatar(n.actor_name || 'G-Risk', n.actor_id || 'sys', 'sm')}<div><div class="t">${n.title}</div><div class="small muted">${timeAgo(n.created_at)}</div></div></div>`)
+      ? items.map((n) => html`<div class="notif ${n.read ? '' : 'unread'}" data-id="${n.id}" data-link="${n.link ?? ''}">${avatar(n.actor_name || APP_NAME, n.actor_id || 'sys', 'sm')}<div><div class="t">${n.title}</div><div class="small muted">${timeAgo(n.created_at)}</div></div></div>`)
       : html`<div class="empty small">${t("You're all caught up. Mentions, assignments and shares will appear here.")}</div>`}`);
   on(m, 'click', '.notif', async (e, el) => {
     m.remove();
@@ -379,7 +423,7 @@ function connectEvents() {
     state.clientId = JSON.parse(e.data).clientId;
     announcePath();
   });
-  for (const type of ['risk', 'comment', 'register', 'presence', 'branding', 'analysis']) {
+  for (const type of ['risk', 'comment', 'register', 'presence', 'branding', 'analysis', 'assets', 'sync', 'log', 'workshop', 'suppliers']) {
     events.addEventListener(type, (e) => emitLive(type, JSON.parse(e.data)));
   }
   events.addEventListener('notification', (e) => {
@@ -452,17 +496,48 @@ async function route({ keepScroll = false } = {}) {
   } catch (e) {
     if (e.status === 401) return boot();
     console.error(e);
-    if (seq === routeSeq) mount(view, html`<div class="empty"><h3>${e.status === 404 ? t('Not found') : e.status === 403 ? t('Access denied') : t('Something went wrong')}</h3><p>${e.message}</p><p><a href="#/">${t('Go to the home page')}</a></p></div>`);
+    if (seq === routeSeq) mount(view, html`<div class="empty"><h3>${e.status === 404 ? t('Not found') : e.status === 403 ? t('Access denied') : t('Something went wrong')}</h3><p>${e.message}</p><p>${e.offline ? html`<button class="btn primary" id="route-again">${t('Try again')}</button> ` : ''}<a href="#/">${t('Go to the home page')}</a></p></div>`);
+    $('#route-again')?.addEventListener('click', () => route());
   }
 }
 
+// Unsaved edits: ask before leaving the page, whatever the way out (link, notification, back button, closing
+// the tab, signing out).
+let asking = false;
+async function mayLeave() {
+  if (!hasUnsaved()) return true;
+  if (asking) return false;
+  asking = true;
+  const leave = await modal({
+    title: t('Leave without saving?'),
+    body: html`<p>${t('You have changes on this page that are not saved.')}</p>`,
+    actions: [
+      { label: t('Leave without saving'), kind: 'danger', value: () => true },
+      { label: t('Stay on the page'), kind: 'primary', value: () => null },
+    ],
+  });
+  asking = false;
+  if (leave === true) clearScoped();
+  return leave === true;
+}
+window.addEventListener('beforeunload', (e) => {
+  if (hasUnsaved()) e.preventDefault();
+});
+
 let lastPath = parseHash().path;
-window.addEventListener('hashchange', () => {
+window.addEventListener('hashchange', async (e) => {
   const { path } = parseHash();
   // Query-only changes inside a view (tabs) are handled by the view when it listens for them.
-  if (path === lastPath && window.__gRiskQueryHandler) return window.__gRiskQueryHandler(parseHash().query);
+  if (path === lastPath && window.__cypherRiskQueryHandler) return window.__cypherRiskQueryHandler(parseHash().query);
+  if (hasUnsaved()) {
+    // Show the address of the page still open while the person decides.
+    const target = location.hash;
+    if (e.oldURL) history.replaceState(null, '', new URL(e.oldURL).hash || '#/');
+    if (await mayLeave()) location.hash = target;
+    return;
+  }
   lastPath = path;
-  window.__gRiskQueryHandler = null;
+  window.__cypherRiskQueryHandler = null;
   if (path === '/login') return boot();
   route();
   window.scrollTo(0, 0);

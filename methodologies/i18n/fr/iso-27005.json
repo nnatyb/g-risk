@@ -43,7 +43,7 @@
     },
     "accept": {
       "name": "Acceptation des risques",
-      "description": "Les propriétaires du risque acceptent formellement le risque résiduel."
+      "description": "Les propriétaires du risque acceptent formellement le risque résiduel. L'édition 2022 l'inclut dans le traitement des risques ; l'étape est distincte ici pour ne pas être oubliée."
     },
     "communicate": {
       "name": "Communication et concertation",
@@ -149,7 +149,7 @@
     }
   },
   "levels": {
-    "note": "",
+    "note": "L'ISO/IEC 27005 demande de définir vos propres critères et ne donne des échelles qu'à titre d'exemple, en annexe. Les échelles de 1 à 5, leurs libellés et les seuils des niveaux sont ici des valeurs par défaut de CYPHER-Risk, et non ces exemples.",
     "bands": {
       "low": {
         "label": "Faible",

@@ -1,0 +1,37 @@
+# CYPHER-Risk keeps everything in one SQLite file: one copy runs at a time, with one volume.
+image:
+  repository: ghcr.io/nnatyb/cypher-risk
+  tag: ""                # empty: the version of the chart
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# The address people type. Needed for sign-in with Microsoft 365, ADFS, Keycloak or SAML, and for links in emails.
+publicUrl: ""            # e.g. https://cypher-risk.corp.local
+
+# Other settings of cypher-risk.env, by name (see cypher-risk.env.example).
+env: {}
+#  CYPHER_RISK_ALLOWED_HOSTS: cypher-risk.corp.local
+
+persistence:
+  size: 5Gi
+  storageClass: ""       # empty: the default of the cluster
+  existingClaim: ""
+
+service:
+  type: ClusterIP
+  port: 80
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  host: cypher-risk.corp.local
+  tlsSecret: ""          # name of the secret that holds the certificate
+
+resources:
+  requests: { cpu: 50m, memory: 256Mi }
+  limits: { memory: 1Gi }
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

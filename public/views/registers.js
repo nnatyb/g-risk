@@ -4,24 +4,38 @@ import { api, getLibrary } from '../lib/api.js';
 import { html, raw, mount, $, $$, on, chip, toast, modal, confirmBox, formData, download } from '../lib/dom.js';
 import { t, getLang, LANGS } from '../lib/i18n.js';
 import { N_ } from '/core/i18n.js';
+import { currencyOf } from '/core/money.js';
+import { getComparison, moneyFields, rateBetween } from '../lib/money-ui.js';
 import { state, setCrumbs, liveScoped, onQueryChange, getDirectory, avatar, timeAgo, can, go } from '../lib/shell.js';
 import { registerStats, currentResult, resultOf, formatScore, topRisks, formatMoney } from '/core/stats.js';
+import { isMoneyModel } from '/core/engine.js';
+import { groupMethods } from '/core/recommend.js';
 import { registerMap, riskTasks } from '/core/mindmaps.js';
 import { heatmap, bandBars, mapInto } from '../lib/widgets.js';
 import { mountDiscussion } from '../lib/discussion.js';
-import { registerInsights, CATEGORIES, categoryById } from '/core/kb/index.js';
+import { openChecklist } from '../lib/checklist.js';
+import { registerInsights, CATEGORIES, categoryById, checklistField } from '/core/kb/index.js';
+import { renderCompliance } from './compliance.js';
+import { renderSimulation } from './simulation.js';
+import { renderIndicators } from './indicators.js';
+import { renderVersions } from './versions.js';
+import { renderWorkshop } from './workshop.js';
+import { riskGrid } from './grid.js';
 import { identifyWizard, domainChecks, readDomains, catTag, domainLabel, showScenario, addScenariosToRegister } from '../lib/kb-ui.js';
 
 const ROLE_INFO = {
   viewer: N_('Reads the register, reports and mind maps; can comment.'),
+  approver: N_('Reads the register, decides on the acceptance of risks above appetite and checks finished actions. Cannot change the risks.'),
   contributor: N_('Adds risks and edits the risks they own or are assigned.'),
   editor: N_('Edits every risk and the register summary.'),
   owner: N_('Everything, plus sharing and deleting the register.'),
 };
-const ROLE_LABEL = { viewer: N_('Viewer'), contributor: N_('Contributor'), editor: N_('Editor'), owner: N_('Owner') };
+const ROLE_LABEL = { viewer: N_('Viewer'), approver: N_('Approver'), contributor: N_('Contributor'), editor: N_('Editor'), owner: N_('Owner') };
 const roleLabel = (id) => (ROLE_LABEL[id] ? t(ROLE_LABEL[id]) : id);
 const STATUSES = ['open', 'in treatment', 'monitoring', 'accepted', 'closed'];
 const STATUS_LABEL = { open: N_('Open'), 'in treatment': N_('In treatment'), monitoring: N_('Monitoring'), accepted: N_('Accepted'), closed: N_('Closed') };
+/** The title in the language of the interface, when the risk has one. */
+const shownTitle = (r) => r.translations?.[getLang()]?.title || r.title;
 const statusLabel = (s) => (STATUS_LABEL[s] ? t(STATUS_LABEL[s]) : s);
 // A fresh container for a tab, so delegated listeners from an earlier rendering do not pile up.
 const fresh = (el) => {
@@ -56,7 +70,8 @@ export async function renderRegisters(view, _params, query) {
 }
 
 export async function newRegisterModal(methodologyId = '') {
-  const [lib, assetRegs] = await Promise.all([getLibrary(), api.get('/api/asset-registers').catch(() => [])]);
+  const [lib, assetRegs, comparison] = await Promise.all([getLibrary(), api.get('/api/asset-registers').catch(() => []), getComparison()]);
+  let readMoney = null;
   const builtins = lib.filter((m) => m.kind === 'builtin');
   const custom = lib.filter((m) => m.kind !== 'builtin');
   const r = await modal({
@@ -68,12 +83,13 @@ export async function newRegisterModal(methodologyId = '') {
       <label class="field"><span>${t('Methodology')} <span class="req">*</span></span>
         <select name="methodologyId" required>
           <option value="">${t('Choose…')}</option>
-          ${custom.length ? html`<optgroup label="${t("Your organization's methodologies")}">${custom.map((m) => html`<option value="${m.id}" ${m.id === methodologyId ? 'selected' : ''}>${m.name}</option>`)}</optgroup>` : ''}
-          <optgroup label="${t('Built-in')}">${builtins.map((m) => html`<option value="${m.id}" ${m.id === methodologyId ? 'selected' : ''}>${m.name}</option>`)}</optgroup>
+          ${custom.length ? html`<optgroup label="${t('Custom methodologies')}">${custom.map((m) => html`<option value="${m.id}" ${m.id === methodologyId ? 'selected' : ''}>${m.name}</option>`)}</optgroup>` : ''}
+          ${groupMethods(builtins).map((g) => html`<optgroup label="${t(g.label)}">${g.methods.map((m) => html`<option value="${m.id}" ${m.id === methodologyId ? 'selected' : ''}>${m.name}</option>`)}</optgroup>`)}
         </select>
         <div class="help">${raw(t('Not sure? {guide} to get a recommendation, or {compose} from parts of several methodologies.', { guide: html`<a href="#/guide">${t('Answer six questions')}</a>`, compose: html`<a href="#/compose">${t('compose your own')}</a>` }))}</div>
         <div class="m-sum small muted" style="margin-top:6px"></div>
       </label>
+      <div class="nr-money"></div>
       <label class="field"><span>${t('Description')}</span><textarea name="description" rows="2" placeholder="${t('What this register covers and why')}"></textarea></label>
       ${assetRegs.length ? html`<label class="field"><span>${t('Asset register (optional)')}</span><select name="assetRegisterId"><option value="">${t('None')}</option>${assetRegs.map((a) => html`<option value="${a.id}">${a.name}</option>`)}</select><div class="help">${t('Work from an asset register: link risks to assets and assess risks asset by asset.')}</div></label>` : ''}
       <label class="field"><span>${t('Scope & context')}</span><textarea name="scope" rows="3" placeholder="${t('Business objectives, assets, boundaries, stakeholders, criteria')}"></textarea></label>
@@ -89,7 +105,7 @@ export async function newRegisterModal(methodologyId = '') {
           const f = $('#nr', root);
           if (!f.reportValidity()) return false;
           try {
-            return await api.post('/api/registers', { ...formData(f), domains: readDomains(f) });
+            return await api.post('/api/registers', { ...formData(f), domains: readDomains(f), ...(readMoney ? { money: readMoney() } : {}) });
           } catch (e) {
             mount($('.nr-err', root), html`<div class="err-list">${e.message}</div>`);
             return false;
@@ -99,7 +115,13 @@ export async function newRegisterModal(methodologyId = '') {
     ],
     onMount(root) {
       const sel = $('select[name=methodologyId]', root);
-      const show = () => mount($('.m-sum', root), lib.find((m) => m.id === sel.value)?.summary ?? '');
+      const show = () => {
+        const m = lib.find((x) => x.id === sel.value);
+        mount($('.m-sum', root), m?.summary ?? '');
+        const host = $('.nr-money', root);
+        readMoney = m && isMoneyModel(m) ? moneyFields(host, m, comparison, { currency: comparison.currency }) : null;
+        if (!readMoney) mount(host, '');
+      };
       sel.addEventListener('change', show);
       show();
     },
@@ -115,6 +137,11 @@ const TABS = [
   ['overview', N_('Overview')],
   ['risks', N_('Risks')],
   ['map', N_('Mind map & tasks')],
+  ['workshop', N_('Workshop')],
+  ['compliance', N_('Compliance')],
+  ['simulation', N_('Simulation')],
+  ['indicators', N_('Indicators')],
+  ['versions', N_('Versions')],
   ['discussion', N_('Discussion')],
   ['people', N_('People')],
   ['activity', N_('Activity')],
@@ -138,17 +165,20 @@ export async function renderRegister(view, [id], query) {
           <div style="margin-top:6px"><a class="tag blue" href="#/methodologies/${method.id}">${method.name}</a>${reg.assetRegister ? html`<a class="tag" href="#/assets/${reg.assetRegister.id}">◫ ${reg.assetRegister.name}</a>` : ''}<span class="tag">${t('Your role: {role}', { role: roleLabel(role) })}</span>${reg.owner ? html`<span class="tag">${t('Owner: {name}', { name: reg.owner })}</span>` : ''}</div></div>
         <div class="actions">
           <a class="btn" href="/api/registers/${reg.id}/report?lang=${getLang()}" target="_blank" rel="noopener">${t('Open report')}</a>
+          ${can(role, 'contributor') && checklistField(method) ? html`<button class="btn" id="checklist" title="${t('One question per category of the methodology, with sample risks')}">${t('☑ Guided checklist')}</button>` : ''}
           ${can(role, 'contributor') ? html`<button class="btn" id="identify" title="${t('Workshop: questions per category and sample scenarios for your sector')}">${t('✦ Identify risks')}</button><a class="btn primary" href="#/registers/${reg.id}/risks/new">${t('+ Add risk')}</a>` : ''}
         </div>
       </div>
       <nav class="tabs">${TABS.filter(([k]) => k !== 'settings' || can(role, 'editor')).map(([k, l]) => html`<a href="#/registers/${reg.id}?view=${k}" class="${k === tab ? 'active' : ''}" data-tab="${k}">${t(l)}${k === 'risks' ? html`<span class="badge">${s.total}</span>` : k === 'map' && openTasks ? html`<span class="badge">${openTasks}</span>` : k === 'people' ? html`<span class="badge">${reg.members.length}</span>` : ''}</a>`)}</nav>
       <div id="tab"></div>`);
     $('#identify')?.addEventListener('click', identify);
+    $('#checklist')?.addEventListener('click', () => identify(openChecklist));
     renderTab();
   }
 
-  async function identify() {
-    if (await identifyWizard(reg)) {
+  // Any way of adding several risks at once; click handlers pass an event, which means the workshop.
+  async function identify(open) {
+    if (await (open === openChecklist ? openChecklist : identifyWizard)(reg)) {
       await reload();
       tab = 'risks';
       shell();
@@ -159,8 +189,12 @@ export async function renderRegister(view, [id], query) {
   async function renderTab() {
     const host = $('#tab');
     if (!host) return;
-    const fn = { overview, risks, map, discussion, people, activity, report, settings }[tab];
-    await fn(host);
+    const fn = { overview, risks, map, discussion, people, activity, report, settings, compliance: (h) => renderCompliance(h, reg, role), simulation: (h) => renderSimulation(h, reg), indicators: (h) => renderIndicators(h, reg, role), versions: (h) => renderVersions(h, reg, role), workshop: (h) => renderWorkshop(h, reg, role) }[tab];
+    try {
+      await fn(host);
+    } catch (e) {
+      mount(fresh(host), html`<div class="card"><p class="err-list">${e.message}</p></div>`);
+    }
   }
 
   async function reload() {
@@ -172,7 +206,7 @@ export async function renderRegister(view, [id], query) {
     const host = fresh(outer);
     const s = registerStats(method, reg.risks, t);
     const top = topRisks(reg.risks, 6);
-    const isFair = method.components.scoring.model === 'fair';
+    const isFair = isMoneyModel(method);
     const hm1 = heatmap(method, reg.risks, 'inherent', t('Inherent risk'));
     const hm2 = heatmap(method, reg.risks, 'residual', t('Residual risk'));
     mount(host, html`
@@ -186,7 +220,7 @@ export async function renderRegister(view, [id], query) {
       <div class="grid2" style="align-items:start">
         <div class="card"><h2>${t('Current risk levels')}</h2>${bandBars(method, s.residual.unassessed === s.total ? s.inherent : mergeCurrent(method, reg.risks), s.total)}</div>
         <div class="card"><h2>${t('Top risks')}</h2>
-          ${top.length ? html`<table class="data"><tbody>${top.map((r) => html`<tr class="row-link" data-href="#/registers/${reg.id}/risks/${r.id}"><td class="nowrap"><b>${r.ref}</b></td><td>${r.title}</td><td class="right">${chip(currentResult(r).band)}</td></tr>`)}</tbody></table>` : html`<p class="muted">${t('No assessed risks yet.')}</p>`}
+          ${top.length ? html`<table class="data"><tbody>${top.map((r) => html`<tr class="row-link" data-href="#/registers/${reg.id}/risks/${r.id}"><td class="nowrap"><b>${r.ref}</b></td><td>${shownTitle(r)}</td><td class="right">${chip(currentResult(r).band)}</td></tr>`)}</tbody></table>` : html`<p class="muted">${t('No assessed risks yet.')}</p>`}
         </div>
       </div>
       ${insightsCard()}
@@ -261,25 +295,30 @@ export async function renderRegister(view, [id], query) {
 
   // ----- risks -----
   let filter = { q: query.q ?? '', status: '', level: '', mine: false, asset: query.asset ?? '', cat: '', ids: null, idsLabel: '', sort: 'ref', dir: 1 };
+  let gridMode = query.mode === 'table';
+  let grid = null;
   function risks(outer) {
+    grid = null;
     const host = fresh(outer);
     const bands = [...method.components.levels.bands].sort((a, b) => b.min - a.min);
     const phases = Object.fromEntries(method.components.process.phases.map((p) => [p.id, p.name]));
     mount(host, html`
       <div class="toolbar">
-        <input type="search" id="q" placeholder="${t('Search risks…')}" value="${filter.q}">
-        <select id="f-status"><option value="">${t('All statuses')}</option>${STATUSES.map((s) => html`<option value="${s}" ${filter.status === s ? 'selected' : ''}>${statusLabel(s)}</option>`)}</select>
-        <select id="f-level"><option value="">${t('All levels')}</option>${bands.map((b) => html`<option value="${b.id}" ${filter.level === b.id ? 'selected' : ''}>${b.label}</option>`)}<option value="none" ${filter.level === 'none' ? 'selected' : ''}>${t('Not assessed')}</option></select>
-        ${reg.assetRegister ? html`<select id="f-asset"><option value="">${t('All assets')}</option><option value="none" ${filter.asset === 'none' ? 'selected' : ''}>${t('Not linked to an asset')}</option>${reg.assetRegister.assets.map((a) => html`<option value="${a.id}" ${filter.asset === a.id ? 'selected' : ''}>${a.ref} ${a.name}</option>`)}</select>` : ''}
-        <select id="f-cat"><option value="">${t('All categories')}</option>${CATEGORIES.filter((c) => reg.risks.some((r) => r.meta?.category === c.id)).map((c) => html`<option value="${c.id}" ${filter.cat === c.id ? 'selected' : ''}>${c.icon} ${t(c.label)}</option>`)}<option value="none" ${filter.cat === 'none' ? 'selected' : ''}>${t('No category')}</option></select>
+        <input type="search" id="q" aria-label="${t('Search risks…')}" placeholder="${t('Search risks…')}" value="${filter.q}">
+        <select id="f-status" aria-label="${t('All statuses')}"><option value="">${t('All statuses')}</option>${STATUSES.map((s) => html`<option value="${s}" ${filter.status === s ? 'selected' : ''}>${statusLabel(s)}</option>`)}</select>
+        <select id="f-level" aria-label="${t('All levels')}"><option value="">${t('All levels')}</option>${bands.map((b) => html`<option value="${b.id}" ${filter.level === b.id ? 'selected' : ''}>${b.label}</option>`)}<option value="none" ${filter.level === 'none' ? 'selected' : ''}>${t('Not assessed')}</option></select>
+        ${reg.assetRegister ? html`<select id="f-asset" aria-label="${t('All assets')}"><option value="">${t('All assets')}</option><option value="none" ${filter.asset === 'none' ? 'selected' : ''}>${t('Not linked to an asset')}</option>${reg.assetRegister.assets.map((a) => html`<option value="${a.id}" ${filter.asset === a.id ? 'selected' : ''}>${a.ref} ${a.name}</option>`)}</select>` : ''}
+        <select id="f-cat" aria-label="${t('All categories')}"><option value="">${t('All categories')}</option>${CATEGORIES.filter((c) => reg.risks.some((r) => r.meta?.category === c.id)).map((c) => html`<option value="${c.id}" ${filter.cat === c.id ? 'selected' : ''}>${c.icon} ${t(c.label)}</option>`)}<option value="none" ${filter.cat === 'none' ? 'selected' : ''}>${t('No category')}</option></select>
         <label class="check" style="margin:0"><input type="checkbox" id="f-mine" ${filter.mine ? 'checked' : ''}> ${t('Mine only')}</label>
         ${filter.ids ? html`<span class="tag blue">${filter.idsLabel} <button type="button" class="link" id="clear-ids" aria-label="${t('Remove')}">✕</button></span>` : ''}
         <span style="flex:1"></span>
+        <div class="seg" role="group" aria-label="${t('Display')}"><button type="button" data-mode="list" class="${gridMode ? '' : 'active'}" aria-pressed="${!gridMode}">${t('List')}</button><button type="button" data-mode="table" class="${gridMode ? 'active' : ''}" aria-pressed="${gridMode}">${t('Table')}</button></div>
         ${can(role, 'contributor') ? html`<button class="btn" id="identify3">${t('✦ Identify risks')}</button>` : ''}
         ${reg.assetRegister && can(role, 'contributor') ? html`<a class="btn" href="#/assets/${reg.assetRegister.id}" title="${t('Select assets in the asset register, then choose Assess risks')}">${t('Assess assets…')}</a>` : ''}
         ${can(role, 'contributor') ? html`<button class="btn" id="ai-suggest">${t('✦ Suggest risks with AI')}</button>` : ''}
       </div>
-      <div class="table-wrap"><table class="data"><thead><tr>
+      <div id="grid"></div>
+      <div class="table-wrap ${gridMode ? 'hidden' : ''}"><table class="data"><thead><tr>
         ${[['ref', t('Ref')], ['title', t('Risk')], ...(reg.assetRegister ? [['assets', t('Assets')]] : []), ['owner', t('Owner')], ['stage', t('Stage')], ['inherent', t('Inherent')], ['treatment', t('Treatment')], ['current', t('Current')], ['status', t('Status')], ['review', t('Next review')]].map(([k, l]) => html`<th class="sortable" data-sort="${k}">${l}${filter.sort === k ? (filter.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`)}
       </tr></thead><tbody id="rows"></tbody></table></div>`);
     const assetById = new Map((reg.assetRegister?.assets ?? []).map((a) => [a.id, a]));
@@ -311,11 +350,19 @@ export async function renderRegister(view, [id], query) {
         review: (r) => r.review_date || '9999',
       }[filter.sort];
       rows = rows.sort((a, b) => (key(a) > key(b) ? 1 : key(a) < key(b) ? -1 : 0) * filter.dir);
+      if (gridMode) {
+        grid = riskGrid(fresh($('#grid', host)), { reg, role, risks: rows, statuses: STATUSES.map((x) => [x, statusLabel(x)]), onSaved: (saved) => {
+          const at = reg.risks.findIndex((x) => x.id === saved.id);
+          if (at >= 0) reg.risks[at] = { ...reg.risks[at], ...saved };
+          else reg.risks.push(saved);
+        } });
+        return;
+      }
       const opt = Object.fromEntries(method.components.treatment.options.map((o) => [o.id, o.label]));
       mount($('#rows', host), rows.length
         ? rows.map((r) => html`<tr class="row-link" data-href="#/registers/${reg.id}/risks/${r.id}">
             <td class="nowrap"><b>${r.ref}</b></td>
-            <td>${r.title}${r.meta?.category ? html` <span class="cat-ico" title="${t(categoryById.get(r.meta.category)?.label ?? '')}">${categoryById.get(r.meta.category)?.icon ?? ''}</span>` : ''}${(r.treatment?.actions ?? []).filter((a) => a.status !== 'cancelled').length ? html` <span class="tag" title="${t('Treatment actions done')}">✓ ${r.treatment.actions.filter((a) => a.status === 'done').length}/${r.treatment.actions.filter((a) => a.status !== 'cancelled').length}</span>` : ''}${r.comment_count ? html` <span class="tag" title="${t('Comments')}">💬 ${r.comment_count}</span>` : ''}</td>
+            <td>${shownTitle(r)}${r.meta?.category ? html` <span class="cat-ico" title="${t(categoryById.get(r.meta.category)?.label ?? '')}">${categoryById.get(r.meta.category)?.icon ?? ''}</span>` : ''}${(r.treatment?.actions ?? []).filter((a) => a.status !== 'cancelled').length ? html` <span class="tag" title="${t('Treatment actions done')}">✓ ${r.treatment.actions.filter((a) => a.status === 'done').length}/${r.treatment.actions.filter((a) => a.status !== 'cancelled').length}</span>` : ''}${r.comment_count ? html` <span class="tag" title="${t('Comments')}">💬 ${r.comment_count}</span>` : ''}</td>
             ${reg.assetRegister ? html`<td class="small">${(r.asset_ids ?? []).map((id) => assetById.get(id)).filter(Boolean).slice(0, 3).map((a) => html`<span class="tag nowrap" title="${a.name}">${a.ref}</span>`)}${(r.asset_ids?.length ?? 0) > 3 ? html`<span class="muted"> +${r.asset_ids.length - 3}</span>` : ''}</td>` : ''}
             <td>${r.owner || html`<span class="muted">—</span>`}</td>
             <td class="small">${phases[r.stage] ?? ''}</td>
@@ -327,9 +374,16 @@ export async function renderRegister(view, [id], query) {
         : html`<tr><td colspan="${reg.assetRegister ? 10 : 9}" class="empty">${reg.risks.length ? t('No risks match these filters.') : t('No risks yet. Add the first one, or let the AI assistant suggest some.')}</td></tr>`);
     };
     draw();
+    on(host, 'click', '[data-mode]', async (e, b) => {
+      if (grid && !(await grid.save())) return;
+      gridMode = b.dataset.mode === 'table';
+      risks(outer);
+    });
+    let typing = null;
     $('#q', host).addEventListener('input', (e) => {
       filter.q = e.target.value;
-      draw();
+      clearTimeout(typing);
+      typing = setTimeout(draw, gridMode ? 400 : 0);
     });
     $('#f-status', host).addEventListener('change', (e) => ((filter.status = e.target.value), draw()));
     $('#f-level', host).addEventListener('change', (e) => ((filter.level = e.target.value), draw()));
@@ -440,20 +494,21 @@ export async function renderRegister(view, [id], query) {
           <label class="check"><input type="checkbox" id="maps" checked> ${t('Include mind maps')}</label>
           <div class="actions">
             <button class="btn primary" data-open="html">${t('Open report (print or save as PDF)')}</button>
-            <button class="btn" data-dl="doc">${t('Download for Word (.doc)')}</button>
+            <button class="btn" data-dl="docx">${t('Download for Word (.docx)')}</button>
             <button class="btn" data-dl="html">${t('Download HTML')}</button>
           </div>
           <p class="help">${t('To get a PDF, open the report and choose Print → Save as PDF.')}</p>
         </div>
         <div class="card"><h2>${t('Executive summary')}</h2>
           <p class="muted small">${t('Leave empty to use an automatic summary built from the figures.')}</p>
-          <textarea id="summary" rows="8" ${can(role, 'editor') ? '' : 'disabled'}>${reg.summary ?? ''}</textarea>
+          <textarea id="summary" rows="8" aria-label="${t('Executive summary')}" ${can(role, 'editor') ? '' : 'disabled'}>${reg.summary ?? ''}</textarea>
           ${can(role, 'editor') ? html`<div class="actions" style="margin-top:8px"><button class="btn primary" id="save-sum">${t('Save summary')}</button><button class="btn" id="ai-sum">${t('✦ Draft with AI')}</button></div>` : ''}
         </div>
       </div>
       <div class="card"><h2>${t('Export data')}</h2>
-        <p class="muted small">${t('For spreadsheets, BI tools or archiving.')}</p>
+        <p class="muted small">${t('The workbook holds the register, the actions, the working tables of the method (such as the FMEA worksheet or the EBIOS RM workshops), the Statement of Applicability and the indicators, each on its own sheet.')}</p>
         <div class="actions" style="flex-direction:column;align-items:stretch">
+          <button class="btn primary" data-export="xlsx">${t('Excel workbook (.xlsx)')}</button>
           <button class="btn" data-export="csv">${t('Spreadsheet (CSV)')}</button>
           <button class="btn" data-export="json">${t('Complete data (JSON)')}</button>
         </div>
@@ -485,6 +540,28 @@ export async function renderRegister(view, [id], query) {
   }
 
   // ----- settings -----
+  // A newer version of the methodology: what it changes, then the move.
+  async function drawUpdate(box) {
+    const { update } = await api.get(`/api/registers/${reg.id}/methodology-update`);
+    if (!update || !box.isConnected) return;
+    const PARTS = { phases: t('Process'), fields: t('Identification fields'), factors: t('Assessment factors'), bands: t('Risk levels & appetite'), options: t('Treatment options') };
+    const line = (label, list) => (list.length ? html`<li><b>${label}</b> ${list.join(', ')}</li>` : '');
+    mount(box, html`<hr><h3>${t('A newer version of the methodology is available')}</h3>
+      <p>${t('This register uses version {current}; the library has version {version}.', update)}</p>
+      <details><summary>${t('See what changes')}</summary>${Object.entries(update.parts).map(([k, p]) => html`<div class="small" style="margin-top:8px"><b>${PARTS[k]}</b><ul class="plain">${line(t('Added:'), p.added)}${line(t('Removed:'), p.removed)}${line(t('Changed:'), p.changed)}</ul></div>`)}${update.scoring ? html`<p class="small">${t('The way the score is calculated changes.')}</p>` : ''}</details>
+      ${can(role, 'owner') ? html`<p><button type="button" class="btn" id="move">${t('Move to version {version}', update)}</button></p>` : ''}`);
+    $('#move', box)?.addEventListener('click', async () => {
+      if (!(await confirmBox(t('The register is first kept as a frozen version. Then every risk is scored again with the new version, and what it no longer asks for disappears from the risks. Continue?'), { okLabel: t('Move the register') }))) return;
+      try {
+        await api.post(`/api/registers/${reg.id}/methodology-update`, {});
+        toast(t('The register now uses the new version.'));
+        window.dispatchEvent(new HashChangeEvent('hashchange'));
+      } catch (e) {
+        toast(e.message, 'error');
+      }
+    });
+  }
+
   async function settings(host) {
     const assetRegs = await api.get('/api/asset-registers').catch(() => []);
     if (reg.assetRegister && !assetRegs.some((a) => a.id === reg.assetRegister.id)) assetRegs.unshift({ id: reg.assetRegister.id, name: reg.assetRegister.name });
@@ -497,11 +574,48 @@ export async function renderRegister(view, [id], query) {
         <label class="field"><span>${t('Asset register')}</span><select name="assetRegisterId"><option value="">${t('None')}</option>${assetRegs.map((a) => html`<option value="${a.id}" ${a.id === reg.asset_register_id ? 'selected' : ''}>${a.name}</option>`)}</select>
           <div class="help">${assetRegs.length ? t('Risks in this register can then be linked to its assets, and created asset by asset. Changing it removes the existing links between risks and assets.') : raw(t('No asset register yet. {create} to work asset by asset.', { create: html`<a href="#/assets?new=1">${t('Create one')}</a>` }))}</div></label>
         <div class="field"><span>${t('Sector')}</span>${domainChecks(reg.config?.domains ?? [], { compact: true })}<div class="help">${t('Used to propose the risk scenarios and controls that matter in your sector, and to show coverage gaps.')}</div></div>
+        <label class="field"><span>${t('Reasons for changes')}</span><select name="reasons">${[['off', t('Not asked')], ['ask', t('Asked, can be skipped')], ['require', t('Required')]].map(([k, l]) => html`<option value="${k}" ${k === (reg.config?.reasons ?? 'off') ? 'selected' : ''}>${l}</option>`)}</select><div class="help">${t('When someone changes the level, the decision or the status of a risk, CYPHER-Risk asks why and keeps the answer in the history.')}</div></label>
         <button class="btn primary">${t('Save')}</button>
       </form>
-      <p class="help" style="margin-top:14px">${t('The methodology of a register is fixed when it is created, so that every assessment in it stays comparable. To change method, create a new register.')}</p>
+      <div id="reg-money"></div><div id="reg-update"></div>
+      <p class="help" style="margin-top:14px">${t('The methodology of a register is fixed when it is created, so that every assessment in it stays comparable. When a newer version of it exists, you can move the register to it here. To change method, create a new register.')}</p>
       ${can(role, 'owner') ? html`<hr><h3>${t('Danger zone')}</h3><p class="muted small">${t('Deleting removes the register, its risks and discussions. Make a backup first if unsure.')}</p><button class="btn danger" id="del">${t('Delete register')}</button>` : ''}
     </div>`);
+    drawUpdate($('#reg-update', host));
+    if (isMoneyModel(method) && can(role, 'owner')) {
+      const comparison = await getComparison();
+      const box = $('#reg-money', host);
+      mount(box, html`<hr><div id="money-fields"></div><button type="button" class="btn" id="money-save">${t('Save the currency and levels')}</button>`);
+      const read = moneyFields($('#money-fields', box), method, comparison);
+      $('#money-save', box).addEventListener('click', async () => {
+        const from = currencyOf(method);
+        const body = read();
+        if (body.currency !== from && reg.risks.length) {
+          const known = rateBetween(from, body.currency, comparison);
+          const how = await modal({
+            title: t('Change the currency from {from} to {to}', { from, to: body.currency }),
+            body: html`<p>${t('What about the amounts already entered in the risks of this register?')}</p>
+              <label class="check"><input type="radio" name="how" value="convert" checked> <span>${t('Convert them')}<div class="help">${t('1 {from} =', { from })} <input type="number" name="rate" min="0" step="any" value="${known ? Number(known.toPrecision(6)) : ''}" aria-label="${t('Exchange rate')}" style="width:130px"> ${body.currency}</div></span></label>
+              <label class="check"><input type="radio" name="how" value="keep"> <span>${t('Keep the figures')}<div class="help">${t('They were already in {to}: only the currency shown changes.', { to: body.currency })}</div></span></label>`,
+            actions: [{ label: t('Cancel'), value: () => null }, { label: t('Change'), kind: 'primary', value: (root) => {
+              const convert = $('input[name=how]:checked', root).value === 'convert';
+              const rate = Number($('input[name=rate]', root).value);
+              if (convert && !(rate > 0)) return toast(t('Enter an exchange rate above 0 to convert the amounts'), 'error'), false;
+              return convert ? { rate } : {};
+            } }],
+          });
+          if (!how) return;
+          Object.assign(body, how);
+        }
+        try {
+          await api.put(`/api/registers/${reg.id}/money`, body);
+        } catch (err) {
+          return toast(err.message, 'error');
+        }
+        toast(t('Saved. The risks were scored again.'));
+        renderRegister(view, [id], { view: 'settings' });
+      });
+    }
     $('#rs', host).addEventListener('submit', async (e) => {
       e.preventDefault();
       const d = { ...formData(e.target), domains: readDomains(e.target) };
@@ -544,7 +658,8 @@ export async function renderRegister(view, [id], query) {
     if (tab === 'map' && $('#tab')?._map && reg.risks.length) {
       $('#tab')._map.update(registerMap(reg, reg.risks, t));
       drawTaskList($('#task-list'));
-    } else if (['overview', 'risks', 'map'].includes(tab)) renderTab();
+    } else if (tab === 'risks' && grid) return; // the table keeps what is being typed
+    else if (['overview', 'risks', 'map'].includes(tab)) renderTab();
   };
   liveScoped('risk', refresh);
   liveScoped('register', refresh);
@@ -567,13 +682,15 @@ function mergeCurrent(method, risks) {
 export async function renderPeople(host, reg, role) {
   const dir = await getDirectory(true);
   const owner = can(role, 'owner');
+  // An asset register has nothing to approve.
+  const roles = Object.entries(ROLE_LABEL).filter(([k]) => reg.methodology || k !== 'approver');
   mount(host, html`<div class="split">
     <div class="card">
       <div class="card-head"><h2>${t('People and groups with access')}</h2></div>
       <table class="data"><thead><tr><th>${t('Name')}</th><th>${t('Type')}</th><th>${t('Role')}</th><th></th></tr></thead><tbody>
         ${reg.members.map((m) => html`<tr><td><div class="inline" style="justify-content:flex-start;gap:8px">${m.principal_type === 'user' ? avatar(m.name, m.principal_id, `sm ${dir.online.includes(m.principal_id) ? 'online' : ''}`) : html`<span class="avatar sm" style="--c:#56619c">👥</span>`}<div><b>${m.name ?? t('(deleted)')}</b><div class="small muted">${m.detail ?? ''}</div></div></div></td>
           <td>${m.principal_type === 'user' ? t('Person') : t('Group')}</td>
-          <td>${owner ? html`<select data-role="${m.principal_type}:${m.principal_id}" style="width:auto">${Object.entries(ROLE_LABEL).map(([k, l]) => html`<option value="${k}" ${k === m.role ? 'selected' : ''}>${t(l)}</option>`)}</select>` : roleLabel(m.role)}</td>
+          <td>${owner ? html`<select data-role="${m.principal_type}:${m.principal_id}" aria-label="${t('Role of {name}', { name: m.name })}" style="width:auto">${roles.map(([k, l]) => html`<option value="${k}" ${k === m.role ? 'selected' : ''}>${t(l)}</option>`)}</select>` : roleLabel(m.role)}</td>
           <td class="right">${owner ? html`<button class="btn btn-sm danger" data-remove="${m.principal_type}:${m.principal_id}">${t('Remove')}</button>` : ''}</td></tr>`)}
       </tbody></table>
       <p class="help" style="margin-top:10px">${t('Administrators can open every register; auditors can read every register.')}</p>
@@ -582,19 +699,26 @@ export async function renderPeople(host, reg, role) {
       ${owner
         ? html`<div class="card"><h2>${t('Share this register')}</h2>
           <form id="share">
-            <label class="field"><span>${t('Person or group')}</span><select name="who" required><option value="">${t('Choose…')}</option>
+            <label class="field"><span>${t('Person or group')}</span><select name="who" ${dir.limited ? '' : 'required'}><option value="">${t('Choose…')}</option>
               <optgroup label="${t('Groups')}">${dir.groups.map((g) => html`<option value="group:${g.id}">${g.name} (${g.member_count})</option>`)}</optgroup>
               <optgroup label="${t('People')}">${dir.users.filter((u) => !reg.members.some((m) => m.principal_id === u.id)).map((u) => html`<option value="user:${u.id}">${u.display_name} — ${u.username}</option>`)}</optgroup></select></label>
-            <label class="field"><span>${t('Role')}</span><select name="role">${Object.entries(ROLE_LABEL).map(([k, l]) => html`<option value="${k}" ${k === 'contributor' ? 'selected' : ''}>${t(l)}</option>`)}</select></label>
+            ${dir.limited ? html`<label class="field"><span>${t('Or someone who is not in the list')}</span><input type="text" name="find" autocomplete="off" placeholder="${t('Exact email address, user name or group name')}"><div class="help">${t('The list shows the people and groups you already share a register or a group with.')}</div></label>` : ''}
+            <label class="field"><span>${t('Role')}</span><select name="role">${roles.map(([k, l]) => html`<option value="${k}" ${k === 'contributor' ? 'selected' : ''}>${t(l)}</option>`)}</select></label>
             <button class="btn primary">${t('Share')}</button>
           </form></div>`
         : ''}
-      <div class="card"><h2>${t('What each role can do')}</h2><ul class="tasks">${Object.entries(ROLE_INFO).map(([k, d]) => html`<li><div><b>${roleLabel(k)}</b><span class="note">${t(d)}</span></div></li>`)}</ul></div>
+      <div class="card"><h2>${t('What each role can do')}</h2><ul class="tasks">${Object.entries(ROLE_INFO).filter(([k]) => roles.some(([r]) => r === k)).map(([k, d]) => html`<li><div><b>${roleLabel(k)}</b><span class="note">${t(d)}</span></div></li>`)}</ul></div>
     </div></div>`);
   $('#share', host)?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const [type, pid] = e.target.who.value.split(':');
-    reg.members = await api.put(`/api/registers/${reg.id}/members`, { type, id: pid, role: e.target.role.value });
+    const find = e.target.find?.value.trim();
+    if (!type && !find) return toast(t('Choose a person or group, or type an exact address or name.'), 'error');
+    try {
+      reg.members = await api.put(`/api/registers/${reg.id}/members`, { ...(find ? { find } : { type, id: pid }), role: e.target.role.value });
+    } catch (x) {
+      return toast(x.message, 'error');
+    }
     toast(t('Shared. They have been notified.'));
     renderPeople(host, reg, role);
   });
@@ -621,12 +745,22 @@ export async function renderPeople(host, reg, role) {
 }
 
 // ---------- activity ----------
+/** The reason given for a change, under its line in a history. */
+export const whyOf = (a) => {
+  const why = a.changes?.find?.((x) => x.field === 'reason')?.to;
+  return why ? html`<div class="small why">${t('Reason: {text}', { text: why })}</div>` : '';
+};
+
 export async function renderActivity(host, reg) {
   const items = await api.get(`/api/registers/${reg.id}/activity`);
   const verb = {
     create: N_('{name} created {what}'),
     update: N_('{name} updated {what}'),
     delete: N_('{name} deleted {what}'),
+    'accept-request': N_('{name} asked for an acceptance: {what}'),
+    'accept-approve': N_('{name} approved an acceptance: {what}'),
+    'accept-refuse': N_('{name} refused an acceptance: {what}'),
+    'accept-end': N_('An acceptance ended: {what}'),
     comment: N_('{name} commented on {what}'),
     share: N_('{name} shared the register with {what}'),
     unshare: N_('{name} removed access for {what}'),
@@ -634,8 +768,13 @@ export async function renderActivity(host, reg) {
     report: N_('{name} generated a report {what}'),
     'ai-run': N_('{name} used the AI assistant on {what}'),
     import: N_('{name} imported assets from {what}'),
+    'comment-edited': N_('{name} edited a comment on {what}'),
+    'comment-deleted': N_('{name} deleted a comment on {what}'),
+    translate: N_('{name} saved texts in another language: {what}'),
+    'action-checked': N_('{name} checked an action: {what}'),
+    'action-returned': N_('{name} sent an action back: {what}'),
   };
-  const entity = { register: N_('register'), member: N_('member'), 'asset-register': N_('asset register'), asset: N_('asset') };
+  const entity = { register: N_('register'), member: N_('member'), 'asset-register': N_('asset register'), asset: N_('asset'), compliance: N_('compliance'), evidence: N_('evidence'), indicator: N_('indicator'), version: N_('version'), workshop: N_('workshop') };
   const line = (a) => {
     const name = html`<b>${a.user_name ?? t('System')}</b>`;
     const ent = a.entity === 'risk' || a.entity === 'comment' || a.action === 'import' ? '' : entity[a.entity] ? t(entity[a.entity]) : a.entity;
@@ -643,6 +782,6 @@ export async function renderActivity(host, reg) {
     return raw(verb[a.action] ? t(verb[a.action], { name, what }) : t('{name} {action} {what}', { name, action: html`${a.action}`, what }));
   };
   mount(host, html`<div class="card" style="max-width:900px"><h2>${t('Activity')}</h2>
-    ${items.length ? html`<ul class="feed">${items.map((a) => html`<li>${avatar(a.user_name ?? t('System'), a.user_id ?? 'sys', 'sm')}<div style="flex:1">${line(a)}</div><time title="${a.at}">${timeAgo(a.at)}</time></li>`)}</ul>` : html`<p class="muted">${t('No activity yet.')}</p>`}
+    ${items.length ? html`<ul class="feed">${items.map((a) => html`<li>${avatar(a.user_name ?? t('System'), a.user_id ?? 'sys', 'sm')}<div style="flex:1">${line(a)}${whyOf(a)}</div><time title="${a.at}">${timeAgo(a.at)}</time></li>`)}</ul>` : html`<p class="muted">${t('No activity yet.')}</p>`}
   </div>`);
 }

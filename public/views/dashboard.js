@@ -2,13 +2,15 @@
 // "Customize" mode and saved as they change; clicking a value in one widget filters all the others; changes
 // made by colleagues appear live.
 import { api, getBranding } from '../lib/api.js';
-import { html, mount, $, $$, on, toast, modal, confirmBox, chip } from '../lib/dom.js';
+import { html, mount, $, $$, on, toast, modal, confirmBox, chip, fmtDate } from '../lib/dom.js';
 import { state, setCrumbs, liveScoped, onLeave } from '../lib/shell.js';
 import { portfolioMap } from '/core/mindmaps.js';
 import { currentResult } from '/core/stats.js';
-import { WIDGETS, SIZES, METRICS, portfolioRows, matches, metricRows } from '/core/portfolio.js';
+import { DEMO_COMPANIES } from '/core/demo.js';
+import { WIDGETS, SIZES, METRICS, LAYOUTS, portfolioRows, matches, metricRows, suppliersIn } from '/core/portfolio.js';
 import { DRAW, bindCharts, tasksOf } from '../lib/dash-widgets.js';
 import { mapInto } from '../lib/widgets.js';
+import { applyProgress, sourceState } from '../lib/connect-ui.js';
 import { t } from '../lib/i18n.js';
 
 export async function renderDashboard(view) {
@@ -17,7 +19,7 @@ export async function renderDashboard(view) {
   let data = first;
   let widgets = layout.widgets;
   let personal = layout.personal;
-  let rows = portfolioRows(data.registers);
+  let rows = portfolioRows(data.registers, data.comparison, data.suppliers);
   let editing = false;
   let filters = {};
   const maps = new Map(); // widget id -> mounted mind map
@@ -32,20 +34,37 @@ export async function renderDashboard(view) {
         ${state.me.canCreateRegisters ? html`<a class="btn primary" href="#/registers?new=1">${t('+ New register')}</a>` : ''}
       </div>
     </div>
-    <div id="dash-bar"></div><div class="dash" id="dash"></div>`);
+    ${data.registers.length ? '' : firstSteps()}
+    <div id="dash-bar"></div><div class="dash ${data.registers.length ? '' : 'hidden'}" id="dash"></div>`);
+  if (!data.registers.length) {
+    $('#dash-edit').remove(); // nothing to arrange yet: the widgets would only show zeros
+    on(view, 'click', '[data-demo]', async (e, b) => {
+      b.disabled = true;
+      try {
+        await api.post('/api/registers/demo', { company: b.dataset.demo });
+        renderDashboard(view);
+      } catch (x) {
+        toast(x.message, 'error');
+        b.disabled = false;
+      }
+    });
+    for (const type of ['register', 'risk']) liveScoped(type, () => renderDashboard(view));
+    return;
+  }
   const grid = $('#dash');
   const bar = $('#dash-bar');
 
   // ---------- drawing ----------
-  const ctxOf = (w) => ({
-    data,
-    me,
-    filters,
-    calc: { userId: me.id, tasksOf, newVulns: data.newVulns },
-    sel: (dim) => filters[dim]?.value,
+  const ctxOf = (w) => {
     // Rows a widget shows: the dashboard's filters, except the one on its own dimension.
-    rows: (dim = null) => rows.filter((x) => (!w.register || w.type === 'heatmap' || x.reg.id === w.register) && matches(x, filters, dim)),
-  });
+    const inWidget = (dim = null) => rows.filter((x) => (!w.register || w.type === 'heatmap' || x.reg.id === w.register) && matches(x, filters, dim));
+    const suppliers = (dim = null) => {
+      const others = Object.keys(filters).some((k) => k !== dim && k !== 'supplier');
+      const list = suppliersIn(data.suppliers ?? [], inWidget('supplier'), Boolean(w.register) || others);
+      return filters.supplier && dim !== 'supplier' ? list.filter((s) => s.id === filters.supplier.value) : list;
+    };
+    return { data, me, filters, rows: inWidget, suppliers, sel: (dim) => filters[dim]?.value, calc: { userId: me.id, tasksOf, newVulns: data.newVulns, suppliers: suppliers() } };
+  };
   const titleOf = (w) => w.title || t(WIDGETS[w.type].label);
   function bodyOf(w) {
     try {
@@ -95,11 +114,12 @@ export async function renderDashboard(view) {
   }
   function drawBar() {
     const on = Object.entries(filters);
-    const DIM = { register: t('Register'), level: t('Level'), category: t('Category'), owner: t('Owner'), threat: t('Threat'), asset: t('Asset'), control: t('Control'), cell: t('Heat map') };
+    const DIM = { register: t('Register'), level: t('Level'), category: t('Category'), owner: t('Owner'), threat: t('Threat'), asset: t('Asset'), control: t('Control'), supplier: t('Supplier'), common: t('Common scale'), cell: t('Heat map') };
     const n = rows.filter((x) => matches(x, filters)).length;
     mount(bar, html`${editing
         ? html`<div class="dash-bar"><span class="small">${t('Drag widgets by their title to move them, or use the arrows. Changes are saved as you go.')}</span><span class="st-space"></span>
             <button type="button" class="btn btn-sm" data-add>${t('+ Add a widget')}</button>
+            <button type="button" class="btn btn-sm" data-layouts>${t('Ready-made dashboards…')}</button>
             ${personal ? html`<button type="button" class="btn btn-sm" data-reset>${t('Back to the default dashboard')}</button>` : ''}
             ${layout.canPublish ? html`<button type="button" class="btn btn-sm" data-publish>${t('Make it the default for everyone')}</button>` : ''}</div>`
         : ''}
@@ -183,6 +203,10 @@ export async function renderDashboard(view) {
     const list = metricRows(id, c.rows(), c.calc);
     const line = (x) => {
       if (id === 'registers') return html`<li><a href="#/registers/${x.id}"><b>${x.name}</b></a></li>`;
+      if (['suppliers', 'suppliersLate', 'decisions', 'reassess'].includes(id)) return html`<li><div style="flex:1"><a href="#/suppliers/${x.id}"><b>${x.ref}</b> ${x.name}</a><span class="dsub">${x.gaps.map((g) => g.text).join(' · ')}</span></div></li>`;
+      if (id === 'contracts') return html`<li><div style="flex:1"><a href="#/suppliers/${x.s.id}"><b>${x.c.title}</b></a><span class="dsub">${x.s.name}</span></div><span class="nowrap">${fmtDate(x.decide)}</span></li>`;
+      if (id === 'incidents') return html`<li><div style="flex:1"><a href="#/suppliers/${x.s.id}"><b>${x.x.title}</b></a><span class="dsub">${x.s.name}</span></div><span class="nowrap">${fmtDate(x.x.date)}</span></li>`;
+      if (id === 'findings') return html`<li><div style="flex:1"><a href="#/suppliers/${x.s.id}"><b>${x.f.text}</b></a><span class="dsub">${x.s.name}</span></div><span class="nowrap ${x.late ? 'late' : ''}">${x.f.due ? fmtDate(x.f.due) : ''}</span></li>`;
       const row = x.row ?? x;
       const extra = x.a ? x.a.title : x.date ? x.date : '';
       return html`<li><div style="flex:1"><a href="#/registers/${row.reg.id}/risks/${row.r.id}"><b>${row.r.ref}</b> ${row.r.title}</a><span class="dsub">${[row.reg.name, extra].filter(Boolean).join(' · ')}</span></div>${currentResult(row.r) ? chip(currentResult(row.r).band) : ''}</li>`;
@@ -200,6 +224,18 @@ export async function renderDashboard(view) {
     if (b.dataset.unfilter) delete filters[b.dataset.unfilter];
     else filters = {};
     refresh();
+  });
+  on(view, 'click', '[data-layouts]', async () => {
+    const k = await modal({
+      title: t('Ready-made dashboards'),
+      body: html`<p class="muted">${t('Replaces your arrangement. You can change it afterwards.')}</p><div class="w-gallery">${Object.entries(LAYOUTS).map(([id, l]) => html`<button type="button" class="w-pick" data-layout="${id}"><span><b>${t(l.label)}</b><span class="small muted">${t(l.help)}</span></span></button>`)}</div>`,
+      actions: [{ label: t('Cancel'), value: () => null }],
+      onMount: (root, close) => on(root, 'click', '[data-layout]', (e, b) => close(b.dataset.layout)),
+    });
+    if (!k) return;
+    widgets = structuredClone(LAYOUTS[k].widgets);
+    drawGrid();
+    save();
   });
   on(view, 'click', '[data-reset]', async () => {
     if (!(await confirmBox(t('Replace your dashboard with the default one? Your arrangement is lost.'), { okLabel: t('Replace') }))) return;
@@ -259,7 +295,7 @@ export async function renderDashboard(view) {
     try {
       const r = await api.put(`/api/risks/${el.dataset.risk}/actions/${el.dataset.action}`, { status: el.value });
       for (const reg of data.registers) for (const x of reg.risks) if (x.id === el.dataset.risk) Object.assign(x, r);
-      rows = portfolioRows(data.registers);
+      rows = portfolioRows(data.registers, data.comparison, data.suppliers);
       toast(t('Action updated'));
       refresh();
     } catch (x) {
@@ -308,7 +344,7 @@ export async function renderDashboard(view) {
   async function reload() {
     try {
       data = await api.get('/api/portfolio');
-      rows = portfolioRows(data.registers);
+      rows = portfolioRows(data.registers, data.comparison, data.suppliers);
       refresh({ flash: true });
     } catch {
       /* the next event tries again */
@@ -319,9 +355,31 @@ export async function renderDashboard(view) {
     clearTimeout(timer);
     timer = setTimeout(reload, 700);
   };
-  for (const type of ['risk', 'register', 'comment', 'analysis']) liveScoped(type, soon);
+  for (const type of ['risk', 'register', 'comment', 'analysis', 'assets', 'suppliers']) liveScoped(type, soon);
+  // A synchronization moves in its widget; when it ends, the figures follow.
+  liveScoped('sync', (d) => {
+    const s = data.sources?.find((x) => x.id === d.sourceId);
+    if (!s) return;
+    if (applyProgress(s, d)) return soon();
+    for (const el of view.querySelectorAll(`[data-sync="${s.id}"]`)) mount(el, sourceState(s));
+  });
   onLeave(() => clearTimeout(timer));
   drawGrid();
+}
+
+// Shown instead of a dashboard of zeros: how to start, and an example to look around in.
+function firstSteps() {
+  const learn = html`<div class="card learn-start"><div><h2>${t('New to CYPHER-Risk?')}</h2><p class="muted">${t('Short lessons with pictures show each screen, one step at a time.')}</p></div><a class="btn" href="#/learn">${t('Start learning')}</a></div>`;
+  if (!state.me.canCreateRegisters) return html`<div class="card empty"><h3>${t('No registers yet')}</h3><p>${t('Nothing has been shared with you yet. Ask a risk manager to add you to a register.')}</p></div>${learn}`;
+  const steps = [
+    [t('Choose a methodology'), t('Answer six questions and CYPHER-Risk recommends one. You can also build your own from parts of several.'), html`<a class="btn" href="#/guide">${t('Find my methodology')}</a>`],
+    [t('Create a risk register'), t('Say what it covers and your sector. Then share it with the colleagues who will work on it.'), html`<a class="btn" href="#/registers?new=1">${t('+ New register')}</a>`],
+    [t('Identify the first risks'), t('Pick from 178 sample risks or write your own. CYPHER-Risk then guides each one from rating to treatment.'), html`<a class="btn" href="#/library">${t('See the sample risks')}</a>`],
+  ];
+  return html`${learn}<div class="card"><h2>${t('See it working first')}</h2><p class="muted">${t('Create the registers of an invented company: its assets, its risks at different stages, its indicators. You can delete them at any time.')}</p>
+      <div class="w-gallery">${Object.entries(DEMO_COMPANIES).map(([k, c]) => html`<button type="button" class="w-pick" data-demo="${k}"><span class="w-ico" aria-hidden="true">${c.icon}</span><span><b>${t(c.name)}</b><span class="small muted">${t(c.about)}</span></span></button>`)}</div></div>
+    <h2>${t('Or start your own in three steps')}</h2>
+    <ol class="first-steps">${steps.map(([title, text, action], i) => html`<li class="card"><span class="step-n" aria-hidden="true">${i + 1}</span><h3>${title}</h3><p class="muted">${text}</p>${action}</li>`)}</ol>`;
 }
 
 function greeting(name) {

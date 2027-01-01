@@ -23,8 +23,8 @@ export default {
 
   // ----- asset technology -----
   Technology: 'Technologie',
-  'For software, hardware and cloud services: what the asset is made of. G-Risk uses it to propose the usual weaknesses and to find known vulnerabilities in the database.':
-    'Pour les logiciels, matériels et services cloud : de quoi l’actif est fait. G-Risk s’en sert pour proposer les faiblesses habituelles et trouver les vulnérabilités connues dans la base.',
+  'For software, hardware and cloud services: what the asset is made of. CYPHER-Risk uses it to propose the usual weaknesses and to find known vulnerabilities in the database.':
+    'Pour les logiciels, matériels et services cloud : de quoi l’actif est fait. CYPHER-Risk s’en sert pour proposer les faiblesses habituelles et trouver les vulnérabilités connues dans la base.',
   Platform: 'Plateforme',
   'Platform (product family)': 'Plateforme (famille de produits)',
   'Looks like {platform}.': 'Ressemble à {platform}.',
@@ -82,8 +82,8 @@ export default {
 
   // ----- library: weaknesses -----
   'Asset weaknesses': 'Faiblesses des actifs',
-  'The usual weaknesses of common assets. On a risk, G-Risk proposes those of the linked assets, from their type and platform, with the controls that treat them.':
-    'Les faiblesses habituelles des actifs courants. Sur un risque, G-Risk propose celles des actifs reliés, d’après leur type et leur plateforme, avec les mesures qui les traitent.',
+  'The usual weaknesses of common assets. On a risk, CYPHER-Risk proposes those of the linked assets, from their type and platform, with the controls that treat them.':
+    'Les faiblesses habituelles des actifs courants. Sur un risque, CYPHER-Risk propose celles des actifs reliés, d’après leur type et leur plateforme, avec les mesures qui les traitent.',
   'Search weaknesses…': 'Rechercher une faiblesse…',
   'All asset types': 'Tous les types d’actifs',
   'All product families': 'Toutes les familles de produits',
@@ -106,8 +106,8 @@ export default {
   'Look again for vulnerabilities on the assets of open risks, for example after recording products and versions':
     'Rechercher à nouveau les vulnérabilités sur les actifs des risques ouverts, par exemple après avoir renseigné produits et versions',
   'Empty the database': 'Vider la base',
-  'Download a feed from a public database, then import it here. G-Risk matches each vulnerability to the assets whose product and version are affected. Open risks on those assets are refreshed, and their owners and the people concerned are alerted, in G-Risk and by email when it is set up.':
-    'Téléchargez un flux depuis une base publique, puis importez-le ici. G-Risk rapproche chaque vulnérabilité des actifs dont le produit et la version sont concernés. Les risques ouverts sur ces actifs sont actualisés, et leurs propriétaires ainsi que les personnes concernées sont alertés, dans G-Risk et par e-mail s’il est configuré.',
+  'Download a feed from a public database, then import it here. CYPHER-Risk matches each vulnerability to the assets whose product and version are affected. Open risks on those assets are refreshed, and their owners and the people concerned are alerted, in CYPHER-Risk and by email when it is set up.':
+    'Téléchargez un flux depuis une base publique, puis importez-le ici. CYPHER-Risk rapproche chaque vulnérabilité des actifs dont le produit et la version sont concernés. Les risques ouverts sur ces actifs sont actualisés, et leurs propriétaires ainsi que les personnes concernées sont alertés, dans CYPHER-Risk et par e-mail s’il est configuré.',
   'JSON or CSV. Small, updated on working days: the vulnerabilities attackers use now.': 'JSON ou CSV. Petit fichier, mis à jour les jours ouvrés : les vulnérabilités que les attaquants utilisent aujourd’hui.',
   'JSON feeds by year or recent changes, with affected products and versions. Upload the .json.gz file as it is.': 'Flux JSON par année ou par modifications récentes, avec produits et versions concernés. Importez le fichier .json.gz tel quel.',
   'JSON advisories for open source libraries (npm, PyPI, Maven…); ZIP archives per ecosystem.': 'Avis JSON pour les bibliothèques open source (npm, PyPI, Maven…) ; archives ZIP par écosystème.',
@@ -146,8 +146,8 @@ export default {
   'No vulnerability was found in this file': 'Aucune vulnérabilité n’a été trouvée dans ce fichier',
   'The archive holds no JSON or CSV file': 'L’archive ne contient aucun fichier JSON ou CSV',
   'This table has no column with the vulnerability identifiers (CVE, ID…)': 'Ce tableau n’a pas de colonne avec les identifiants des vulnérabilités (CVE, ID…)',
-  'This file is not a vulnerability feed G-Risk can read. Use a CISA KEV, NVD or OSV JSON file, or a CSV file with CVE and product columns.':
-    'Ce fichier n’est pas un flux de vulnérabilités que G-Risk sait lire. Utilisez un fichier JSON CISA KEV, NVD ou OSV, ou un fichier CSV avec des colonnes CVE et produit.',
+  'This file is not a vulnerability feed CYPHER-Risk can read. Use a CISA KEV, NVD or OSV JSON file, or a CSV file with CVE and product columns.':
+    'Ce fichier n’est pas un flux de vulnérabilités que CYPHER-Risk sait lire. Utilisez un fichier JSON CISA KEV, NVD ou OSV, ou un fichier CSV avec des colonnes CVE et produit.',
   'This asset is not linked to the risk': 'Cet actif n’est pas relié au risque',
   'Unknown weakness or vulnerability': 'Faiblesse ou vulnérabilité inconnue',
   'Unknown status': 'Statut inconnu',
@@ -162,8 +162,8 @@ export default {
 
   // ----- email -----
   'Email notifications': 'Notifications par e-mail',
-  'Send notifications by email through your own mail server (Exchange, Postfix, Microsoft 365 or Google Workspace SMTP relay…). People receive the same alerts as in G-Risk: assignments, mentions, comments, shared registers and new vulnerabilities on their risks. Each person can turn emails off in their account.':
-    'Envoyez les notifications par e-mail via votre propre serveur de messagerie (Exchange, Postfix, relais SMTP Microsoft 365 ou Google Workspace…). Chacun reçoit les mêmes alertes que dans G-Risk : affectations, mentions, commentaires, registres partagés et nouvelles vulnérabilités sur ses risques. Chacun peut désactiver les e-mails dans son compte.',
+  'Send notifications by email through your own mail server (Exchange, Postfix, Microsoft 365 or Google Workspace SMTP relay…). People receive the same alerts as in CYPHER-Risk: assignments, mentions, comments, shared registers and new vulnerabilities on their risks. Each person can turn emails off in their account.':
+    'Envoyez les notifications par e-mail via votre propre serveur de messagerie (Exchange, Postfix, relais SMTP Microsoft 365 ou Google Workspace…). Chacun reçoit les mêmes alertes que dans CYPHER-Risk : affectations, mentions, commentaires, registres partagés et nouvelles vulnérabilités sur ses risques. Chacun peut désactiver les e-mails dans son compte.',
   'Send notifications by email': 'Envoyer les notifications par e-mail',
   'Mail server': 'Serveur de messagerie',
   Port: 'Port',
@@ -180,37 +180,37 @@ export default {
     'Stocké uniquement sur ce serveur et jamais réaffiché. Laissez le nom d’utilisateur vide pour un relais qui accepte ce serveur sans authentification.',
   'Sender address': 'Adresse d’expéditeur',
   'Sender name': 'Nom d’expéditeur',
-  'Address of G-Risk in emails': 'Adresse de G-Risk dans les e-mails',
+  'Address of CYPHER-Risk in emails': 'Adresse de CYPHER-Risk dans les e-mails',
   'Links in emails open this address. Leave empty to use {url}.': 'Les liens des e-mails ouvrent cette adresse. Laissez vide pour utiliser {url}.',
   'Send the test to…': 'Envoyer le test à…',
   'Send a test email': 'Envoyer un e-mail de test',
   'Good to know': 'Bon à savoir',
-  'G-Risk connects only to the mail server you enter here; it is listed under Outbound connections.': 'G-Risk se connecte uniquement au serveur de messagerie saisi ici ; il figure dans les connexions sortantes.',
+  'CYPHER-Risk connects only to the mail server you enter here; it is listed under Outbound connections.': 'CYPHER-Risk se connecte uniquement au serveur de messagerie saisi ici ; il figure dans les connexions sortantes.',
   'People need an email address in their profile. Directory users get theirs from the directory.': 'Chacun doit avoir une adresse e-mail dans son profil. Les utilisateurs d’un annuaire reçoivent celle de l’annuaire.',
-  'Emails are sent in each person’s language, with a link back to the item in G-Risk.': 'Les e-mails sont envoyés dans la langue de chacun, avec un lien vers l’élément dans G-Risk.',
+  'Emails are sent in each person’s language, with a link back to the item in CYPHER-Risk.': 'Les e-mails sont envoyés dans la langue de chacun, avec un lien vers l’élément dans CYPHER-Risk.',
   'Microsoft 365: use smtp.office365.com, port 587, STARTTLS, and a mailbox allowed to send with SMTP AUTH, or your organization’s SMTP relay.':
     'Microsoft 365 : utilisez smtp.office365.com, port 587, STARTTLS, et une boîte autorisée à envoyer avec SMTP AUTH, ou le relais SMTP de votre organisation.',
-  'Since G-Risk started: {sent} sent, {failed} failed.': 'Depuis le démarrage de G-Risk : {sent} envoyé(s), {failed} en échec.',
+  'Since CYPHER-Risk started: {sent} sent, {failed} failed.': 'Depuis le démarrage de CYPHER-Risk : {sent} envoyé(s), {failed} en échec.',
   'Last error: {error}': 'Dernière erreur : {error}',
   'Email settings saved': 'Paramètres de messagerie enregistrés',
   'Contacting the mail server…': 'Connexion au serveur de messagerie…',
   'Test email sent to {to}. Check the inbox (and the spam folder).': 'E-mail de test envoyé à {to}. Vérifiez la boîte de réception (et les indésirables).',
   'Mail server — sends notifications by email': 'Serveur de messagerie — envoie les notifications par e-mail',
   'Enter the name or address of the mail server': 'Saisissez le nom ou l’adresse du serveur de messagerie',
-  'Enter the sender address, e.g. grisk@your-company.com': 'Saisissez l’adresse d’expéditeur, par ex. grisk@votre-entreprise.com',
-  'The address of G-Risk must start with https:// or http://': 'L’adresse de G-Risk doit commencer par https:// ou http://',
+  'Enter the sender address, e.g. cypher-risk@your-company.com': 'Saisissez l’adresse d’expéditeur, par ex. cypher-risk@votre-entreprise.com',
+  'The address of CYPHER-Risk must start with https:// or http://': 'L’adresse de CYPHER-Risk doit commencer par https:// ou http://',
   'Complete the mail server and sender address first': 'Renseignez d’abord le serveur de messagerie et l’adresse d’expéditeur',
   'Enter the address to send the test to': 'Saisissez l’adresse à laquelle envoyer le test',
-  'Test email from G-Risk: the mail server settings work.': 'E-mail de test de G-Risk : les paramètres du serveur de messagerie fonctionnent.',
+  'Test email from CYPHER-Risk: the mail server settings work.': 'E-mail de test de CYPHER-Risk : les paramètres du serveur de messagerie fonctionnent.',
   'The test email could not be sent: {error}': 'L’e-mail de test n’a pas pu être envoyé : {error}',
-  'Open in G-Risk': 'Ouvrir dans G-Risk',
-  'You receive this email because you have notifications in G-Risk. You can turn emails off in your account settings.':
-    'Vous recevez cet e-mail parce que vous avez des notifications dans G-Risk. Vous pouvez désactiver les e-mails dans les paramètres de votre compte.',
+  'Open in CYPHER-Risk': 'Ouvrir dans CYPHER-Risk',
+  'You receive this email because you have notifications in CYPHER-Risk. You can turn emails off in your account settings.':
+    'Vous recevez cet e-mail parce que vous avez des notifications dans CYPHER-Risk. Vous pouvez désactiver les e-mails dans les paramètres de votre compte.',
   'Notifications by email': 'Notifications par e-mail',
   'Also send my notifications to my email address': 'M’envoyer aussi mes notifications par e-mail',
   'Sent to {email}.': 'Envoyées à {email}.',
   'Add an email address to your profile to receive emails.': 'Ajoutez une adresse e-mail à votre profil pour recevoir les e-mails.',
-  'Your organization has not set up email yet: notifications appear in G-Risk only.': 'Votre organisation n’a pas encore configuré l’e-mail : les notifications apparaissent uniquement dans G-Risk.',
+  'Your organization has not set up email yet: notifications appear in CYPHER-Risk only.': 'Votre organisation n’a pas encore configuré l’e-mail : les notifications apparaissent uniquement dans CYPHER-Risk.',
   'You will also receive notifications by email.': 'Vous recevrez aussi les notifications par e-mail.',
   'Notifications by email are off.': 'Les notifications par e-mail sont désactivées.',
 

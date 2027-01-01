@@ -170,7 +170,7 @@
     }
   },
   "levels": {
-    "note": "",
+    "note": "Les valeurs d'impact Faible, Moyen et Élevé et la probabilité facultative viennent d'OCTAVE-S. La grille qui les combine en un niveau de risque est une valeur par défaut de CYPHER-Risk : la méthode compare les risques sans grille.",
     "bands": {
       "low": {
         "label": "Faible",

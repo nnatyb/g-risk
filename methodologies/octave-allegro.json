@@ -1,7 +1,7 @@
 {
   "id": "octave-allegro",
   "name": "OCTAVE Allegro",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "kind": "builtin",
   "reference": "Carnegie Mellon SEI, Introducing OCTAVE Allegro (CMU/SEI-2007-TR-012)",
   "summary": "Asset-centric information security assessment for small and mid-sized teams. Threat scenarios per information asset, scored on prioritized impact areas.",
@@ -9,9 +9,9 @@
   "strengths": ["Streamlined, can be run by a small team", "Impact areas weighted by organizational priorities", "Focus on information assets and where they live"],
   "limitations": ["Information-security focused", "Relative scores; not comparable across organizations"],
   "fit": {
-    "domain": { "enterprise": 1, "cyber": 3, "engineering": 0, "safety": 0, "project": 0, "general": 1 },
+    "domain": { "enterprise": 1, "cyber": 3, "engineering": 0, "safety": 0, "project": 0, "general": 1, "privacy": 2, "ai": 1, "financial": 0 },
     "quant": { "yes": 0, "unsure": 2, "no": 3 },
-    "alignment": { "iso31000": 0, "iso27001": 1, "nist": 0, "coso": 0, "iec60812": 0, "anssi": 1, "clusif": 1, "none": 2 },
+    "alignment": { "iso31000": 0, "iso27001": 1, "nist": 0, "coso": 0, "iec60812": 0, "anssi": 1, "clusif": 1, "none": 2, "gdpr": 1, "iso42001": 0, "basel": 0 },
     "data": { "low": 3, "medium": 2, "high": 1 },
     "size": { "small": 3, "medium": 3, "large": 1 },
     "effort": { "light": 2, "thorough": 2 }
@@ -51,7 +51,7 @@
       },
       {
         "id": "impact", "label": "Impact by area", "role": "impact", "aggregation": "weighted_sum",
-        "help": "Each impact area is weighted by its priority (5 = most important). Edit the weights to match your ranking.",
+        "help": "Rate every area; an area you leave empty counts as Low. Each is weighted by its priority (5 = most important). Edit the weights to match your ranking.",
         "dimensions": [
           { "id": "reputation", "label": "Reputation & customer confidence", "weight": 5 },
           { "id": "financial", "label": "Financial", "weight": 4 },
@@ -66,11 +66,21 @@
         ] }
       }
     ],
-    "scoring": { "model": "product" },
+    "scoring": {
+      "model": "matrix",
+      "params": {
+        "columns": [0, 16, 30],
+        "matrix": [
+          ["pool4", "pool3", "pool3"],
+          ["pool3", "pool2", "pool2"],
+          ["pool2", "pool2", "pool1"]
+        ]
+      }
+    },
     "levels": {
       "basis": "normalized",
       "appetite": "pool3",
-      "note": "Adapted from Allegro's relative risk matrix: the relative score is multiplied by probability.",
+      "note": "Pools are read from Allegro's relative risk matrix: probability against the impact score (0–15, 16–29, 30–45).",
       "bands": [
         { "id": "pool4", "label": "Pool 4 — Accept", "min": 0, "color": "#2e7d32", "action": "Accept.", "reviewDays": 365 },
         { "id": "pool3", "label": "Pool 3 — Defer or accept", "min": 0.25, "color": "#9a6700", "action": "Defer or accept.", "reviewDays": 180 },

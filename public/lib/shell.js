@@ -2,6 +2,7 @@
 import { api } from './api.js';
 import { html, esc, raw, $ } from './dom.js';
 import { t } from './i18n.js';
+import { APP_NAME } from '/core/app.js';
 
 export const state = { me: null, user: null, clientId: null, directory: null, online: new Set() };
 
@@ -58,7 +59,7 @@ export function setCrumbs(parts) {
   el.innerHTML = String(
     html`${parts.map((p, i) => (i === parts.length - 1 ? html`<b>${p.label}</b>` : html`<a href="${p.href}">${p.label}</a> <span class="muted">/</span> `))}`,
   );
-  document.title = `${parts.at(-1)?.label ?? 'G-Risk'} · G-Risk`;
+  document.title = `${parts.at(-1)?.label ?? APP_NAME} · ${APP_NAME}`;
 }
 
 // ---------- people ----------
@@ -74,7 +75,7 @@ export function userName(id) {
   return state.directory?.users.find((u) => u.id === id)?.display_name ?? '';
 }
 
-const AV_COLORS = ['#2f6fdb', '#7b4bd6', '#1e8a6e', '#c4562a', '#b5367d', '#3a7d2c', '#8a6d1d', '#2a7ea3', '#a33a3a', '#56619c'];
+const AV_COLORS = ['#2f6fdb', '#7b4bd6', '#1a7a61', '#b34d24', '#b5367d', '#3a7d2c', '#80651b', '#25718f', '#a33a3a', '#56619c'];
 export function initials(name) {
   const parts = String(name ?? '?').trim().split(/\s+/);
   return ((parts[0]?.[0] ?? '?') + (parts.length > 1 ? parts.at(-1)[0] : '')).toUpperCase();
@@ -114,11 +115,11 @@ export function announcePath() {
 }
 
 // Roles in a register, from lowest to highest.
-const RANK = { viewer: 1, contributor: 2, editor: 3, owner: 4 };
+const RANK = { viewer: 1, approver: 1.5, contributor: 2, editor: 3, owner: 4 };
 export const can = (role, needed) => (RANK[role] ?? 0) >= RANK[needed];
 
 // Views with tabs keep their state in the query string; this lets them react to tab changes
 // without being re-rendered from scratch. The handler is dropped when the user leaves the page.
 export function onQueryChange(fn) {
-  window.__gRiskQueryHandler = fn;
+  window.__cypherRiskQueryHandler = fn;
 }

@@ -1,0 +1,267 @@
+{
+  "id": "nist-ai-rmf",
+  "name": "NIST AI RMF / ISO/IEC 42001",
+  "summary": "La gestion des risques des systèmes d’IA. Quatre fonctions – Gouverner, Cartographier, Mesurer, Gérer – couvrent tout le cycle de vie. Chaque risque est évalué en vraisemblance et en préjudice pour les personnes, les organisations et les écosystèmes, puis ajusté par le profil de fiabilité du système sur sept caractéristiques, où la plus faible compte. Les traces produites soutiennent un système de management ISO/IEC 42001.",
+  "reference": "NIST AI 100-1, Artificial Intelligence Risk Management Framework (AI RMF 1.0), 2023 ; ISO/IEC 42001:2023, Intelligence artificielle – Système de management",
+  "tags": [
+    "IA",
+    "NIST",
+    "ISO 42001",
+    "IA digne de confiance",
+    "Règlement européen sur l’IA",
+    "qualitatif"
+  ],
+  "strengths": [
+    "Couvre les préjudices aux personnes et à la société, pas seulement à l’organisation",
+    "Le profil de fiabilité montre quelle qualité fait défaut au système",
+    "Convient aux systèmes que vous développez comme à ceux que vous achetez"
+  ],
+  "limitations": [
+    "L’AI RMF est volontaire et n’impose aucun score : les échelles et coefficients sont des valeurs par défaut de CYPHER-Risk, à ajuster",
+    "Elle ne remplace ni la classification juridique ni les obligations du règlement européen sur l’IA",
+    "Les preuves sur les modèles vieillissent vite : prévoyez des revues fréquentes"
+  ],
+  "phases": {
+    "govern": {
+      "name": "Gouverner",
+      "description": "Politiques, rôles, tolérance au risque et inventaire des systèmes d’IA. Cette fonction traverse les trois autres."
+    },
+    "map": {
+      "name": "Cartographier",
+      "description": "Établir le contexte : finalité, utilisateurs, personnes touchées, données, tiers, bénéfices et préjudices possibles."
+    },
+    "measure": {
+      "name": "Mesurer",
+      "description": "Tester et suivre le système selon les caractéristiques de fiabilité, avec des métriques et un jugement humain."
+    },
+    "manage": {
+      "name": "Gérer",
+      "description": "Prioriser, répondre, surveiller en exploitation et prévoir l’arrêt du système ou la reprise."
+    }
+  },
+  "fields": {
+    "asset": {
+      "label": "Système d’IA",
+      "help": "Nom, version, et modèle ou fournisseur sous-jacent."
+    },
+    "ai_role": {
+      "label": "Votre rôle",
+      "help": "",
+      "options": [
+        "Fournisseur / développeur",
+        "Déployeur / utilisateur",
+        "Les deux"
+      ]
+    },
+    "lifecycle_stage": {
+      "label": "Étape du cycle de vie",
+      "help": "",
+      "options": [
+        "Planification et conception",
+        "Collecte et préparation des données",
+        "Construction et utilisation du modèle",
+        "Vérification et validation",
+        "Déploiement et utilisation",
+        "Exploitation et surveillance"
+      ]
+    },
+    "eu_ai_act": {
+      "label": "Catégorie du règlement européen sur l’IA",
+      "help": "Votre propre classification, à confirmer par un juriste.",
+      "options": [
+        "Pratique interdite",
+        "Haut risque",
+        "Obligations de transparence",
+        "Modèle d’IA à usage général",
+        "Risque minimal",
+        "Non déterminée / sans objet"
+      ]
+    },
+    "characteristic": {
+      "label": "Caractéristique de fiabilité en jeu",
+      "help": "",
+      "options": [
+        "Valide et fiable",
+        "Sûr",
+        "Sécurisé et résilient",
+        "Responsable et transparent",
+        "Explicable et interprétable",
+        "Respectueux de la vie privée",
+        "Équitable, avec maîtrise des biais préjudiciables"
+      ],
+      "prompts": [
+        "Le système pourrait-il se tromper, ou cesser d’avoir raison avec le temps ? Pensez aux situations nouvelles, à la dérive des données et aux réponses fausses mais assurées.",
+        "Pourrait-il mettre en danger la vie, la santé, les biens ou l’environnement, en usage normal ou détourné ?",
+        "Quelqu’un pourrait-il empoisonner ses données, le tromper par des entrées piégées, voler le modèle ou le rendre indisponible ?",
+        "Les personnes savent-elles qu’elles ont affaire à une IA, et quelqu’un répond-il de ses résultats ?",
+        "Pouvez-vous expliquer un résultat à la personne concernée, et les opérateurs savent-ils l’interpréter ?",
+        "Pourrait-il révéler, déduire ou réutiliser des données personnelles d’une façon inattendue pour les personnes ?",
+        "Certains groupes pourraient-ils obtenir de moins bons résultats ou être exclus ? Pensez aux données, à la conception et à l’usage des résultats."
+      ]
+    },
+    "description": {
+      "label": "Description du risque",
+      "help": ""
+    },
+    "affected_people": {
+      "label": "Personnes et groupes touchés",
+      "help": "Utilisateurs, personnes visées par les décisions, tiers, société."
+    },
+    "cause": {
+      "label": "Causes",
+      "help": "Données, modèle, contrôle humain, intégration, composant tiers ou détournement d’usage."
+    },
+    "consequence": {
+      "label": "Préjudices possibles",
+      "help": ""
+    },
+    "evidence": {
+      "label": "Tests et métriques",
+      "help": "Ce que vous avez mesuré, sur quelles données et quand : cela justifie le profil ci-dessous."
+    },
+    "existing_controls": {
+      "label": "Mesures existantes et contrôle humain",
+      "help": ""
+    },
+    "kri": {
+      "label": "Indicateurs en exploitation",
+      "help": "Ce qui vous signale une dérive ou un détournement du système."
+    }
+  },
+  "factors": {
+    "likelihood": {
+      "label": "Vraisemblance",
+      "help": "La vraisemblance du préjudice, selon l’ampleur et le contexte d’utilisation du système.",
+      "levels": {
+        "1": {
+          "label": "Rare",
+          "description": "Seulement dans des circonstances exceptionnelles."
+        },
+        "2": {
+          "label": "Peu probable",
+          "description": "Observé ailleurs, non attendu ici."
+        },
+        "3": {
+          "label": "Possible",
+          "description": "Pourrait survenir en usage normal."
+        },
+        "4": {
+          "label": "Probable",
+          "description": "Attendu dans certains cas."
+        },
+        "5": {
+          "label": "Quasi certain",
+          "description": "Déjà observé, ou inévitable à cette échelle d’utilisation."
+        }
+      }
+    },
+    "impact": {
+      "label": "Préjudice",
+      "help": "Évaluer le préjudice pour chaque groupe concerné. Le plus élevé compte.",
+      "dimensions": {
+        "people": "Personnes (droits, sécurité, moyens de subsistance, communautés)",
+        "organization": "Organisation (opérations, finances, réputation)",
+        "ecosystem": "Écosystème (systèmes liés, chaîne d’approvisionnement, environnement)"
+      },
+      "levels": {
+        "1": {
+          "label": "Négligeable",
+          "description": "Aucun effet durable."
+        },
+        "2": {
+          "label": "Mineur",
+          "description": "Limité et facilement corrigé."
+        },
+        "3": {
+          "label": "Modéré",
+          "description": "Préjudice réel, réparable avec effort."
+        },
+        "4": {
+          "label": "Majeur",
+          "description": "Atteinte sérieuse aux droits, à la santé ou aux finances, ou à de nombreuses personnes."
+        },
+        "5": {
+          "label": "Grave",
+          "description": "Préjudice irréversible ou généralisé."
+        }
+      }
+    },
+    "trustworthiness": {
+      "label": "Profil de fiabilité",
+      "help": "À quel point chaque caractéristique est démontrée pour ce système. La plus faible ajuste le score. Laissez vide ce qui ne concerne pas ce risque.",
+      "dimensions": {
+        "valid": "Valide et fiable",
+        "safe": "Sûr",
+        "secure": "Sécurisé et résilient",
+        "accountable": "Responsable et transparent",
+        "explainable": "Explicable et interprétable",
+        "private": "Respectueux de la vie privée",
+        "fair": "Équitable, avec maîtrise des biais préjudiciables"
+      },
+      "levels": {
+        "1": {
+          "label": "Non démontrée",
+          "description": "Aucune preuve, ou des tests révèlent un problème."
+        },
+        "2": {
+          "label": "Partiellement démontrée",
+          "description": "Quelques preuves, avec des lacunes connues."
+        },
+        "3": {
+          "label": "Démontrée",
+          "description": "Testée avant le déploiement selon des critères définis."
+        },
+        "4": {
+          "label": "Démontrée et surveillée",
+          "description": "Testée, puis suivie en exploitation avec une revue indépendante."
+        }
+      }
+    }
+  },
+  "levels": {
+    "note": "",
+    "bands": {
+      "low": {
+        "label": "Faible",
+        "action": "Déployer avec une surveillance courante."
+      },
+      "moderate": {
+        "label": "Modéré",
+        "action": "Déployer avec des mesures documentées et un contrôle humain."
+      },
+      "high": {
+        "label": "Élevé",
+        "action": "Réduire avant le déploiement, ou restreindre l’usage."
+      },
+      "unacceptable": {
+        "label": "Inacceptable",
+        "action": "Cesser de développer ou d’utiliser le système tant que le risque n’est pas réduit."
+      }
+    }
+  },
+  "treatment": {
+    "mitigate": {
+      "label": "Atténuer",
+      "description": "De meilleures données, des tests, des garde-fous, un contrôle humain ou un usage plus restreint."
+    },
+    "transfer": {
+      "label": "Transférer",
+      "description": "Partager la responsabilité avec les fournisseurs par contrat, ou s’assurer."
+    },
+    "avoid": {
+      "label": "Éviter",
+      "description": "Ne pas utiliser l’IA pour cet usage, ou retirer le système."
+    },
+    "accept": {
+      "label": "Accepter",
+      "description": "Décision documentée, avec le risque résiduel communiqué aux utilisateurs."
+    }
+  },
+  "monitoring": [
+    "Suivre les performances, la dérive et les réclamations en conditions réelles",
+    "Retester après chaque changement de modèle, de données, d’instruction ou de fournisseur",
+    "Garder un moyen de passer outre ou d’arrêter le système, et le tester",
+    "Tenir à jour l’inventaire des IA et les études d’impact pour les audits ISO/IEC 42001"
+  ],
+  "scoringNote": "Score = vraisemblance × préjudice le plus élevé, ajusté par la caractéristique de fiabilité la plus faible. Les coefficients sont des valeurs par défaut de CYPHER-Risk : adaptez-les à votre pratique."
+}

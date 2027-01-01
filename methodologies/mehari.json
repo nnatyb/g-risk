@@ -9,9 +9,9 @@
   "strengths": ["Large knowledge base of reference risk scenarios", "Models how security services reduce potentiality and impact", "Compatible with ISO/IEC 27005 and 27001"],
   "limitations": ["Full use relies on CLUSIF's knowledge base spreadsheets", "Detailed security-service audits take time"],
   "fit": {
-    "domain": { "enterprise": 1, "cyber": 3, "engineering": 0, "safety": 0, "project": 0, "general": 1 },
+    "domain": { "enterprise": 1, "cyber": 3, "engineering": 0, "safety": 0, "project": 0, "general": 1, "privacy": 1, "ai": 0, "financial": 0 },
     "quant": { "yes": 0, "unsure": 2, "no": 3 },
-    "alignment": { "iso31000": 1, "iso27001": 2, "nist": 0, "coso": 0, "iec60812": 0, "anssi": 1, "clusif": 3, "none": 1 },
+    "alignment": { "iso31000": 1, "iso27001": 2, "nist": 0, "coso": 0, "iec60812": 0, "anssi": 1, "clusif": 3, "none": 1, "gdpr": 1, "iso42001": 0, "basel": 0 },
     "data": { "low": 1, "medium": 3, "high": 3 },
     "size": { "small": 0, "medium": 2, "large": 3 },
     "effort": { "light": 0, "thorough": 3 }

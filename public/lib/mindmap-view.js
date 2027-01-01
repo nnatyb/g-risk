@@ -3,8 +3,8 @@ import { renderMindMapSvg, defaultCollapsed, collectIds, statusSummary, STATUS }
 import { html, mount, esc } from './dom.js';
 import { t } from './i18n.js';
 
-export function mountMindMap(host, tree, { title = t('Mind map'), key = 'map', height = 520, onNavigate } = {}) {
-  const storeKey = `g-risk:mm:${key}`;
+export function mountMindMap(host, tree, { title = t('Mind map'), key = 'map', height = 520, onNavigate, tasks = true } = {}) {
+  const storeKey = `cypher-risk:mm:${key}`;
   let collapsed;
   try {
     const saved = JSON.parse(sessionStorage.getItem(storeKey) ?? 'null');
@@ -59,7 +59,7 @@ export function mountMindMap(host, tree, { title = t('Mind map'), key = 'map', h
     canvas.innerHTML = renderMindMapSvg(tree, { collapsed, interactive: true, title, t });
     const sum = statusSummary(tree);
     const total = sum.done + sum.todo + sum.warn + sum.alert;
-    legend.innerHTML = total
+    legend.innerHTML = tasks && total
       ? `<span class="mm-progress">${t('<b>{done} of {total}</b> tasks done', { done: sum.done, total })}</span>` +
         ['done', 'todo', 'warn', 'alert']
           .filter((k) => sum[k])

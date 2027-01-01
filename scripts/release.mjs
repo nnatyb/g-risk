@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Builds the files of a release from what is committed, into dist/:
 //
-//   g-risk-<version>.zip      Windows and Mac
-//   g-risk-<version>.tar.gz   Linux servers
+//   cypher-risk-<version>.zip      Windows and Mac
+//   cypher-risk-<version>.tar.gz   Linux servers
 //   SHA256SUMS.txt            to check a download
 //   NOTES.md                  this version's section of CHANGELOG.md
 //
@@ -34,7 +34,7 @@ if (!notes) fail(`CHANGELOG.md has no section for version ${version}.`);
 
 fs.rmSync(DIST, { recursive: true, force: true });
 fs.mkdirSync(DIST);
-const name = `g-risk-${version}`;
+const name = `cypher-risk-${version}`;
 // The line endings come from .gitattributes only, whatever the settings of the computer that builds.
 const archive = (...args) => git('-c', 'core.autocrlf=false', '-c', 'core.eol=lf', 'archive', `--prefix=${name}/`, ...args, 'HEAD');
 const files = [`${name}.zip`, `${name}.tar.gz`];

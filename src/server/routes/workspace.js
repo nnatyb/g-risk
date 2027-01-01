@@ -3,8 +3,14 @@ import crypto from 'node:crypto';
 import { HttpError } from '../http.js';
 import { L, makeT } from '../../core/i18n.js';
 import { REGISTER_ROLES } from '../iam/iam.js';
+import { DEMO_COMPANIES } from '../../core/demo.js';
 import { registerStats } from '../../core/stats.js';
-import { cleanRisk, scoreRisk, mentionedUserIds, assetRegisterView, assetSummary } from '../services.js';
+import { isMoneyModel } from '../../core/engine.js';
+import { withMoney, convertInputs, currencyOf } from '../../core/money.js';
+import { bandsOf } from '../../core/stats.js';
+import { cleanRisk, scoreRisk, commitRisk, approversOf, mentionedUserIds, assetRegisterView, assetSummary } from '../services.js';
+import { createDemo } from '../demo.js';
+import { methodUpdate, reasonNeeded } from '../../core/compare.js';
 import { THREATS, suggestImpact, fieldFill } from '../../core/assets.js';
 import { DOMAINS, scenarioById, riskFromScenario, similar } from '../../core/kb/index.js';
 
@@ -31,8 +37,9 @@ export function workspaceRoutes(router, ctx) {
     if (!iam.isGlobal(auth.user, 'admin', 'manager')) throw new HttpError(403, 'Only risk managers and administrators can create registers');
     const b = await body();
     if (!String(b.name ?? '').trim()) throw new HttpError(400, 'A register name is required');
-    const m = ctx.findMethodology(b.methodologyId);
+    const m = ctx.findMethodology(b.methodologyId, auth.user);
     if (!m) throw new HttpError(400, 'Choose a methodology');
+    const methodology = b.money && isMoneyModel(m) ? money(() => withMoney(m, b.money)) : m;
     const assetRegisterId = linkableAssetRegister(auth, b.assetRegisterId);
     return store.createRegister({
       assetRegisterId,
@@ -41,10 +48,18 @@ export function workspaceRoutes(router, ctx) {
       description: String(b.description ?? '').slice(0, 5000),
       scope: String(b.scope ?? '').slice(0, 5000),
       owner: String(b.owner ?? auth.user.display_name).slice(0, 200),
-      methodology: m,
+      methodology,
       config: { domains: cleanDomains(b.domains) },
       userId: auth.user.id,
     });
+  });
+
+  router.post('/api/registers/demo', async ({ req, auth, body }) => {
+    if (!iam.isGlobal(auth.user, 'admin', 'manager')) throw new HttpError(403, 'Only risk managers and administrators can create registers');
+    const { company = 'shop' } = await body();
+    if (!Object.hasOwn(DEMO_COMPANIES, company)) throw new HttpError(400, 'Unknown demo company');
+    const demo = DEMO_COMPANIES[company];
+    return createDemo(store, ctx.findMethodology(demo.method), auth.user, makeT(ctx.lang(req, auth)), demo);
   });
 
   // An asset register a risk register may work from: '' or null unlinks; otherwise the person must be able to read it.
@@ -88,7 +103,11 @@ export function workspaceRoutes(router, ctx) {
     const b = await body();
     const fields = {};
     for (const k of ['name', 'description', 'scope', 'owner', 'summary']) if (typeof b[k] === 'string') fields[k] = b[k].slice(0, 20000);
-    if (b.domains !== undefined) fields.config = { ...(reg.config ?? {}), domains: cleanDomains(b.domains) };
+    const config = { ...(reg.config ?? {}) };
+    if (b.domains !== undefined) config.domains = cleanDomains(b.domains);
+    if (['off', 'ask', 'require'].includes(b.reasons)) config.reasons = b.reasons;
+    if (['off', 'month', 'quarter'].includes(b.autoVersion)) config.autoVersion = b.autoVersion;
+    if (JSON.stringify(config) !== JSON.stringify(reg.config ?? {})) fields.config = config;
     if (b.assetRegisterId !== undefined) {
       fields.asset_register_id = linkableAssetRegister(auth, b.assetRegisterId);
       // Links to assets of the previous asset register no longer apply.
@@ -97,6 +116,74 @@ export function workspaceRoutes(router, ctx) {
     const out = store.updateRegister(reg.id, fields, auth.user.id);
     publishRegister(reg.id, 'register', { by: auth.user.display_name });
     return out;
+  });
+
+  const money = (fn) => {
+    try {
+      return fn();
+    } catch (e) {
+      throw new HttpError(400, e.msg ?? e.message);
+    }
+  };
+  /**
+   * Currency and loss thresholds of a quantitative register: { currency, bands, rate }. With `rate`, the amounts
+   * of the risks are multiplied by it; without, they stay as typed. Every risk is then scored again.
+   */
+  router.put('/api/registers/:id/money', async ({ params, auth, body }) => {
+    const { reg } = ctx.registerAccess(auth, params.id, 'owner');
+    const b = await body();
+    const method = money(() => withMoney(reg.methodology, b));
+    const [from, to] = [currencyOf(reg.methodology), currencyOf(method)];
+    const rate = b.rate === undefined || b.rate === null || b.rate === '' ? null : Number(b.rate);
+    if (rate !== null && (!(rate > 0) || !Number.isFinite(rate) || from === to)) throw new HttpError(400, 'Enter an exchange rate above 0 to convert the amounts');
+    const ended = [];
+    store.tx(() => {
+      const next = store.setRegisterMethodology(reg.id, method, auth.user.id, `${from === to ? to : `${from} > ${to}`}${rate ? ` × ${rate}` : ''}, ${bandsOf(method).map((x) => x.min).join(' / ')}`);
+      for (const risk of store.listRisks(reg.id)) {
+        const own = rate ? { inherent: convertInputs(method, risk.inherent, rate), residual: convertInputs(method, risk.residual, rate) } : {};
+        const r = commitRisk(store, next, { ...risk, ...own, asset_ids: undefined }, risk, auth.user.id);
+        if (r.ended) ended.push(r);
+      }
+    });
+    for (const r of ended) ctx.acceptanceEnded(reg, r.saved, r.ended, auth.user.id);
+    publishRegister(reg.id, 'register', { by: auth.user.display_name });
+    return { ok: true, risks: store.listRisks(reg.id).length };
+  });
+
+  // A newer version of the methodology in the library: what it changes, and moving the register to it. The register
+  // is frozen as a version first, so nothing that the new version no longer asks for is lost.
+  const newer = (auth, reg) => {
+    const doc = ctx.findMethodology(reg.methodology.id, auth.user);
+    if (!doc || !methodUpdate(reg.methodology, doc)) return null;
+    if (!isMoneyModel(doc) || !isMoneyModel(reg.methodology)) return doc;
+    // The currency and the thresholds of the register stay.
+    const mine = new Map(bandsOf(reg.methodology).map((b) => [b.id, b.min]));
+    const bands = bandsOf(doc);
+    return withMoney(doc, { currency: currencyOf(reg.methodology), ...(bands.every((b) => mine.has(b.id)) ? { bands: Object.fromEntries(bands.filter((b) => b.min > 0).map((b) => [b.id, mine.get(b.id)])) } : {}) });
+  };
+  router.get('/api/registers/:id/methodology-update', ({ req, params, auth }) => {
+    const { reg } = ctx.registerAccess(auth, params.id, 'viewer');
+    const doc = newer(auth, reg);
+    const lang = ctx.lang(req, auth);
+    return { update: doc && { current: reg.methodology.version, ...methodUpdate(ctx.localizeMethod(reg.methodology, lang), ctx.localizeMethod(doc, lang)) } };
+  });
+  router.post('/api/registers/:id/methodology-update', async ({ req, params, auth }) => {
+    const { reg } = ctx.registerAccess(auth, params.id, 'owner');
+    const doc = newer(auth, reg);
+    if (!doc) throw new HttpError(409, 'This register already uses the latest version of its methodology');
+    const t = makeT(ctx.lang(req, auth));
+    ctx.freeze(reg, t('Before moving to version {version} of the methodology', { version: doc.version }), '', auth.user.id);
+    const ended = [];
+    store.tx(() => {
+      const next = store.setRegisterMethodology(reg.id, doc, auth.user.id, `${reg.methodology.version} > ${doc.version}`);
+      for (const risk of store.listRisks(reg.id)) {
+        const r = commitRisk(store, next, cleanRisk(store, {}, risk, next), risk, auth.user.id);
+        if (r.ended) ended.push(r);
+      }
+    });
+    for (const r of ended) ctx.acceptanceEnded(reg, r.saved, r.ended, auth.user.id);
+    publishRegister(reg.id, 'register', { by: auth.user.display_name });
+    return { ok: true, version: doc.version };
   });
 
   router.del('/api/registers/:id', ({ params, auth }) => {
@@ -119,6 +206,13 @@ export function workspaceRoutes(router, ctx) {
   router.put('/api/registers/:id/members', async ({ params, auth, body }) => {
     const { reg } = ctx.registerAccess(auth, params.id, 'owner', 'any');
     const b = await body();
+    // Someone the owner does not see in the list: found by their exact name or address only.
+    if (b.find) {
+      const found = ctx.visibility.find(auth.user, b.find);
+      if (found === 'wait') throw new HttpError(429, 'Too many searches without a result. Try again in an hour, or ask an administrator to share the register.');
+      if (!found) throw new HttpError(404, 'No account or group has exactly this user name, email address or group name. Check it, or ask an administrator.');
+      Object.assign(b, { type: found.type, id: found.target.id });
+    }
     if (!['user', 'group'].includes(b.type) || !REGISTER_ROLES[b.role]) throw new HttpError(400, 'Choose a person or group and a role');
     const target = b.type === 'user' ? store.getUser(b.id) : store.getGroup(b.id);
     if (!target) throw new HttpError(404, 'Person or group not found');
@@ -156,8 +250,8 @@ export function workspaceRoutes(router, ctx) {
 
   router.post('/api/registers/:id/risks', async ({ req, params, auth, body }) => {
     const { reg } = ctx.registerAccess(auth, params.id, 'contributor');
-    const risk = cleanRisk(store, await body(), null, reg);
-    const saved = store.saveRisk(scoreRisk(reg.methodology, risk), auth.user.id);
+    const risk = cleanRisk(store, await body(), null, reg, { sees: ctx.visibility.seer(auth.user), actor: auth.user });
+    const { saved } = commitRisk(store, reg, risk, null, auth.user.id);
     assignmentNotices(reg, null, saved, auth.user);
     publishRegister(reg.id, 'risk', { riskId: saved.id, action: 'created', version: saved.version, by: auth.user.display_name, byId: auth.user.id });
     return localRisk(req, auth, reg, saved);
@@ -167,7 +261,7 @@ export function workspaceRoutes(router, ctx) {
     const risk = store.getRisk(params.id);
     if (!risk) throw new HttpError(404, 'Risk not found');
     const { reg, role } = ctx.registerAccess(auth, risk.register_id, 'viewer');
-    return { ...localRisk(req, auth, reg, risk), canEdit: iam.canEditRisk(auth.user, role, risk) };
+    return { ...localRisk(req, auth, reg, risk), canEdit: iam.canEditRisk(auth.user, role, risk), approvers: approversOf(store, iam, reg.id) };
   });
 
   router.put('/api/risks/:id', async ({ req, params, auth, body }) => {
@@ -181,8 +275,11 @@ export function workspaceRoutes(router, ctx) {
       const by = existing.updated_by ? store.getUser(existing.updated_by)?.display_name : null;
       throw new HttpError(409, by ? L('{name} saved this risk while you were editing it.', { name: by }) : L('Someone saved this risk while you were editing it.'), { current: localRisk(req, auth, reg, existing), updatedBy: by });
     }
-    const risk = cleanRisk(store, b, existing, reg);
-    const saved = store.saveRisk(scoreRisk(reg.methodology, risk), auth.user.id);
+    const risk = cleanRisk(store, b, existing, reg, { sees: ctx.visibility.seer(auth.user), actor: auth.user });
+    risk.reason = String(b.reason ?? '').trim().slice(0, 1000);
+    if (reg.config?.reasons === 'require' && !risk.reason && reasonNeeded(existing, scoreRisk(reg.methodology, risk))) throw new HttpError(400, 'This register asks for the reason of every change of level, decision or status', { reason: true });
+    const { saved, ended } = commitRisk(store, reg, risk, existing, auth.user.id);
+    if (ended) ctx.acceptanceEnded(reg, saved, ended, auth.user.id);
     assignmentNotices(reg, existing, saved, auth.user);
     publishRegister(reg.id, 'risk', { riskId: saved.id, action: 'updated', version: saved.version, by: auth.user.display_name, byId: auth.user.id });
     return localRisk(req, auth, reg, saved);
@@ -263,25 +360,26 @@ export function workspaceRoutes(router, ctx) {
     const t = makeT(ctx.lang(req, auth));
     const ids = [...new Set((b.scenario_ids ?? []).map(String))];
     const chosen = ids.map((id) => scenarioById.get(id)).filter(Boolean);
-    if (!chosen.length) throw new HttpError(400, 'Choose at least one scenario');
     if (chosen.length > 300) throw new HttpError(400, 'Choose at most 300 scenarios at a time');
-    const custom = (b.custom ?? []).map((x) => ({ title: String(x?.title ?? '').trim().slice(0, 300), category: String(x?.category ?? '') })).filter((x) => x.title).slice(0, 100);
+    const custom = (b.custom ?? []).map((x) => ({ title: String(x?.title ?? '').trim().slice(0, 300), category: String(x?.category ?? ''), data: x?.data && typeof x.data === 'object' ? x.data : {} })).filter((x) => x.title).slice(0, 100);
+    if (!chosen.length && !custom.length) throw new HttpError(400, 'Choose at least one scenario');
     const method = reg.methodology;
     const phases = method.components.process.phases;
-    const stage = (phases.find((p) => /ident|risk-id|scenario|threat|analy/i.test(p.id)) ?? phases[1] ?? phases[0])?.id ?? '';
+    const stage = (phases.find((p) => /ident|risk-id|scenario|threat|analy|^risks$/i.test(p.id)) ?? phases[1] ?? phases[0])?.id ?? '';
     const existing = store.listRisks(reg.id);
     const created = [];
+    const sees = ctx.visibility.seer(auth.user);
     let skipped = 0;
     store.tx(() => {
       const make = (draft) => {
         if (existing.some((r) => (draft.meta?.scenario && r.meta?.scenario === draft.meta.scenario) || similar(r.title, draft.title))) return skipped++;
-        const risk = cleanRisk(store, { ...draft, stage, owner_id: b.owner_id || null }, null, reg);
+        const risk = cleanRisk(store, { ...draft, stage, owner_id: b.owner_id || null }, null, reg, { sees });
         const saved = store.saveRisk(scoreRisk(method, risk), auth.user.id);
         existing.push(saved);
         created.push(saved);
       };
       for (const s of chosen) make(riskFromScenario(method, s, { t, ratings: b.ratings !== false }));
-      for (const c of custom) make({ title: c.title, data: {}, inherent: {}, meta: { category: c.category } });
+      for (const c of custom) make({ title: c.title, data: c.data, inherent: {}, meta: { category: c.category } });
     });
     if (created.length) publishRegister(reg.id, 'risk', { action: 'created', by: auth.user.display_name, byId: auth.user.id });
     return { created: created.length, skipped, risks: created.map((r) => r.id) };
@@ -318,6 +416,13 @@ export function workspaceRoutes(router, ctx) {
     return c;
   });
 
+  // Edits and deletions of comments are part of the history too, with whose comment it was.
+  const auditComment = (auth, c, action) => {
+    const risk = c.risk_id ? store.getRisk(c.risk_id) : null;
+    const author = c.user_id === auth.user.id ? '' : ` (${store.getUser(c.user_id)?.display_name ?? '?'})`;
+    store.audit({ userId: auth.user.id, registerId: c.register_id, entity: 'comment', entityId: c.risk_id ?? c.register_id, action, summary: `${risk ? `${risk.ref} ${risk.title}` : store.getRegister(c.register_id)?.name ?? ''}${author}` });
+  };
+
   router.put('/api/comments/:id', async ({ params, auth, body }) => {
     const c = store.getComment(params.id);
     if (!c) throw new HttpError(404, 'Comment not found');
@@ -326,6 +431,7 @@ export function workspaceRoutes(router, ctx) {
     const text = String((await body()).body ?? '').trim();
     if (!text) throw new HttpError(400, 'A comment cannot be empty');
     store.editComment(c.id, text.slice(0, 10000));
+    auditComment(auth, c, 'comment-edited');
     publishRegister(c.register_id, 'comment', { riskId: c.risk_id, by: auth.user.display_name, byId: auth.user.id });
     return { ok: true };
   });
@@ -336,6 +442,7 @@ export function workspaceRoutes(router, ctx) {
     const { role } = ctx.registerAccess(auth, c.register_id, 'viewer', 'any');
     if (c.user_id !== auth.user.id && !iam.atLeast(role, 'owner')) throw new HttpError(403, 'You can only delete your own comments');
     store.deleteComment(c.id);
+    auditComment(auth, c, 'comment-deleted');
     publishRegister(c.register_id, 'comment', { riskId: c.risk_id, by: auth.user.display_name, byId: auth.user.id });
     return { ok: true };
   });

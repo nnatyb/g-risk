@@ -1,26 +1,30 @@
-# G-Risk in Docker. First run "node scripts/setup.mjs" (choose Docker), then:
-#   docker compose up -d --build        start, and restart automatically with Docker
-#   docker compose logs g-risk          messages, including the one-time setup code
-#   docker compose down                 stop (your data stays in the g-risk-data volume)
+# CYPHER-Risk in Docker. First run "node scripts/setup.mjs" (choose Docker), then:
+#   docker compose up -d --build --remove-orphans
+#                                       start, and restart automatically with Docker
+#   docker compose logs cypher-risk     messages, including the one-time setup code
+#   docker compose down                 stop (your data stays in the volume)
 services:
-  g-risk:
+  cypher-risk:
     build: .
-    image: g-risk:local
+    image: cypher-risk:local
     restart: unless-stopped
     ports:
-      # The port people use on this server (set by the setup in .env), forwarded to G-Risk inside the container.
-      - "${GRISK_PUBLISHED_PORT:-4380}:4380"
+      # The port people use on this server (set by the setup in .env), forwarded to CYPHER-Risk inside the container.
+      - "${CYPHER_RISK_PUBLISHED_PORT:-${GRISK_PUBLISHED_PORT:-4380}}:4380" # or its name before version 0.2
     env_file:
-      - path: g-risk.env
+      - path: g-risk.env # settings written before version 0.2; the server understands them
+        required: false
+      - path: cypher-risk.env
         required: false
     environment:
-      # Fixed inside the container, whatever g-risk.env says.
-      GRISK_HOST: "0.0.0.0"
-      GRISK_PORT: "4380"
-      GRISK_DATA: /data
-      GRISK_LOG: ""
+      # Fixed inside the container, whatever cypher-risk.env says.
+      CYPHER_RISK_HOST: "0.0.0.0"
+      CYPHER_RISK_PORT: "4380"
+      CYPHER_RISK_DATA: /data
+      CYPHER_RISK_LOG: ""
     volumes:
       - g-risk-data:/data
       - ./certs:/app/certs:ro
 volumes:
+  # The name of the volume since the first version. Another name would start with an empty database.
   g-risk-data:

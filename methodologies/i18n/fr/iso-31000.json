@@ -1,7 +1,7 @@
 {
   "id": "iso-31000",
   "name": "ISO 31000:2018 Management du risque",
-  "summary": "La norme internationale généraliste. Une approche qualitative vraisemblance × conséquence, applicable à toute organisation et à tout type de risque.",
+  "summary": "La norme internationale généraliste. Son processus, assorti d'une cotation qualitative vraisemblance × conséquence, est applicable à toute organisation et à tout type de risque.",
   "reference": "ISO 31000:2018 Management du risque — Lignes directrices",
   "tags": [
     "entreprise",
@@ -42,6 +42,10 @@
     "monitor": {
       "name": "Surveillance et revue",
       "description": "Vérifier que le processus, les moyens de maîtrise et les niveaux de risque restent à jour et efficaces."
+    },
+    "communicate": {
+      "name": "Communication et consultation",
+      "description": "Associer les parties prenantes à chaque étape : partager ce que l'on sait et recueillir leurs connaissances et leurs avis avant de décider."
     },
     "record": {
       "name": "Enregistrement et élaboration de rapports",
@@ -140,7 +144,7 @@
     }
   },
   "levels": {
-    "note": "",
+    "note": "L'ISO 31000 donne des principes et un processus, mais ni échelles, ni matrice, ni seuils. Les échelles de 1 à 5, leurs libellés et les seuils des niveaux sont des valeurs par défaut de CYPHER-Risk : définissez vos propres critères.",
     "bands": {
       "low": {
         "label": "Faible",

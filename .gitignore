@@ -2,7 +2,7 @@ data/
 *.db
 *.db-wal
 *.db-shm
-g-risk.env
+*.env
 certs/
 node_modules/
 dist/
@@ -11,4 +11,6 @@ Thumbs.db
 
 # Written by scripts/setup.mjs
 .env
-g-risk.env.bak
+*.env.bak
+*.env.old
+build/

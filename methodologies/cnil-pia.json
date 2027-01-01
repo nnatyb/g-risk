@@ -1,0 +1,335 @@
+{
+  "id": "cnil-pia",
+  "name": "CNIL PIA / GDPR DPIA",
+  "version": "1.0.0",
+  "kind": "builtin",
+  "reference": "CNIL, Privacy Impact Assessment method, templates and knowledge bases (February 2018 edition); Regulation (EU) 2016/679 (GDPR), Articles 35 and 36",
+  "summary": "Data protection impact assessment as published by the French supervisory authority. It first checks that the processing respects the fundamental principles, then rates the risks to people – not to the organization – by severity and likelihood, for three feared events: illegitimate access, unwanted change and disappearance of personal data.",
+  "tags": [
+    "privacy",
+    "GDPR",
+    "DPIA",
+    "CNIL",
+    "qualitative",
+    "Europe"
+  ],
+  "strengths": [
+    "Follows the structure the GDPR asks of an impact assessment",
+    "Looks at harm to people, which security methods often miss",
+    "Simple scales that lawyers, project teams and IT can share"
+  ],
+  "limitations": [
+    "It does not decide whether an assessment is mandatory: check Article 35 and your authority’s list first",
+    "Covers privacy only; pair it with a security method for the organization’s own risks",
+    "The method leaves the acceptance decision to the controller: the grid here is a starting point to adjust"
+  ],
+  "fit": {
+    "domain": {
+      "enterprise": 1,
+      "cyber": 1,
+      "engineering": 0,
+      "safety": 0,
+      "project": 1,
+      "general": 0,
+      "privacy": 3,
+      "ai": 1,
+      "financial": 0
+    },
+    "quant": {
+      "yes": 0,
+      "unsure": 1,
+      "no": 3
+    },
+    "alignment": {
+      "iso31000": 2,
+      "iso27001": 1,
+      "nist": 0,
+      "coso": 0,
+      "iec60812": 0,
+      "anssi": 2,
+      "clusif": 1,
+      "gdpr": 3,
+      "iso42001": 1,
+      "basel": 0,
+      "none": 1
+    },
+    "data": {
+      "low": 3,
+      "medium": 2,
+      "high": 1
+    },
+    "size": {
+      "small": 3,
+      "medium": 3,
+      "large": 3
+    },
+    "effort": {
+      "light": 2,
+      "thorough": 3
+    }
+  },
+  "components": {
+    "process": {
+      "phases": [
+        {
+          "id": "context",
+          "name": "Context of the processing",
+          "description": "Describe the processing, its purposes and stakes, the personal data, their life cycle and the assets that support them."
+        },
+        {
+          "id": "principles",
+          "name": "Fundamental principles",
+          "description": "Check the controls that guarantee necessity and proportionality, and those that protect people’s rights."
+        },
+        {
+          "id": "risks",
+          "name": "Risks to data subjects",
+          "description": "Assess existing controls, then the severity and likelihood of each feared event."
+        },
+        {
+          "id": "validation",
+          "name": "Validation and action plan",
+          "description": "Map initial and residual risks, plan additional controls, collect the DPO’s advice and the views of data subjects, then decide: validated, to be improved, or refused."
+        }
+      ]
+    },
+    "fields": [
+      {
+        "id": "processing",
+        "label": "Processing activity",
+        "type": "text",
+        "help": "The processing this risk belongs to, as named in your record of processing activities."
+      },
+      {
+        "id": "feared_event_type",
+        "label": "Feared event",
+        "type": "select",
+        "required": true,
+        "options": [
+          "Illegitimate access to personal data",
+          "Unwanted change of personal data",
+          "Disappearance of personal data"
+        ],
+        "prompts": [
+          "Who could see these data without a legitimate need? Think of outsiders, staff, processors, mistakes in sending, lost devices.",
+          "What if the data became wrong? Think of errors, tampering, mixed-up records, and decisions taken on false data.",
+          "What if the data were lost or out of reach? Think of failures, deletion, ransomware, and services people could no longer get."
+        ]
+      },
+      {
+        "id": "description",
+        "label": "Risk scenario",
+        "type": "textarea",
+        "required": true
+      },
+      {
+        "id": "personal_data",
+        "label": "Personal data concerned",
+        "type": "textarea",
+        "help": "Categories of data and of people. Flag special categories (health, opinions, biometrics…) and children."
+      },
+      {
+        "id": "legal_basis",
+        "label": "Purpose and legal basis",
+        "type": "text",
+        "help": "e.g. performance of a contract, legal obligation, consent, legitimate interests."
+      },
+      {
+        "id": "supporting_assets",
+        "label": "Supporting assets",
+        "type": "textarea",
+        "fill": "asset",
+        "help": "Hardware, software, networks, people and paper that the data rely on."
+      },
+      {
+        "id": "risk_sources",
+        "label": "Risk sources",
+        "type": "text",
+        "help": "Internal or external, human or not, accidental or deliberate."
+      },
+      {
+        "id": "threats",
+        "label": "Threats: how it could happen",
+        "type": "textarea"
+      },
+      {
+        "id": "consequences",
+        "label": "Potential impacts on people",
+        "type": "textarea",
+        "help": "What could happen to the people concerned: physical, material or moral harm."
+      },
+      {
+        "id": "existing_controls",
+        "label": "Existing or planned controls",
+        "type": "textarea",
+        "help": "On the data (encryption, pseudonymization…), on the system, and organizational."
+      }
+    ],
+    "factors": [
+      {
+        "id": "severity",
+        "label": "Severity for people",
+        "role": "impact",
+        "help": "How much harm the event could cause to the people concerned, given the data and the existing controls.",
+        "scale": {
+          "type": "ordinal",
+          "levels": [
+            {
+              "value": 1,
+              "label": "Negligible",
+              "description": "People are not affected, or meet a few small annoyances they overcome easily."
+            },
+            {
+              "value": 2,
+              "label": "Limited",
+              "description": "Significant inconvenience that people can overcome with some difficulty (extra costs, stress, denied access to a service)."
+            },
+            {
+              "value": 3,
+              "label": "Significant",
+              "description": "Serious consequences, overcome only with real difficulty (money diverted, loss of a job or home, worsened health)."
+            },
+            {
+              "value": 4,
+              "label": "Maximum",
+              "description": "Serious or irreversible consequences that people may not overcome (inability to work, lasting illness, death)."
+            }
+          ]
+        }
+      },
+      {
+        "id": "likelihood",
+        "label": "Likelihood",
+        "role": "likelihood",
+        "help": "How feasible it is, given the weaknesses of the supporting assets and the abilities of the risk sources.",
+        "scale": {
+          "type": "ordinal",
+          "levels": [
+            {
+              "value": 1,
+              "label": "Negligible",
+              "description": "It does not seem possible for the risk sources to succeed."
+            },
+            {
+              "value": 2,
+              "label": "Limited",
+              "description": "It seems difficult for the risk sources to succeed."
+            },
+            {
+              "value": 3,
+              "label": "Significant",
+              "description": "It seems possible for the risk sources to succeed."
+            },
+            {
+              "value": 4,
+              "label": "Maximum",
+              "description": "It seems extremely easy for the risk sources to succeed."
+            }
+          ]
+        }
+      }
+    ],
+    "scoring": {
+      "model": "matrix",
+      "params": {
+        "note": "Illustrative grid: the CNIL method asks for a risk map but leaves the acceptance line to the controller. Severe harm stays above the acceptable level even when unlikely. Rows: likelihood 1 → 4. Columns: severity 1 → 4.",
+        "matrix": [
+          [
+            "low",
+            "low",
+            "limited",
+            "high"
+          ],
+          [
+            "low",
+            "limited",
+            "high",
+            "high"
+          ],
+          [
+            "limited",
+            "limited",
+            "high",
+            "maximum"
+          ],
+          [
+            "limited",
+            "high",
+            "maximum",
+            "maximum"
+          ]
+        ]
+      }
+    },
+    "levels": {
+      "basis": "normalized",
+      "appetite": "limited",
+      "bands": [
+        {
+          "id": "low",
+          "label": "Low",
+          "min": 0,
+          "color": "#2e7d32",
+          "action": "Acceptable with the existing controls.",
+          "reviewDays": 365
+        },
+        {
+          "id": "limited",
+          "label": "Limited",
+          "min": 0.18,
+          "color": "#9a6700",
+          "action": "Acceptable if justified; improve controls where reasonable.",
+          "reviewDays": 180
+        },
+        {
+          "id": "high",
+          "label": "High",
+          "min": 0.36,
+          "color": "#c2410c",
+          "action": "Reduce before the processing starts or continues.",
+          "reviewDays": 90
+        },
+        {
+          "id": "maximum",
+          "label": "Maximum",
+          "min": 0.7,
+          "color": "#991b1b",
+          "action": "Do not proceed as is. If the residual risk stays high, consult the supervisory authority (GDPR Article 36).",
+          "reviewDays": 30
+        }
+      ]
+    },
+    "treatment": {
+      "options": [
+        {
+          "id": "reduce",
+          "label": "Reduce",
+          "description": "Add controls on the data, the system or the organization, then rate the residual risk."
+        },
+        {
+          "id": "avoid",
+          "label": "Avoid",
+          "description": "Change or give up the processing: collect less, keep it for less time, drop a purpose."
+        },
+        {
+          "id": "share",
+          "label": "Share",
+          "description": "Contractual commitments from processors and partners. The controller remains responsible to the people concerned."
+        },
+        {
+          "id": "accept",
+          "label": "Accept",
+          "description": "The risk is acceptable given the controls, and the reasons are written down."
+        }
+      ]
+    },
+    "monitoring": {
+      "practices": [
+        "Review the assessment when the processing, the data or the context changes (GDPR Article 35(11))",
+        "Record the DPO’s advice and the controller’s decision",
+        "Check that planned controls are in place and effective",
+        "Feed personal data breaches and data subject requests back into the ratings"
+      ]
+    }
+  }
+}

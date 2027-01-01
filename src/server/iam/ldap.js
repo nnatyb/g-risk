@@ -289,7 +289,7 @@ export const LDAP_PRESETS = {
     label: 'Microsoft Active Directory',
     url: 'ldaps://dc01.corp.example.com:636',
     baseDn: 'DC=corp,DC=example,DC=com',
-    bindDn: 'CN=svc-grisk,OU=Service Accounts,DC=corp,DC=example,DC=com',
+    bindDn: 'CN=svc-cypher-risk,OU=Service Accounts,DC=corp,DC=example,DC=com',
     userFilter: '(&(objectCategory=person)(objectClass=user)(|(sAMAccountName={username})(userPrincipalName={username})))',
     attributes: { username: 'sAMAccountName', email: 'mail', displayName: 'displayName', groups: 'memberOf', id: 'objectGUID' },
     nestedGroups: true,
@@ -308,7 +308,7 @@ export const LDAP_PRESETS = {
     label: 'FreeIPA / Red Hat IdM',
     url: 'ldaps://ipa.example.com:636',
     baseDn: 'cn=users,cn=accounts,dc=example,dc=com',
-    bindDn: 'uid=svc-grisk,cn=sysaccounts,cn=etc,dc=example,dc=com',
+    bindDn: 'uid=svc-cypher-risk,cn=sysaccounts,cn=etc,dc=example,dc=com',
     userFilter: '(&(objectClass=person)(uid={username}))',
     attributes: { username: 'uid', email: 'mail', displayName: 'displayName', groups: 'memberOf', id: 'ipaUniqueID' },
     nestedGroups: false,
@@ -359,6 +359,7 @@ export async function ldapAuthenticate(cfg, username, password) {
       externalId: stableId(entry, a.id),
       username: first('username') || username,
       email: first('email'),
+      emailVerified: true, // the directory is managed by the organization
       displayName: first('displayName') || first('username') || username,
       groups,
     };

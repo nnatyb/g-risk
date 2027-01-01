@@ -5,6 +5,7 @@
 // shows a raw key. Placeholders use {name}: t('{n} risks', { n: 3 }).
 // Keys must be literal strings so the coverage test (test/i18n.test.js) can find them all.
 import fr from './locales/fr.js';
+import { renamed } from './legacy.js';
 
 export const LANGS = {
   en: { label: 'English', short: 'EN', locale: 'en-GB' },
@@ -12,6 +13,12 @@ export const LANGS = {
 };
 export const DEFAULT_LANG = 'en';
 const DICTS = { fr };
+
+/** Adds the texts of a library pack. A text the application already translates keeps its translation. */
+export function addTranslations(lang, dict) {
+  const d = DICTS[lang];
+  if (d) for (const [k, v] of Object.entries(dict)) if (!Object.hasOwn(d, k)) d[k] = v;
+}
 
 export function normalizeLang(value) {
   const s = String(value ?? '').toLowerCase().trim();
@@ -70,6 +77,11 @@ export class Msg {
   }
 }
 export const L = (key, params) => new Msg(key, params);
+/** A message stored as JSON ({ key, params }, perhaps with messages inside), as a Msg again. */
+export function reviveMsg(x) {
+  if (!x || typeof x !== 'object' || typeof x.key !== 'string') return x;
+  return new Msg(renamed(x.key), x.params && Object.fromEntries(Object.entries(x.params).map(([k, v]) => [k, reviveMsg(v)])));
+}
 
 export function localize(lang, x) {
   if (x instanceof Msg) return x.in(lang);

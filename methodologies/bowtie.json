@@ -1,7 +1,7 @@
 {
   "id": "bowtie",
   "name": "Bow-tie Analysis",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "kind": "builtin",
   "reference": "IEC 31010:2019 Risk assessment techniques (B.4.2 Bow-tie analysis)",
   "summary": "Visual barrier-based method for major hazards. Threats on the left lead to a top event, which leads to consequences on the right; preventive and recovery barriers sit on each path.",
@@ -9,9 +9,9 @@
   "strengths": ["Easy to communicate to operational staff", "Makes barriers, ownership and degradation explicit", "Common in oil & gas, aviation, healthcare"],
   "limitations": ["One top event per diagram", "Rating is still qualitative"],
   "fit": {
-    "domain": { "enterprise": 1, "cyber": 1, "engineering": 2, "safety": 3, "project": 0, "general": 1 },
+    "domain": { "enterprise": 1, "cyber": 1, "engineering": 2, "safety": 3, "project": 0, "general": 1, "privacy": 0, "ai": 1, "financial": 1 },
     "quant": { "yes": 0, "unsure": 2, "no": 3 },
-    "alignment": { "iso31000": 2, "iso27001": 0, "nist": 0, "coso": 0, "iec60812": 1, "anssi": 0, "clusif": 0, "none": 2 },
+    "alignment": { "iso31000": 2, "iso27001": 0, "nist": 0, "coso": 0, "iec60812": 1, "anssi": 0, "clusif": 0, "none": 2, "gdpr": 0, "iso42001": 0, "basel": 1 },
     "data": { "low": 2, "medium": 3, "high": 2 },
     "size": { "small": 2, "medium": 3, "large": 3 },
     "effort": { "light": 2, "thorough": 2 }
@@ -66,6 +66,7 @@
     "levels": {
       "basis": "normalized",
       "appetite": "medium",
+      "note": "The bow-tie itself is a diagram and gives no rating. The 5 × 5 scale here follows the style of matrices used in the process industries; its wording and thresholds are CYPHER-Risk defaults. The most severe consequence is never rated under Medium.",
       "bands": [
         { "id": "low", "label": "Low — broadly acceptable", "min": 0, "color": "#2e7d32", "action": "Manage for continuous improvement.", "reviewDays": 365 },
         { "id": "medium", "label": "Medium — ALARP", "min": 0.2, "color": "#9a6700", "action": "Reduce as low as reasonably practicable.", "reviewDays": 180 },

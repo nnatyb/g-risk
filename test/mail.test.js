@@ -1,5 +1,5 @@
 // Email through the organization's mail server: a small fake SMTP server checks the conversation,
-// sign-in, STARTTLS and the message G-Risk sends.
+// sign-in, STARTTLS and the message CYPHER-Risk sends.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import net from 'node:net';
@@ -64,7 +64,7 @@ function fakeSmtp({ starttls = null, auth = true } = {}) {
 }
 
 test('mail: settings never expose the password and are checked', () => {
-  const { mail, problems } = cleanMail({ enabled: true, host: 'smtp.corp.local', port: '25', security: 'none', from: 'grisk@corp.local', password: 'secret' });
+  const { mail, problems } = cleanMail({ enabled: true, host: 'smtp.corp.local', port: '25', security: 'none', from: 'cypher-risk@corp.local', password: 'secret' });
   assert.deepEqual(problems, []);
   assert.equal(mail.port, 25);
   assert.equal(publicMail(mail).password, undefined);
@@ -74,7 +74,7 @@ test('mail: settings never expose the password and are checked', () => {
 });
 
 test('mail: the message is valid MIME with encoded subject and dot-stuffing', () => {
-  const m = buildMessage({ from: 'g@x.io', fromName: 'G-Risk', to: ['a@x.io'], subject: 'Risque élevé', text: '.hidden line\nok', html: '<p>x</p>' });
+  const m = buildMessage({ from: 'g@x.io', fromName: 'CYPHER-Risk', to: ['a@x.io'], subject: 'Risque élevé', text: '.hidden line\nok', html: '<p>x</p>' });
   assert.match(m, /^Subject: =\?UTF-8\?B\?/m);
   assert.match(m, /multipart\/alternative/);
   assert.ok(!/\n(?!\r)/.test(m.replace(/\r\n/g, '')), 'CRLF line endings');
@@ -83,11 +83,11 @@ test('mail: the message is valid MIME with encoded subject and dot-stuffing', ()
 test('mail: plain SMTP with AUTH PLAIN, and a refused password', async () => {
   const { server, port, seen } = await fakeSmtp();
   try {
-    await sendMail({ host: '127.0.0.1', port, security: 'none', username: 'grisk', password: 'right', from: 'g@corp.local', fromName: 'G-Risk' }, { to: 'ada@corp.local', subject: 'Test', text: 'Hello', html: '<p>Hello</p>' });
-    assert.deepEqual(seen.auth, ['', 'grisk', 'right']);
+    await sendMail({ host: '127.0.0.1', port, security: 'none', username: 'cypher-risk', password: 'right', from: 'g@corp.local', fromName: 'CYPHER-Risk' }, { to: 'ada@corp.local', subject: 'Test', text: 'Hello', html: '<p>Hello</p>' });
+    assert.deepEqual(seen.auth, ['', 'cypher-risk', 'right']);
     assert.deepEqual(seen.commands, ['EHLO', 'AUTH', 'MAIL', 'RCPT', 'DATA', 'QUIT']);
     assert.match(seen.data, /To: <ada@corp.local>/);
-    await assert.rejects(sendMail({ host: '127.0.0.1', port, security: 'none', username: 'grisk', password: 'wrong', from: 'g@corp.local' }, { to: 'a@corp.local', subject: 'x', text: 'x' }), /user name or password/);
+    await assert.rejects(sendMail({ host: '127.0.0.1', port, security: 'none', username: 'cypher-risk', password: 'wrong', from: 'g@corp.local' }, { to: 'a@corp.local', subject: 'x', text: 'x' }), /user name or password/);
   } finally {
     server.close();
   }
@@ -99,7 +99,7 @@ test('mail: STARTTLS upgrades the connection before signing in', async () => {
   try {
     await assert.rejects(sendMail({ host: '127.0.0.1', port, security: 'starttls', from: 'g@corp.local' }, { to: 'a@corp.local', subject: 'x', text: 'x' }), /self-signed|certificate/i, 'the certificate is checked by default');
     seen.commands.length = 0;
-    await sendMail({ host: '127.0.0.1', port, security: 'starttls', verifyCert: false, username: 'grisk', password: 'right', from: 'g@corp.local' }, { to: 'a@corp.local', subject: 'Secure', text: 'x' });
+    await sendMail({ host: '127.0.0.1', port, security: 'starttls', verifyCert: false, username: 'cypher-risk', password: 'right', from: 'g@corp.local' }, { to: 'a@corp.local', subject: 'Secure', text: 'x' });
     assert.deepEqual(seen.commands, ['EHLO', 'STARTTLS', 'EHLO', 'AUTH', 'MAIL', 'RCPT', 'DATA', 'QUIT']);
   } finally {
     server.close();

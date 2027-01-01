@@ -1,0 +1,13 @@
+CYPHER-Risk is starting. Create the administrator with the one-time setup code:
+
+  kubectl --namespace {{ .Release.Namespace }} logs deployment/{{ .Release.Name }}
+
+{{- if .Values.ingress.enabled }}
+
+Then open http{{ if .Values.ingress.tlsSecret }}s{{ end }}://{{ .Values.ingress.host }}
+{{- else }}
+
+Then open http://localhost:4380 after running:
+
+  kubectl --namespace {{ .Release.Namespace }} port-forward service/{{ .Release.Name }} 4380:{{ .Values.service.port }}
+{{- end }}

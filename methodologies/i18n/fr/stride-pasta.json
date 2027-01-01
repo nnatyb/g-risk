@@ -1,0 +1,234 @@
+{
+  "id": "stride-pasta",
+  "name": "Modélisation des menaces STRIDE / PASTA",
+  "summary": "Modélisation des menaces pour les applications et les systèmes. Les sept étapes de PASTA vont des objectifs métier à la simulation d’attaque et à l’impact ; les six catégories STRIDE évitent d’oublier un type de menace. Chaque menace est évaluée en exploitabilité et en impact, puis ajustée selon la solidité des mesures déjà en place.",
+  "reference": "Catégories de menaces STRIDE (Microsoft) ; PASTA, Process for Attack Simulation and Threat Analysis (UcedaVélez et Morana, 2015)",
+  "tags": [
+    "cyber",
+    "modélisation des menaces",
+    "sécurité applicative",
+    "STRIDE",
+    "PASTA",
+    "DevSecOps"
+  ],
+  "strengths": [
+    "Révèle les défauts de conception avant la mise en production, quand ils coûtent le moins cher à corriger",
+    "La liste STRIDE convient aussi aux non-spécialistes de la sécurité",
+    "Relie les attaques techniques aux objectifs métier"
+  ],
+  "limitations": [
+    "S’applique à une application ou à un système, pas à toute une organisation",
+    "Demande une vue à jour des composants et des flux de données",
+    "Aucun des deux cadres n’impose de score : les échelles et les coefficients de mesures sont des valeurs par défaut de CYPHER-Risk, à ajuster"
+  ],
+  "phases": {
+    "objectives": {
+      "name": "1. Définir les objectifs",
+      "description": "Objectifs métier, exigences de sécurité et de conformité, et coût d’un incident."
+    },
+    "technical_scope": {
+      "name": "2. Définir le périmètre technique",
+      "description": "Composants, services, dépendances et infrastructure : la surface d’attaque."
+    },
+    "decomposition": {
+      "name": "3. Décomposer l’application",
+      "description": "Flux de données, frontières de confiance, points d’entrée, rôles et mesures existantes."
+    },
+    "threat_analysis": {
+      "name": "4. Analyser les menaces",
+      "description": "Parcourir les catégories STRIDE pour chaque élément, avec le renseignement sur les menaces et les incidents passés."
+    },
+    "weakness_analysis": {
+      "name": "5. Analyser les vulnérabilités et faiblesses",
+      "description": "Rapprocher les menaces des vulnérabilités connues et des faiblesses de conception."
+    },
+    "attack_modeling": {
+      "name": "6. Modéliser les attaques",
+      "description": "Construire les chemins d’attaque et vérifier jusqu’où ils iraient face aux mesures actuelles."
+    },
+    "risk_treatment": {
+      "name": "7. Analyser le risque et l’impact, choisir les contre-mesures",
+      "description": "Évaluer chaque menace, décider des contre-mesures et évaluer le risque résiduel."
+    }
+  },
+  "fields": {
+    "asset": {
+      "label": "Composant ou flux de données",
+      "help": "L’élément menacé : processus, dépôt de données, flux ou entité externe."
+    },
+    "stride_category": {
+      "label": "Catégorie STRIDE",
+      "help": "",
+      "options": [
+        "Usurpation d’identité",
+        "Altération",
+        "Répudiation",
+        "Divulgation d’informations",
+        "Déni de service",
+        "Élévation de privilèges"
+      ],
+      "prompts": [
+        "Quelqu’un peut-il se faire passer pour un autre utilisateur, service ou appareil ? Regardez les connexions, sessions, jetons, comptes de service et rappels.",
+        "Des données ou du code peuvent-ils être modifiés sans autorisation – en transit, au repos, à la compilation ou dans les réglages ?",
+        "Quelqu’un pourrait-il nier une action faute de preuve ? Regardez les journaux, signatures et validations.",
+        "Des données peuvent-elles parvenir à une personne non autorisée – par des erreurs, journaux, stockages, interfaces ou sauvegardes ?",
+        "Le service peut-il être ralenti ou arrêté – par le volume, des requêtes coûteuses, des files saturées ou une dépendance en panne ?",
+        "Quelqu’un peut-il obtenir plus de droits que prévu ? Regardez les contrôles d’accès à chaque requête, les fonctions d’administration et les injections."
+      ]
+    },
+    "description": {
+      "label": "Description de la menace",
+      "help": ""
+    },
+    "threat_source": {
+      "label": "Profil de l’attaquant",
+      "help": "Qui le ferait et avec quels moyens."
+    },
+    "trust_boundary": {
+      "label": "Point d’entrée et frontière de confiance",
+      "help": "Où l’attaque entre et quelle frontière elle franchit, p. ex. internet → serveur web."
+    },
+    "vulnerability": {
+      "label": "Faiblesse exploitée",
+      "help": "Défaut de conception, mesure manquante ou vulnérabilité connue (référence CWE ou CVE si vous l’avez)."
+    },
+    "attack_path": {
+      "label": "Chemin d’attaque",
+      "help": "Les étapes, de l’entrée à l’objectif."
+    },
+    "consequence": {
+      "label": "Impact métier",
+      "help": ""
+    },
+    "existing_controls": {
+      "label": "Mesures en place",
+      "help": ""
+    }
+  },
+  "factors": {
+    "exploitability": {
+      "label": "Exploitabilité",
+      "help": "La facilité avec laquelle l’attaque pourrait être menée, sans compter les mesures évaluées plus bas.",
+      "levels": {
+        "1": {
+          "label": "Théorique",
+          "description": "Aucune technique connue ; demanderait des moyens et un accès exceptionnels."
+        },
+        "2": {
+          "label": "Difficile",
+          "description": "Demande une expertise, une connaissance interne ou des conditions rares."
+        },
+        "3": {
+          "label": "Faisable",
+          "description": "Un attaquant compétent disposant d’un accès ordinaire pourrait le faire."
+        },
+        "4": {
+          "label": "Facile",
+          "description": "Des outils ou modes d’emploi publics existent ; peu de compétences requises."
+        },
+        "5": {
+          "label": "Immédiate",
+          "description": "Automatisable depuis internet, ou déjà exploitée."
+        }
+      }
+    },
+    "impact": {
+      "label": "Impact",
+      "help": "Dommage aux objectifs métier fixés à l’étape 1 si l’attaque réussit.",
+      "levels": {
+        "1": {
+          "label": "Négligeable",
+          "description": "Aucun effet visible pour les utilisateurs ou l’activité."
+        },
+        "2": {
+          "label": "Mineur",
+          "description": "Quelques utilisateurs touchés ; corrigé dans le cadre normal."
+        },
+        "3": {
+          "label": "Modéré",
+          "description": "Une fonction ou des données sensibles touchées ; les clients s’en aperçoivent."
+        },
+        "4": {
+          "label": "Majeur",
+          "description": "Fuite ou panne importante ; conséquences juridiques, contractuelles ou financières."
+        },
+        "5": {
+          "label": "Critique",
+          "description": "Compromission totale du système ou de données critiques ; l’activité elle-même est menacée."
+        }
+      }
+    },
+    "control_strength": {
+      "label": "Solidité des mesures",
+      "help": "Dans quelle mesure les mesures actuelles arrêteraient cette attaque. Augmente ou diminue le score ; laissez vide si vous ne savez pas encore.",
+      "levels": {
+        "1": {
+          "label": "Aucune",
+          "description": "Rien en place contre cette menace."
+        },
+        "2": {
+          "label": "Faible",
+          "description": "Partielles, ou faciles à contourner."
+        },
+        "3": {
+          "label": "Correcte",
+          "description": "Pratique courante, appliquée mais non testée face à cette attaque."
+        },
+        "4": {
+          "label": "Forte",
+          "description": "Plusieurs couches de défense, testées."
+        },
+        "5": {
+          "label": "Éprouvée",
+          "description": "En couches, surveillées et confirmées par une simulation d’attaque récente."
+        }
+      }
+    }
+  },
+  "levels": {
+    "note": "",
+    "bands": {
+      "low": {
+        "label": "Faible",
+        "action": "Accepter ou corriger dans le flux normal."
+      },
+      "medium": {
+        "label": "Moyen",
+        "action": "Prévoir une contre-mesure dans une prochaine version."
+      },
+      "high": {
+        "label": "Élevé",
+        "action": "Corriger avant la mise en production, ou dans l’itération en cours."
+      },
+      "critical": {
+        "label": "Critique",
+        "action": "Bloquer la mise en production ; corriger ou désactiver immédiatement."
+      }
+    }
+  },
+  "treatment": {
+    "mitigate": {
+      "label": "Atténuer",
+      "description": "Ajouter ou renforcer des contre-mesures, puis les tester sur le chemin d’attaque."
+    },
+    "eliminate": {
+      "label": "Éliminer",
+      "description": "Repenser ou retirer la fonction, le flux ou les données à l’origine de la menace."
+    },
+    "transfer": {
+      "label": "Transférer",
+      "description": "Confier la fonction à un prestataire spécialisé, ou couvrir la perte par contrat ou assurance."
+    },
+    "accept": {
+      "label": "Accepter",
+      "description": "Décision documentée du responsable de l’application."
+    }
+  },
+  "monitoring": [
+    "Mettre à jour le modèle de menaces à chaque changement de conception significatif",
+    "Transformer les contre-mesures en tests de sécurité exécutés à chaque version",
+    "Comparer le modèle aux résultats de tests d’intrusion et aux incidents",
+    "Examiner les nouvelles vulnérabilités des composants du périmètre"
+  ],
+  "scoringNote": "Score = exploitabilité × impact, ajusté par le coefficient de solidité des mesures. Les coefficients sont des valeurs par défaut de CYPHER-Risk : adaptez-les à votre pratique."
+}

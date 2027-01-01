@@ -2,7 +2,7 @@
 
 # Risk library and guided assistance
 
-G-Risk comes with a knowledge base of **162 risk scenarios** in **18 categories** and **129 treatment controls**. It is built from the practices that recognized standards and methods describe: ISO 31000, ISO/IEC 27001, 27002 and 27005, NIST SP 800-30 and the Cybersecurity Framework, EBIOS Risk Manager, MEHARI, OCTAVE, FAIR, COSO ERM, ISO 22301, ISO 45001, ISO 14001 and ISO 9001, among others. The texts are G-Risk's own wording; standards are cited by their identifiers only. Everything works offline and needs no AI.
+CYPHER-Risk comes with a knowledge base of **178 risk scenarios** in **18 categories** and **137 treatment controls**. It is built from the practices that recognized standards and methods describe: ISO 31000, ISO/IEC 27001, 27002 and 27005, NIST SP 800-30 and the Cybersecurity Framework, EBIOS Risk Manager, MEHARI, OCTAVE, FAIR, COSO ERM, ISO 22301, ISO 45001, ISO 14001 and ISO 9001, among others. The texts are CYPHER-Risk's own wording; standards are cited by their identifiers only. Everything works offline and needs no AI.
 
 The library helps at every step: identifying risks, writing them, rating them, choosing controls, following the actions and monitoring the register.
 
@@ -52,7 +52,7 @@ In a register, **✦ Identify risks** opens a workshop:
   - **Proposed controls** are ranked for this risk: the scenario's own controls first, then those used against similar risks, those common in the category, those that fit the decision and those specific to your sector. Each says why it is proposed.
   - **Add** turns a control into a treatment action. If no decision has been made yet, it is set from the controls' effect.
   - **Treatment actions** each have a title, owner, due date and status (planned, in progress, done, cancelled). Use **+ Own action** for actions that are not in the library.
-- **Residual risk.** **Estimate from the actions** lowers the inherent ratings by the effect of the planned actions: likelihood for preventive and deterrent controls, impact for detective, corrective and recovery ones. Cancelled actions are ignored. For FAIR, the ranges are scaled down. Always review the result.
+- **Residual risk.** **Estimate from the actions** lowers the inherent ratings as if the planned actions were in place and effective. Each action counts once: likelihood (or vulnerability, or control strength, where the methodology rates them) for preventive and deterrent controls; detection, where it is rated, for detective ones; impact for corrective and recovery ones. Insurance and other transfers lower only financial losses. Policies, training and detection count for half. Cancelled actions are ignored. It is a starting point: review each rating.
 
 ## 4. Follow the register
 

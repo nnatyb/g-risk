@@ -1,13 +1,14 @@
 // Validates a methodology document, whether built in, imported or composed from parts.
 // Errors make a methodology unusable; warnings are shown but don't block saving.
 
-import { FAIR_ROLES, SCORING_MODELS, sortedLevels } from './engine.js';
+import { FAIR_ROLES, LDA_ROLES, SCORING_MODELS, factorMax, sortedLevels } from './engine.js';
 import { makeT } from './i18n.js';
+import { isCurrency } from './money.js';
 
 const EN = makeT('en');
 
 export const FIELD_TYPES = ['text', 'textarea', 'select', 'number', 'date'];
-export const AGGREGATIONS = ['max', 'avg', 'weighted_sum'];
+export const AGGREGATIONS = ['max', 'min', 'avg', 'weighted_sum'];
 
 const isStr = (s) => typeof s === 'string' && s.trim().length > 0;
 
@@ -58,14 +59,19 @@ export function validateMethodology(doc, t = EN) {
       if (f.type === 'select' && !(Array.isArray(f.options) && f.options.length)) {
         err(`fields[${i}]`, t('Select field "{id}" needs options', { id: String(f.id) }));
       }
+      if (f.prompts !== undefined && !(Array.isArray(f.prompts) && f.type === 'select' && f.prompts.length === f.options?.length)) {
+        err(`fields[${i}]`, t('The checklist of "{id}" needs one question per option', { id: String(f.id) }));
+      }
     });
+    for (const f of fields) if (f.same !== undefined && !(f.same !== f.id && fields.some((x) => x.id === f.same && !x.same))) err('fields', t('Field "{id}" is linked to a field that does not exist or is itself linked', { id: String(f.id) }));
     dupes(fields.map((f) => f.id)).forEach((d) => err('fields', t('Duplicate field id "{id}"', { id: String(d) })));
   }
 
   // Factors
   const factors = Array.isArray(c.factors) ? c.factors : [];
   if (!Array.isArray(c.factors)) err('factors', t('factors must be a list'));
-  const scored = factors.filter((f) => f.inScore !== false);
+  const scored = factors.filter((f) => f.inScore !== false && f.effect !== 'modifier');
+  const modifiers = factors.filter((f) => f.inScore !== false && f.effect === 'modifier');
   if (!scored.length) err('factors', t('At least one factor must count towards the score'));
   dupes(factors.map((f) => f.id)).forEach((d) => err('factors', t('Duplicate factor id "{id}"', { id: String(d) })));
   factors.forEach((f, i) => {
@@ -96,6 +102,12 @@ export function validateMethodology(doc, t = EN) {
     }
   });
 
+  modifiers.forEach((f) => {
+    if (f.scale?.type !== 'ordinal' || (f.scale.levels ?? []).some((l) => !(l.multiplier > 0))) {
+      err('factors', t('Modifier "{id}" needs an ordinal scale with a positive multiplier on every level', { id: String(f.id) }));
+    }
+  });
+
   // Scoring
   const model = c.scoring?.model;
   if (!SCORING_MODELS[model]) err('scoring', t('Unknown scoring model "{model}"', { model: String(model) }));
@@ -108,7 +120,17 @@ export function validateMethodology(doc, t = EN) {
       if (!f) err('scoring', t('FAIR scoring needs a factor with role "{role}" ({description})', { role, description: t(FAIR_ROLES[role]) }));
       else if (f.scale?.type !== 'range') err('scoring', t('FAIR factor "{id}" must use a range scale', { id: String(f.id) }));
     }
+    if (modifiers.length) warn('factors', t('FAIR scoring ignores modifier factors'));
+    if (c.scoring.params?.currency !== undefined && !isCurrency(c.scoring.params.currency)) err('scoring', t('Choose a currency from the list'));
     if (basis !== 'currency') err('levels', t('FAIR scoring produces money amounts: risk levels must use the currency basis'));
+  } else if (model === 'lda') {
+    for (const role of Object.keys(LDA_ROLES)) {
+      const f = scored.find((x) => x.role === role);
+      if (!f) err('scoring', t('Loss distribution scoring needs a factor with role "{role}" ({description})', { role, description: t(LDA_ROLES[role]) }));
+      else if (f.scale?.type !== 'range') err('scoring', t('Loss distribution factor "{id}" must use a range scale', { id: String(f.id) }));
+    }
+    if (c.scoring.params?.currency !== undefined && !isCurrency(c.scoring.params.currency)) err('scoring', t('Choose a currency from the list'));
+    if (basis !== 'currency') err('levels', t('Loss distribution scoring produces money amounts: risk levels must use the currency basis'));
   } else if (model) {
     scored
       .filter((f) => f.scale?.type !== 'ordinal')
@@ -130,7 +152,11 @@ export function validateMethodology(doc, t = EN) {
     else if (!Array.isArray(matrix)) err('scoring', t('Matrix scoring needs params.matrix'));
     else {
       const rows = sortedLevels(lf.scale).length;
-      const cols = sortedLevels(imf.scale).length;
+      const ranges = c.scoring.params.columns;
+      if (ranges !== undefined && !(Array.isArray(ranges) && ranges[0] === 0 && ranges.every((x, i) => Number.isFinite(x) && (!i || x > ranges[i - 1])) && ranges.at(-1) < factorMax(imf))) {
+        err('scoring', t('The score ranges of the matrix (params.columns) must start at 0, rise, and stay under the highest impact score'));
+      }
+      const cols = Array.isArray(ranges) ? ranges.length : sortedLevels(imf.scale).length;
       if (matrix.length !== rows || matrix.some((r) => !Array.isArray(r) || r.length !== cols)) {
         err('scoring', t('The matrix must be {rows} × {cols} to match the likelihood and impact scales. Switch to "product" scoring or edit the matrix.', { rows, cols }));
       } else if (Array.isArray(bands)) {
@@ -163,7 +189,7 @@ export function validateMethodology(doc, t = EN) {
       warn('levels', t('Risk appetite refers to unknown level "{level}"', { level: c.levels.appetite }));
     }
     for (const r of c.levels.escalations ?? []) {
-      if (!factors.some((f) => f.id === r.factor) || !bands.some((b) => b.id === r.minBand)) {
+      if ([r, ...(r.and ?? [])].some((x) => !factors.some((f) => f.id === x.factor)) || !bands.some((b) => b.id === r.minBand)) {
         warn('levels', t('Escalation rule on "{factor}" → "{level}" refers to a missing factor or level and will be ignored', { factor: String(r.factor), level: String(r.minBand) }));
       }
     }

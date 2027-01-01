@@ -1,13 +1,14 @@
 // Asset registers: their assets and dependencies, import and export, and the risks linked to each asset.
 import crypto from 'node:crypto';
-import { cleanTech } from '../vulnservice.js';
 import { PLATFORMS } from '../../core/kb/weaknesses.js';
-import { HttpError, rawResponse as raw } from '../http.js';
+import { HttpError, rawResponse } from '../http.js';
 import { L, makeT, N_, localize } from '../../core/i18n.js';
 import { normalizeAssetConfig, DEFAULT_ASSET_CONFIG, ASSET_STATUSES, guessMapping, rowsToAssets, parseCsv, parseJsonAssets, tableToObjects } from '../../core/assets.js';
 import { currentResult, bandsOf } from '../../core/stats.js';
 import { readXlsx } from '../xlsx.js';
-import { assetRegisterView } from '../services.js';
+import { csvFile } from '../csv.js';
+import { assetRegisterView, cleanAsset } from '../services.js';
+import { APP_NAME } from '../../core/app.js';
 
 const MAX_IMPORT_ROWS = 5000;
 const str = (v, n) => String(v ?? '').trim().slice(0, n);
@@ -113,68 +114,17 @@ export function assetRoutes(router, ctx) {
   router.del('/api/asset-registers/:id', ({ params, auth }) => {
     const { reg } = access(auth, params.id, 'owner');
     store.deleteRegister(reg.id, auth.user.id);
+    store.deleteDemoSuppliers(reg.id);
     return { ok: true };
   });
 
   // ----- assets -----
-  function cleanAsset(b, existing, reg, config) {
-    const name = str(b.name ?? existing?.name, 200);
-    if (!name) throw new HttpError(400, 'An asset name is required');
-    const ref = str(b.ref ?? existing?.ref ?? '', 40);
-    if (ref) {
-      const clash = store.db.prepare('SELECT id FROM assets WHERE register_id = ? AND lower(ref) = lower(?) AND id != ?').get(reg.id, ref, existing?.id ?? '');
-      if (clash) throw new HttpError(400, L('Another asset already has the reference {ref}', { ref }));
-    }
-    const typeIn = b.type ?? existing?.type ?? '';
-    const type = config.types.some((x) => x.id === typeIn) ? typeIn : '';
-    const typeCategory = config.types.find((x) => x.id === type)?.category;
-    const category = ['primary', 'supporting'].includes(b.category) ? b.category : existing?.category ?? typeCategory ?? 'supporting';
-    const max = config.scale.length;
-    const valIn = b.valuation ?? existing?.valuation ?? {};
-    const valuation = {};
-    for (const c of config.criteria) {
-      const v = Math.round(Number(valIn[c.id]));
-      if (Number.isFinite(v) && v > 0) valuation[c.id] = Math.min(max, v);
-    }
-    const dataIn = b.data ?? existing?.data ?? {};
-    const data = {};
-    for (const f of config.fields) if (dataIn[f.id] !== undefined && dataIn[f.id] !== '') data[f.id] = str(dataIn[f.id], 2000);
-    const ownerId = b.owner_id !== undefined ? b.owner_id || null : existing?.owner_id ?? null;
-    const owner = ownerId ? store.getUser(ownerId) : null;
-    if (ownerId && !owner) throw new HttpError(400, 'Unknown asset owner');
-    let supportedBy;
-    if (Array.isArray(b.supported_by)) {
-      const ids = new Set(store.listAssets(reg.id).map((a) => a.id));
-      supportedBy = [...new Set(b.supported_by.map(String))].filter((id) => ids.has(id) && id !== existing?.id);
-    }
-    return {
-      id: existing?.id ?? crypto.randomUUID(),
-      register_id: reg.id,
-      ref,
-      name,
-      type,
-      category,
-      description: str(b.description ?? existing?.description, 10000),
-      owner_id: ownerId,
-      owner: owner?.display_name ?? str(b.owner ?? existing?.owner, 200),
-      custodian: str(b.custodian ?? existing?.custodian, 200),
-      location: str(b.location ?? existing?.location, 200),
-      classification: str(b.classification ?? existing?.classification, 60),
-      status: Object.hasOwn(ASSET_STATUSES, b.status) ? b.status : existing?.status ?? 'active',
-      tags: str(b.tags ?? existing?.tags, 300),
-      valuation,
-      data,
-      tech: cleanTech(b.tech, existing?.tech),
-      supported_by: supportedBy,
-    };
-  }
-
   const canEditAsset = (auth, role, asset) => iam.atLeast(role, 'editor') || (role === 'contributor' && [asset.owner_id, asset.created_by].includes(auth.user.id));
   const withComputed = (regId, id) => assetRegisterView(store, regId).assets.find((a) => a.id === id);
 
   router.post('/api/asset-registers/:id/assets', async ({ params, auth, body }) => {
     const { reg } = access(auth, params.id, 'contributor');
-    const a = cleanAsset(await body(), null, reg, normalizeAssetConfig(reg.config));
+    const a = cleanAsset(store, await body(), null, reg, normalizeAssetConfig(reg.config), { sees: ctx.visibility.seer(auth.user) });
     const saved = store.saveAsset(a, auth.user.id);
     publish(reg.id, { action: 'created', assetId: saved.id, by: auth.user.display_name, byId: auth.user.id });
     return withComputed(reg.id, saved.id);
@@ -197,7 +147,7 @@ export function assetRoutes(router, ctx) {
       const by = existing.updated_by ? store.getUser(existing.updated_by)?.display_name : null;
       throw new HttpError(409, by ? L('{name} saved this asset while you were editing it.', { name: by }) : L('Someone saved this asset while you were editing it.'), { current: withComputed(reg.id, existing.id) });
     }
-    const saved = store.saveAsset(cleanAsset(b, existing, reg, normalizeAssetConfig(reg.config)), auth.user.id);
+    const saved = store.saveAsset(cleanAsset(store, b, existing, reg, normalizeAssetConfig(reg.config), { sees: ctx.visibility.seer(auth.user) }), auth.user.id);
     publish(reg.id, { action: 'updated', assetId: saved.id, by: auth.user.display_name, byId: auth.user.id });
     return withComputed(reg.id, saved.id);
   });
@@ -238,7 +188,8 @@ export function assetRoutes(router, ctx) {
       return table;
     } catch (e) {
       if (e instanceof HttpError) throw e;
-      throw new HttpError(400, 'This file could not be read. Use a CSV file, an Excel workbook (.xlsx) or a G-Risk JSON export, with column names in the first row.');
+      if (e.code === 'ERR_BUFFER_TOO_LARGE') throw new HttpError(413, 'This file is too large once unpacked. Split it, or save it as CSV.');
+      throw new HttpError(400, 'This file could not be read. Use a CSV file, an Excel workbook (.xlsx) or a CYPHER-Risk JSON export, with column names in the first row.');
     }
   }
 
@@ -290,7 +241,7 @@ export function assetRoutes(router, ctx) {
         }
         let clean;
         try {
-          clean = cleanAsset(input, match ?? null, reg, config);
+          clean = cleanAsset(store, input, match ?? null, reg, config);
         } catch (e) {
           counts.problems.push({ row: a.row, message: localize(ctx.lang(req, auth), e.msg ?? e.message) });
           counts.skipped++;
@@ -327,7 +278,7 @@ export function assetRoutes(router, ctx) {
     if (format === 'json') {
       store.audit({ userId: auth.user.id, registerId: reg.id, entity: 'asset-register', entityId: reg.id, action: 'export', summary: 'json' });
       const assets = view.assets.map(({ inherited, ...a }) => ({ ...a, supported_by: a.supported_by.map((id) => byId.get(id)?.ref || byId.get(id)?.name) }));
-      return rawResponse(JSON.stringify({ generator: `G-Risk ${ctx.pkg.version}`, exportedAt: new Date().toISOString(), register: { id: reg.id, name: reg.name, description: reg.description, config: view.config }, assets }, null, 2), 'application/json', `${fileSafe(reg.name)}.json`);
+      return rawResponse(JSON.stringify({ generator: `${APP_NAME} ${ctx.pkg.version}`, exportedAt: new Date().toISOString(), register: { id: reg.id, name: reg.name, description: reg.description, config: view.config }, assets }, null, 2), 'application/json', { file: `${fileSafe(reg.name)}.json` });
     }
     const typeLabel = (id) => t(view.config.types.find((x) => x.id === id)?.label ?? id);
     const head = [t('Reference'), t('Name'), t('Type'), t('Primary or supporting'), t('Description'), t('Owner'), t('Custodian'), t('Location'), t('Classification'), t('Status'), t('Tags'), t('Platform (product family)'), t('Vendor'), t('Product'), t('Version'), t('CPE name'), ...view.config.criteria.map((c) => t(c.label)), t('Relies on (references or names)'), ...view.config.fields.map((f) => f.label)];
@@ -338,16 +289,10 @@ export function assetRoutes(router, ctx) {
       store.audit({ userId: auth.user.id, registerId: reg.id, entity: 'asset-register', entityId: reg.id, action: 'export', summary: 'csv' });
       rows = view.assets.map((a) => [a.ref, a.name, typeLabel(a.type), t(a.category === 'primary' ? 'Primary asset' : 'Supporting asset'), a.description, a.owner, a.custodian, a.location, a.classification, t(ASSET_STATUSES[a.status] ?? a.status), a.tags, PLATFORMS.find((p) => p.id === a.tech?.platform)?.label ?? '', a.tech?.vendor ?? '', a.tech?.product ?? '', a.tech?.version ?? '', a.tech?.cpe ?? '', ...view.config.criteria.map((c) => a.valuation[c.id] ?? ''), a.supported_by.map((id) => byId.get(id)?.ref || byId.get(id)?.name).join('; '), ...view.config.fields.map((f) => a.data[f.id] ?? '')]);
     }
-    const cell = (v) => {
-      const s = String(v ?? '');
-      const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s; // no formulas when opened in a spreadsheet
-      return /[",;\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
-    };
-    const csv = '﻿' + [head, ...rows].map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n';
-    return rawResponse(csv, 'text/csv; charset=utf-8', format === 'template' ? `${fileSafe(t('Asset register template'))}.csv` : `${fileSafe(reg.name)}.csv`);
+    const csv = csvFile([head, ...rows], t);
+    return rawResponse(csv, 'text/csv; charset=utf-8', { file: format === 'template' ? `${fileSafe(t('Asset register template'))}.csv` : `${fileSafe(reg.name)}.csv` });
   });
 
-  const rawResponse = (content, type, file) => raw(content, type, { file });
 }
 
 // The default settings with their labels in the reader's language.

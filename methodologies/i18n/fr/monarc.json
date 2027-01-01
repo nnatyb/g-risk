@@ -1,0 +1,207 @@
+{
+  "id": "monarc",
+  "name": "MONARC",
+  "summary": "La méthode européenne légère du centre national de compétences en cybersécurité du Luxembourg. L’impact est fixé une fois sur les actifs essentiels et hérité par tout ce qui les supporte ; chaque risque multiplie ensuite impact, menace et vulnérabilité. Les modèles se réutilisent d’une organisation à l’autre : les petites équipes obtiennent vite des résultats.",
+  "reference": "NC3 Luxembourg, guide méthodologique MONARC (Méthode optimisée d’analyse des risques), alignée sur l’ISO/IEC 27005",
+  "tags": [
+    "cyber",
+    "NC3 Luxembourg",
+    "par actifs",
+    "léger",
+    "qualitatif",
+    "Europe"
+  ],
+  "strengths": [
+    "Rapide à appliquer : l’impact est hérité au lieu d’être réévalué pour chaque actif",
+    "Sépare menace et vulnérabilité : on voit sur quoi agir",
+    "Suit l’ISO/IEC 27005 et soutient une démarche de certification"
+  ],
+  "limitations": [
+    "Couvre les risques de l’information de MONARC (impact × menace × vulnérabilité) ; ses risques opérationnels (impact × probabilité), traités à part, ne sont pas inclus",
+    "Qualitative : pas de chiffrage financier",
+    "La bibliothèque d’objets de MONARC reste dans l’outil MONARC ; ici, la bibliothèque et le registre d’actifs de CYPHER-Risk jouent ce rôle"
+  ],
+  "phases": {
+    "context_establishment": {
+      "name": "Établissement du contexte",
+      "description": "Périmètre, tendances et menaces, organisation de la gestion des risques, échelles et seuils d’acceptation."
+    },
+    "context_modeling": {
+      "name": "Modélisation du contexte",
+      "description": "Identifier les actifs primordiaux et les actifs de support qui les portent, et fixer les impacts qui en découlent."
+    },
+    "evaluation_treatment": {
+      "name": "Évaluation et traitement des risques",
+      "description": "Évaluer menaces et vulnérabilités, comparer aux seuils et planifier le traitement."
+    },
+    "implementation_monitoring": {
+      "name": "Mise en œuvre et surveillance",
+      "description": "Appliquer les recommandations, en garder l’historique et lancer l’itération suivante."
+    }
+  },
+  "fields": {
+    "primary_asset": {
+      "label": "Actif primordial",
+      "help": "Le service, le processus ou l’information qui donne son impact au risque."
+    },
+    "asset": {
+      "label": "Actif de support",
+      "help": "Le matériel, le logiciel, le site, le réseau ou les personnes exposés."
+    },
+    "description": {
+      "label": "Description du risque",
+      "help": ""
+    },
+    "threat": {
+      "label": "Menace",
+      "help": ""
+    },
+    "vulnerability": {
+      "label": "Vulnérabilité",
+      "help": "La faiblesse que cette menace exploiterait."
+    },
+    "existing_controls": {
+      "label": "Mesures existantes",
+      "help": "Les décrire factuellement : elles justifient le niveau de vulnérabilité."
+    },
+    "consequence": {
+      "label": "Conséquences",
+      "help": "Réputation, opérations, juridique, finances et effets sur les personnes."
+    },
+    "recommendation": {
+      "label": "Recommandation",
+      "help": ""
+    }
+  },
+  "factors": {
+    "impact": {
+      "label": "Impact",
+      "help": "Hérité de l’actif primordial. Pour chaque critère, retenir la pire conséquence. Le critère le plus élevé compte.",
+      "dimensions": {
+        "confidentiality": "Confidentialité",
+        "integrity": "Intégrité",
+        "availability": "Disponibilité"
+      },
+      "levels": {
+        "0": {
+          "label": "Aucun",
+          "description": "Aucune conséquence."
+        },
+        "1": {
+          "label": "Faible",
+          "description": "Conséquences mineures, absorbées sans difficulté."
+        },
+        "2": {
+          "label": "Modéré",
+          "description": "Conséquences notables ; certains objectifs sont retardés."
+        },
+        "3": {
+          "label": "Élevé",
+          "description": "Conséquences sérieuses pour l’activité, les partenaires ou les personnes."
+        },
+        "4": {
+          "label": "Critique",
+          "description": "L’organisation ou la sécurité des personnes est menacée."
+        }
+      }
+    },
+    "threat_probability": {
+      "label": "Menace",
+      "help": "La probabilité de la menace dans votre contexte, quelles que soient vos mesures.",
+      "levels": {
+        "0": {
+          "label": "Impossible",
+          "description": "Ne peut pas se produire dans ce contexte."
+        },
+        "1": {
+          "label": "Très improbable",
+          "description": "Ne s’est jamais produite et n’est pas attendue."
+        },
+        "2": {
+          "label": "Peu probable",
+          "description": "S’est produite ailleurs ; pourrait arriver ici."
+        },
+        "3": {
+          "label": "Probable",
+          "description": "Se produit de temps en temps dans des organisations comparables."
+        },
+        "4": {
+          "label": "Très probable",
+          "description": "Se produit régulièrement ou est en cours."
+        }
+      }
+    },
+    "vulnerability_level": {
+      "label": "Vulnérabilité",
+      "help": "L’exposition de l’actif de support, compte tenu des mesures en place. C’est le facteur sur lequel vous pouvez agir.",
+      "levels": {
+        "0": {
+          "label": "Nulle",
+          "description": "La faiblesse n’existe pas."
+        },
+        "1": {
+          "label": "Très faible",
+          "description": "Les meilleures pratiques sont appliquées, vérifiées et améliorées."
+        },
+        "2": {
+          "label": "Faible",
+          "description": "Des mesures efficaces sont en place."
+        },
+        "3": {
+          "label": "Moyenne",
+          "description": "Des mesures existent, mais incomplètes ou inégales."
+        },
+        "4": {
+          "label": "Élevée",
+          "description": "Peu de mesures, dépendant des personnes."
+        },
+        "5": {
+          "label": "Très élevée",
+          "description": "Aucune mesure, ou mesures connues comme inefficaces."
+        }
+      }
+    }
+  },
+  "levels": {
+    "note": "0–8 acceptable, 9–27 à examiner, 28–80 à traiter.",
+    "bands": {
+      "low": {
+        "label": "Faible",
+        "action": "Acceptable : aucune action nécessaire."
+      },
+      "medium": {
+        "label": "Moyen",
+        "action": "Traiter si l’effort est raisonnable ; sinon accepter avec une justification."
+      },
+      "high": {
+        "label": "Élevé",
+        "action": "Traiter en priorité."
+      }
+    }
+  },
+  "treatment": {
+    "modify": {
+      "label": "Modifier / réduire",
+      "description": "Mettre en place des mesures et réévaluer la vulnérabilité pour le risque résiduel."
+    },
+    "accept": {
+      "label": "Accepter",
+      "description": "Conserver le risque en l’état, sans autre action."
+    },
+    "share": {
+      "label": "Partager",
+      "description": "Assurance ou partenaire : réduit l’impact, pas la vulnérabilité."
+    },
+    "deny": {
+      "label": "Refuser",
+      "description": "Supprimer la cause, pour que le risque n’existe plus."
+    }
+  },
+  "monitoring": [
+    "Suivre le plan de mise en œuvre et consigner qui a fait quoi et quand",
+    "Une fois une recommandation appliquée, son risque résiduel devient le risque courant",
+    "Lancer une nouvelle itération lorsque le contexte, les menaces ou les actifs changent",
+    "Élargir ou approfondir le modèle à chaque itération"
+  ],
+  "scoringNote": "Risque = impact × menace × vulnérabilité, de 0 à 80. Les échelles et les seuils (8 et 27) sont ceux du modèle vierge de MONARC ; adaptez-les à votre contexte."
+}

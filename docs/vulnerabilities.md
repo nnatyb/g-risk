@@ -2,12 +2,12 @@
 
 # Weaknesses and vulnerabilities of assets
 
-G-Risk links what can go wrong with an asset to the risks that depend on it:
+CYPHER-Risk links what can go wrong with an asset to the risks that depend on it:
 
 - **Usual weaknesses.** A built-in catalog of the weaknesses common assets usually have: an operating system past end of support, default passwords on a printer, an exposed VPN appliance, a single power feed for a site, a supplier with no exit plan… Each weakness names the threats that exploit it and the controls that treat it.
-- **Known vulnerabilities.** CVEs and advisories that you import from public databases (CISA KEV, NVD, OSV) or from your scanner. G-Risk matches them to your assets by product and version.
+- **Known vulnerabilities.** CVEs and advisories that you import from public databases (CISA KEV, NVD, OSV) or from your scanner. CYPHER-Risk matches them to your assets by product and version.
 
-Everything stays on your server. G-Risk never downloads anything itself: you download the feeds and upload them.
+Everything stays on your server. CYPHER-Risk never downloads anything itself: you download the feeds and upload them.
 
 ## 1. Record what each asset is made of
 
@@ -20,7 +20,7 @@ In the asset register, open an asset and fill in **Technology**:
 | Version | `2.4.58` | Checking whether the version in use is affected |
 | CPE name | `cpe:2.3:a:apache:http_server:2.4.58:*:*:*:*:*:*:*` | The most precise matching |
 
-Only the platform is needed for the usual weaknesses. If nothing is recorded, G-Risk tries to guess the platform from the asset's name ("File server (Windows Server 2019)") and marks what it finds as *guessed*.
+Only the platform is needed for the usual weaknesses. If nothing is recorded, CYPHER-Risk tries to guess the platform from the asset's name ("File server (Windows Server 2019)") and marks what it finds as *guessed*.
 
 When importing an inventory, the columns *Platform*, *Vendor*, *Product*, *Version* and *CPE* are recognized. Exports include them.
 
@@ -68,7 +68,7 @@ Large files can be uploaded compressed (`.gz` or `.zip`, up to about 140 MB). Im
    - the version in use is affected;
    - or the product is recorded and the vulnerability is high, critical or exploited;
    - or the platform was only guessed but the vulnerability is exploited.
-3. The people concerned are alerted, in G-Risk and by email when it is set up:
+3. The people concerned are alerted, in CYPHER-Risk and by email when it is set up:
    - the risk owner;
    - the treatment owner;
    - the owners of the treatment actions;
@@ -87,7 +87,7 @@ Administrators set up the mail server in **Administration → Email notification
 - the server, port and connection security: STARTTLS, TLS or none;
 - an optional user name and password;
 - the sender address;
-- the address of G-Risk used in links.
+- the address of CYPHER-Risk used in links.
 
 **Send a test email** checks the settings before saving them. The password is stored on the server only and never shown again.
 

@@ -1,9 +1,9 @@
-// Bring-your-own AI. G-Risk never ships with an AI provider enabled.
+// Bring-your-own AI. CYPHER-Risk never ships with an AI provider enabled.
 // Supported:
 //   - "openai-compatible": any server speaking the /chat/completions protocol. Covers local runtimes
 //     (Ollama, LM Studio, llama.cpp server, vLLM, LocalAI) and hosted ones (OpenAI, Azure OpenAI,
 //     Mistral, Groq, OpenRouter, ...).
-//   - "anthropic": Claude through the Anthropic Messages API (raw HTTP, so G-Risk keeps zero dependencies).
+//   - "anthropic": Claude through the Anthropic Messages API (raw HTTP, so CYPHER-Risk keeps zero dependencies).
 // Every request is logged locally (without the API key) and can be previewed before sending.
 
 import { L, N_ } from '../core/i18n.js';
@@ -30,7 +30,7 @@ export function publicAiSettings(s) {
   return { ...rest, hasApiKey: Boolean(apiKey) };
 }
 
-const SYSTEM = `You are a risk management assistant inside G-Risk, an open-source risk management platform.
+const SYSTEM = `You are a risk management assistant inside CYPHER-Risk, an open-source risk management platform.
 You help practitioners identify, describe, assess and treat risks using the methodology they selected.
 Be specific, concrete and professional. Never invent facts about the organization beyond what is given.
 When asked for JSON, reply with JSON only: no prose, no code fences.`;
@@ -92,8 +92,19 @@ Cover: the overall risk posture, the most important risks and why, and recommend
     };
   },
 
+  translateRisk({ texts, language }) {
+    return {
+      json: true,
+      user: `Translate these texts of a risk register into ${language}. Use the vocabulary of risk management professionals. Keep names, references, figures and line breaks.
+
+${JSON.stringify(texts)}
+
+Reply with a JSON object with the same keys and the translated values.`,
+    };
+  },
+
   testConnection() {
-    return { json: false, user: 'Reply with exactly: G-Risk connection OK' };
+    return { json: false, user: 'Reply with exactly: CYPHER-Risk connection OK' };
   },
 };
 

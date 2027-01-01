@@ -7,6 +7,7 @@ import { parseCsv, tableToObjects } from '../core/assets.js';
 import { PLATFORMS, WEAKNESSES } from '../core/kb/weaknesses.js';
 import { unzip, readXlsx } from './xlsx.js';
 import { HttpError } from './http.js';
+import { APP_NAME } from '../core/app.js';
 
 export const WEAKNESS_STATUSES = ['new', 'confirmed', 'fixed', 'dismissed'];
 const MAX_VULNS_PER_ASSET = 300;
@@ -42,7 +43,7 @@ function readFeed(name, buf) {
   if (buf[0] === 0x1f && buf[1] === 0x8b) {
     buf = zlib.gunzipSync(buf, { maxOutputLength: 500_000_000 });
   } else if (buf[0] === 0x50 && buf[1] === 0x4b && !lower.endsWith('.xlsx')) {
-    const files = [...unzip(buf).entries()].filter(([n]) => /\.(json|csv)$/i.test(n));
+    const files = [...unzip(buf, { wanted: (n) => /\.(json|csv)$/i.test(n) }).entries()];
     if (!files.length) throw new HttpError(400, 'The archive holds no JSON or CSV file');
     // Several files (e.g. OSV per-package archives): read each and combine.
     const all = files.map(([n, b]) => readFeed(n, b));
@@ -55,7 +56,7 @@ function readFeed(name, buf) {
     return parseFeed(parseCsv(text));
   } catch (e) {
     if (e.message === 'no-id-column') throw new HttpError(400, 'This table has no column with the vulnerability identifiers (CVE, ID…)');
-    if (e.message === 'unknown-format' || e instanceof SyntaxError) throw new HttpError(400, 'This file is not a vulnerability feed G-Risk can read. Use a CISA KEV, NVD or OSV JSON file, or a CSV file with CVE and product columns.');
+    if (e.message === 'unknown-format' || e instanceof SyntaxError) throw new HttpError(400, 'This file is not a vulnerability feed CYPHER-Risk can read. Use a CISA KEV, NVD or OSV JSON file, or a CSV file with CVE and product columns.');
     throw e;
   } finally {
     text = null;
@@ -154,7 +155,7 @@ export class VulnService {
     // The import is not "someone's" action here: everybody concerned is told, including the importer.
     this.notifier.send(ids, { type: 'vulnerability', title, link: `#/registers/${reg.id}/risks/${risk.id}?weak=1`, actorId: null });
     this.store.audit({ userId: actor?.id ?? null, registerId: reg.id, entity: 'risk', entityId: risk.id, action: 'vulnerabilities', summary: `${risk.ref}: ${added.map((x) => x.m.vuln.id).join(', ').slice(0, 400)}` });
-    this.events.publish('risk', { registerId: reg.id, riskId: risk.id, action: 'updated', by: 'G-Risk', byId: null }, this.store.registerUserIds(reg.id));
+    this.events.publish('risk', { registerId: reg.id, riskId: risk.id, action: 'updated', by: APP_NAME, byId: null }, this.store.registerUserIds(reg.id));
     return ids.length + this.alertAssetOwners(added, outside, told);
   }
 

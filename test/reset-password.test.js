@@ -11,10 +11,10 @@ import { openDatabase, Store } from '../src/server/db.js';
 import { hashPassword, verifyPassword } from '../src/server/iam/crypto.js';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
-const run = (args, input = '') => spawnSync(process.execPath, ['scripts/reset-password.mjs', ...args], { cwd: ROOT, input, encoding: 'utf8', env: { ...process.env, GRISK_DATA: '' } });
+const run = (args, input = '') => spawnSync(process.execPath, ['scripts/reset-password.mjs', ...args], { cwd: ROOT, input, encoding: 'utf8', env: { ...process.env, CYPHER_RISK_DATA: '' } });
 
 test('console password reset keeps the data and replaces only the password', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'g-risk-reset-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cypher-risk-reset-'));
   try {
     const store = new Store(openDatabase(dir));
     const old = `Old-${crypto.randomUUID()}`;

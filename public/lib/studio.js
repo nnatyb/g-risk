@@ -11,7 +11,7 @@ import { state, onLive, avatar, userName } from './shell.js';
 import { sevTag } from './weak-ui.js';
 import { controlDetail } from './kb-ui.js';
 import { assess, sortedLevels } from '/core/engine.js';
-import { formatScore } from '/core/stats.js';
+import { formatScore, scoreBreakdown } from '/core/stats.js';
 import { actionFor, controlById, estimateResidual, strategyOfOption, CONTROL_TYPES, EFFORT } from '/core/kb/index.js';
 import { N_ } from '/core/i18n.js';
 import { buildGraph, connected, gaps, suggestRatings, rankControls, controlPackages, coverage, compareOptions, serves, sharedControls, selectedKeys, normalizeAnalysis, STAGES, STAGE_LABEL, STAGE_QUESTION, IMPACT_AREAS } from '/core/kb/analysis.js';
@@ -304,12 +304,12 @@ export async function openStudio(o) {
   function fillMissing() {
     for (const [k, v] of Object.entries(proposal().ratings)) if (!choices.rated.has(k)) choices.ratings[k] = structuredClone(v);
   }
-  const result = (inputs) => (Object.keys(inputs ?? {}).length ? assess(method, inputs, { seed: `${risk.id}:studio` }) : null);
-  const resultHtml = (r) => (r?.complete ? html`${chip(r.band)} <b>${formatScore(method, r, t)}</b>` : html`<span class="chip chip-empty">${t('Not assessed')}</span>`);
+  const result = (inputs) => (Object.keys(inputs ?? {}).length ? assess(method, inputs, { seed: risk.id }) : null);
+  const resultHtml = (r) => (r?.complete ? html`${chip(r.band)} <b>${formatScore(method, r, t)}</b>${r.modifiers?.length ? html` <span class="small muted">${scoreBreakdown(method, r, t)}</span>` : ''}` : html`<span class="chip chip-empty">${t('Not assessed')}</span>`);
   function drawStepAssess() {
     fillMissing();
     const p = proposal();
-    const pick = (name, f, value, sug) => html`<select name="${name}" ${canEdit ? '' : 'disabled'}><option value="">—</option>${sortedLevels(f.scale).map((l) => html`<option value="${l.value}" ${Number(value) === l.value ? 'selected' : ''}>${l.value} · ${l.label}${Number(sug) === l.value ? ` ★` : ''}</option>`)}</select>`;
+    const pick = (name, f, value, sug, label = f.label) => html`<select name="${name}" aria-label="${label}" ${canEdit ? '' : 'disabled'}><option value="">—</option>${sortedLevels(f.scale).map((l) => html`<option value="${l.value}" ${Number(value) === l.value ? 'selected' : ''}>${l.value} · ${l.label}${f.effect === 'modifier' ? ` (×${t.num(l.multiplier)})` : ''}${Number(sug) === l.value ? ` ★` : ''}</option>`)}</select>`;
     mount(body, html`<div class="st-assess"><form class="card" id="st-rate">
         <div class="card-head"><h2>${t('Inherent risk')}</h2>${Object.keys(p.ratings).length && canEdit ? html`<button type="button" class="btn btn-sm" data-use>${t('Use the proposed ratings ★')}</button>` : ''}</div>
         <p class="small muted">${t('Proposed from what you selected on the map. The star marks the proposal; you decide.')}</p>
@@ -318,7 +318,7 @@ export async function openStudio(o) {
           const s = p.ratings[f.id];
           const help = f.help ? html`<div class="help">${f.help}</div>` : '';
           if (f.scale.type === 'range') return html`<div class="factor"><h4>${f.label}</h4>${help}<div class="grid3">${[['min', t('Minimum')], ['likely', t('Most likely')], ['max', t('Maximum')]].map(([k, l]) => html`<label class="field"><span class="small">${l}</span><input type="number" step="any" min="0" name="${f.id}.${k}" value="${v?.[k] ?? ''}" ${canEdit ? '' : 'disabled'}></label>`)}</div></div>`;
-          if (f.dimensions?.length) return html`<div class="factor"><h4>${f.label}</h4>${help}${f.dimensions.map((d) => html`<div class="dim-row"><span class="small">${d.label}</span>${pick(`${f.id}.${d.id}`, f, v?.[d.id], s?.[d.id])}</div>`)}</div>`;
+          if (f.dimensions?.length) return html`<div class="factor"><h4>${f.label}</h4>${help}${f.dimensions.map((d) => html`<div class="dim-row"><span class="small">${d.label}</span>${pick(`${f.id}.${d.id}`, f, v?.[d.id], s?.[d.id], `${f.label}: ${d.label}`)}</div>`)}</div>`;
           return html`<div class="factor"><h4>${f.label}</h4>${help}${pick(f.id, f, v, s)}</div>`;
         })}</form>
       <aside class="st-aside"><div class="card"><h3>${t('Result')}</h3><div class="small muted">${t('In the risk today')}</div><div>${resultHtml(result(risk.inherent))}</div><div class="small muted" style="margin-top:8px">${t('With these ratings')}</div><div data-now></div></div>
@@ -348,7 +348,7 @@ export async function openStudio(o) {
   function drawStepTreat() {
     fillMissing();
     let ranked = rankedNow();
-    const cmp = compareOptions({ method, ranked, inherent: choices.ratings, t });
+    const cmp = compareOptions({ method, ranked, inherent: choices.ratings, t, seed: risk.id });
     if (!choices.option) choices.option = cmp.options.find((x) => x.recommended)?.option.id ?? '';
     ranked = rankedNow();
     if (!choices.controls) {
@@ -394,9 +394,10 @@ export async function openStudio(o) {
     const vulns = passive ? [] : graph.nodes.filter((n) => n.on && n.key.startsWith('vu:'));
     const plan = [...(risk.treatment?.actions ?? []).filter((a) => a.status !== 'cancelled' && !picked.includes(a.control)), ...picked.map((id) => actionFor(controlById.get(id), choices.option, t)), ...vulns.map(() => ({ status: 'planned', strategy: 'likelihood', type: 'corrective' }))];
     const avoid = strategyOfOption(choices.option) === 'avoid';
-    const after = Object.keys(choices.ratings).length ? (avoid ? compareOptions({ method, ranked, inherent: choices.ratings, t }).options.find((x) => x.option.id === choices.option)?.residual : result(estimateResidual(method, choices.ratings, plan))) : null;
+    const after = Object.keys(choices.ratings).length ? (avoid ? compareOptions({ method, ranked, inherent: choices.ratings, t, seed: risk.id }).options.find((x) => x.option.id === choices.option)?.residual : result(estimateResidual(method, choices.ratings, plan))) : null;
     mount(host, html`<div class="card"><h3>${t('Effect of the plan')}</h3>
         <div class="st-effect"><div><div class="small muted">${t('Inherent')}</div>${resultHtml(result(choices.ratings))}</div><span aria-hidden="true">→</span><div><div class="small muted">${t('Estimated after treatment')}</div>${resultHtml(after)}</div></div>
+        <p class="help">${t('If the actions are in place and effective.')}</p>
         ${cov.total && !passive ? html`<div class="small" style="margin-top:12px">${t('{n} of {total} selected items covered', { n: cov.covered, total: cov.total })}</div><div class="progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><div style="width:${pct}%"></div></div>
           ${cov.missing.length ? html`<div class="small muted">${t('Not covered: {items}', { items: cov.missing.slice(0, 4).map((k) => nodeOf(k)?.label).join(', ') })}</div>` : ''}` : ''}</div>
       <div class="card"><h3>${t('Plan')}</h3>

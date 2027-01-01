@@ -1,20 +1,31 @@
 #!/bin/sh
-# G-Risk launcher for macOS and Linux. Run ./start.sh (or double-click start.command on a Mac).
+# CYPHER-Risk launcher for macOS and Linux. Run ./start.sh (or double-click start.command on a Mac).
 cd "$(dirname "$0")" || exit 1
 
-if ! command -v node >/dev/null 2>&1; then
+# The downloads for one system contain Node.js; otherwise it must be installed.
+NODE=node
+[ -x ./runtime/node ] && NODE=./runtime/node
+
+if ! command -v "$NODE" >/dev/null 2>&1; then
   echo ""
-  echo "  G-Risk needs Node.js 22.13 or newer, which is not installed."
+  echo "  CYPHER-Risk needs Node.js 22.13 or newer, which is not installed."
   echo "  Install the LTS version from https://nodejs.org (or your package manager), then run ./start.sh again."
   echo ""
   exit 1
 fi
 
-PORT="${GRISK_PORT:-4380}"
-URL="http://localhost:$PORT"
+if ! REASON=$("$NODE" -p 1 2>&1 >/dev/null); then
+  echo ""
+  echo "  This system cannot run CYPHER-Risk: $REASON"
+  echo "  If a library is missing, install it (on most Linux systems: libatomic), then run ./start.sh again."
+  echo ""
+  exit 1
+fi
+
+URL=$("$NODE" --env-file-if-exists=cypher-risk.env scripts/address.mjs)
 ( sleep 2
   if command -v open >/dev/null 2>&1; then open "$URL"
   elif command -v xdg-open >/dev/null 2>&1; then xdg-open "$URL" >/dev/null 2>&1
   fi ) &
 
-exec node --env-file-if-exists=g-risk.env server.js
+exec "$NODE" --env-file-if-exists=cypher-risk.env server.js

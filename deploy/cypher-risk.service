@@ -1,0 +1,39 @@
+# systemd unit for a shared CYPHER-Risk server on Linux.
+# deploy/install-linux.sh installs it for you, with your folder and Node.js path filled in:
+#   sudo sh deploy/install-linux.sh
+# Messages: journalctl -u cypher-risk -f
+[Unit]
+Description=CYPHER-Risk risk management platform
+After=network-online.target
+Wants=network-online.target
+# Tried again until it works: a full disk or a taken port often goes away by itself.
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=cypher-risk
+Group=cypher-risk
+WorkingDirectory=/opt/cypher-risk
+ExecStart=/usr/bin/env node --env-file-if-exists=cypher-risk.env server.js
+Restart=on-failure
+RestartSec=10
+# From 10 seconds to a minute (systemd 254 and later; earlier ones ignore these two lines).
+RestartSteps=5
+RestartMaxDelaySec=60
+# Causes that trying again cannot cure (see src/server/startup.js).
+RestartPreventExitStatus=72 74 75 78 81 82 83 84
+
+# Hardening: CYPHER-Risk only needs to write its data folder.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/opt/cypher-risk/data
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+# Lets CYPHER-Risk listen on a port below 1024, such as 443 (the install script turns it on when needed).
+# AmbientCapabilities=CAP_NET_BIND_SERVICE
+
+[Install]
+WantedBy=multi-user.target

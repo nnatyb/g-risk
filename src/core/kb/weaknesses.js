@@ -1,6 +1,6 @@
 // Knowledge base: conventional weaknesses (vulnerabilities) of common assets.
 //
-// When an asset is linked to a risk, G-Risk proposes the weaknesses that typically exist for that kind of asset,
+// When an asset is linked to a risk, CYPHER-Risk proposes the weaknesses that typically exist for that kind of asset,
 // with the threats that exploit them (THREATS ids from ../assets.js) and the controls that treat them (CONTROLS ids
 // from ./controls.js). This is generic knowledge, not product-version data: CVEs come from imported feeds.
 //
@@ -2755,3 +2755,12 @@ export const WEAKNESSES = [
     refs: ['CIS 5'],
   },
 ];
+
+export const weaknessById = new Map(WEAKNESSES.map((w) => [w.id, w]));
+/** Adds the weakness of a library pack; false when its id is taken. */
+export function addWeakness(w) {
+  if (weaknessById.has(w.id)) return false;
+  WEAKNESSES.push(w);
+  weaknessById.set(w.id, w);
+  return true;
+}

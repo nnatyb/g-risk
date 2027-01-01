@@ -1,17 +1,15 @@
 // French translations: shell. Keys are the exact English texts used in the code.
 export default {
   // Boot, sign-in, setup
-  'G-Risk cannot be reached': 'G-Risk est injoignable',
+  'CYPHER-Risk cannot be reached': 'CYPHER-Risk est injoignable',
   'Try again': 'Réessayer',
-  'Risk management · G-Risk': 'Gestion des risques · G-Risk',
-  'Open-source risk management': 'Gestion des risques open source',
   'Sign in': 'Se connecter',
   or: 'ou',
   Username: "Nom d'utilisateur",
   Password: 'Mot de passe',
   Directory: 'Annuaire',
   Automatic: 'Automatique',
-  'Use your {directory} account or a local G-Risk account.': 'Utilisez votre compte {directory} ou un compte G-Risk local.',
+  'Use your {directory} account or a local CYPHER-Risk account.': 'Utilisez votre compte {directory} ou un compte CYPHER-Risk local.',
   'Use your {directory} account.': 'Utilisez votre compte {directory}.',
   'No sign-in method is enabled. Ask your administrator.': "Aucune méthode de connexion n'est activée. Contactez votre administrateur.",
   'Two-factor verification': 'Vérification à deux facteurs',
@@ -19,7 +17,7 @@ export default {
   Code: 'Code',
   Verify: 'Vérifier',
   'Use a different account': 'Utiliser un autre compte',
-  'Welcome to G-Risk': 'Bienvenue dans G-Risk',
+  'Welcome to CYPHER-Risk': 'Bienvenue dans CYPHER-Risk',
   "Create the administrator account. You can add colleagues, groups and your organization's sign-in (Active Directory, LDAP, Microsoft 365, ADFS, Keycloak…) afterwards.":
     "Créez le compte administrateur. Vous pourrez ajouter ensuite vos collègues, des groupes et la connexion de votre organisation (Active Directory, LDAP, Microsoft 365, ADFS, Keycloak…).",
   'Organization name': "Nom de l'organisation",
@@ -41,7 +39,6 @@ export default {
   'Save your changes first, then switch language.': "Enregistrez d'abord vos modifications, puis changez de langue.",
 
   // Sidebar and top bar
-  'Risk management': 'Gestion des risques',
   Workspace: 'Espace de travail',
   Home: 'Accueil',
   'Risk registers': 'Registres des risques',
@@ -56,7 +53,7 @@ export default {
   Branding: 'Charte graphique',
   'AI assistant': 'Assistant IA',
   'System & requirements': 'Système et prérequis',
-  'G-Risk · open source (GPL-3.0)': 'G-Risk · open source (GPL-3.0)',
+  'CYPHER-Risk · open source (GPL-3.0)': 'CYPHER-Risk · open source (GPL-3.0)',
   'Runs on your own server': 'Fonctionne sur votre propre serveur',
   Menu: 'Menu',
   Notifications: 'Notifications',
@@ -195,7 +192,9 @@ export default {
     "Désactiver l'authentification à deux facteurs ? Votre compte ne sera plus protégé que par votre mot de passe.",
   'Two-factor authentication is off': "L'authentification à deux facteurs est désactivée",
   'Other sessions signed out': 'Autres sessions déconnectées',
+  'CYPHER-Risk cannot be reached. Check that it is running, then try again.': 'CYPHER-Risk est injoignable. Vérifiez qu’il fonctionne, puis réessayez.',
+  'The connection was lost. Check whether your change was saved before trying again.': 'La connexion a été perdue. Vérifiez si votre modification a été enregistrée avant de réessayer.',
   'Setup code': "Code d'installation",
-  'This server is shared, so only the person who installed it can create the administrator. The code is shown in the window where G-Risk started, in its log file, and in setup-code.txt in the data folder.':
-    "Ce serveur est partagé : seule la personne qui l'a installé peut créer l'administrateur. Le code est affiché dans la fenêtre où G-Risk a démarré, dans son fichier journal et dans setup-code.txt dans le dossier de données.",
+  'This server is shared, so only the person who installed it can create the administrator. The code is shown in the window where CYPHER-Risk started, in its log file, and in setup-code.txt in the data folder.':
+    "Ce serveur est partagé : seule la personne qui l'a installé peut créer l'administrateur. Le code est affiché dans la fenêtre où CYPHER-Risk a démarré, dans son fichier journal et dans setup-code.txt dans le dossier de données.",
 };

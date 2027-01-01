@@ -2,7 +2,7 @@
   "id": "fmea",
   "name": "AMDEC (Analyse des modes de défaillance, de leurs effets et de leur criticité)",
   "summary": "Analyse ascendante de la manière dont des produits ou des processus peuvent défaillir. Chaque mode de défaillance est coté en gravité, occurrence et détection ; leur produit donne l'indice de priorité du risque (IPR).",
-  "reference": "IEC 60812:2018 Analyse des modes de défaillance et de leurs effets ; AIAG-VDA FMEA Handbook (2019)",
+  "reference": "IEC 60812:2018 Analyse des modes de défaillance et de leurs effets",
   "tags": [
     "ingénierie",
     "produit",
@@ -17,8 +17,8 @@
     "Pratique standard dans la fabrication, l'automobile et les dispositifs médicaux"
   ],
   "limitations": [
-    "L'IPR multiplie des échelles ordinales : des IPR identiques peuvent masquer des risques très différents (la règle d'escalade de la gravité y remédie en partie)",
-    "L'AIAG-VDA 2019 privilégie les tables de priorité d'action plutôt que l'IPR"
+    "L'IPR multiplie des échelles ordinales : des IPR identiques peuvent masquer des risques très différents (les règles de gravité y remédient en partie)",
+    "Le manuel AMDEC AIAG & VDA (2019) a remplacé l'IPR par des tables de priorité d'action, qui ne sont pas incluses ici"
   ],
   "phases": {
     "plan": {
@@ -221,22 +221,22 @@
     }
   },
   "levels": {
-    "note": "IPR = S × O × D (max. 1000). Seuils : 100, 200, 400. Une gravité de 9–10 est toujours au moins Élevée.",
+    "note": "IPR = S × O × D (max. 1000). Les tables de cotation et les seuils de 100, 200 et 400 sont des valeurs par défaut de CYPHER-Risk : l'IEC 60812 demande de définir les vôtres. Une gravité de 9–10 est au moins Moyenne dès une occurrence de 2, et au moins Élevée à partir de 4.",
     "bands": {
       "low": {
-        "label": "Faible (IPR < 100)",
+        "label": "Faible",
         "action": "Aucune action requise."
       },
       "medium": {
-        "label": "Moyen (IPR 100–199)",
+        "label": "Moyen",
         "action": "Action recommandée."
       },
       "high": {
-        "label": "Élevé (IPR 200–399)",
+        "label": "Élevé",
         "action": "Action requise."
       },
       "critical": {
-        "label": "Critique (IPR ≥ 400)",
+        "label": "Critique",
         "action": "Arrêter et corriger avant la mise en production."
       }
     }

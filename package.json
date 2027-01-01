@@ -1,6 +1,6 @@
 {
-  "name": "g-risk",
-  "version": "0.1.1",
+  "name": "cypher-risk",
+  "version": "0.2.0",
   "description": "Open-source, local-first risk management platform: choose a methodology (FAIR, EBIOS RM, ISO 27005, OCTAVE, MEHARI, ...) or compose your own.",
   "license": "GPL-3.0-or-later",
   "type": "module",
@@ -9,9 +9,10 @@
     "node": ">=22.13.0"
   },
   "scripts": {
-    "start": "node --env-file-if-exists=g-risk.env server.js",
+    "start": "node --env-file-if-exists=cypher-risk.env server.js",
     "setup": "node scripts/setup.mjs",
     "check": "node scripts/setup.mjs --check",
-    "test": "node --test \"test/*.test.js\""
+    "validate": "node scripts/validate.mjs",
+    "test": "node --test --test-timeout=300000 \"test/*.test.js\""
   }
 }

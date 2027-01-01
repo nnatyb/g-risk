@@ -36,7 +36,16 @@ export function html(strings, ...vals) {
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
+// The page area stays in place from one page to the next: what listens on it goes away with the page it was for.
+// Other elements are redrawn under their listeners.
+const PAGE = 'view';
+let page = new AbortController();
+
 export function mount(el, content) {
+  if (el.id === PAGE) {
+    page.abort();
+    page = new AbortController();
+  }
   el.innerHTML = fmt(content);
   return el;
 }
@@ -46,7 +55,7 @@ export function on(root, type, selector, handler) {
   root.addEventListener(type, (e) => {
     const el = e.target.closest(selector);
     if (el && root.contains(el)) handler(e, el);
-  });
+  }, root.id === PAGE ? { signal: page.signal } : undefined);
 }
 
 export function textOn(hex) {
@@ -78,8 +87,15 @@ export function toast(message, kind = 'ok') {
 }
 
 // ---------- modal ----------
+/**
+ * A dialog. Resolves with the chosen action's value, or null when closed. While it is open the page behind is
+ * inert, so the keyboard stays in the dialog; afterwards the focus goes back where it was. An action that is
+ * still running ignores further clicks, and closing after something was typed asks first.
+ */
 export function modal({ title, body, actions = [], wide = false, onMount }) {
   return new Promise((resolve) => {
+    const before = document.activeElement;
+    const behind = [...document.body.children].filter((el) => !el.inert && el.id !== 'toasts' && !['SCRIPT', 'STYLE'].includes(el.tagName));
     const back = document.createElement('div');
     back.className = 'modal-back';
     back.innerHTML = fmt(html`
@@ -88,20 +104,44 @@ export function modal({ title, body, actions = [], wide = false, onMount }) {
         <div class="modal-body">${body}</div>
         ${actions.length ? html`<footer class="modal-foot">${actions.map((a, i) => html`<button class="btn ${a.kind ?? ''}" data-i="${i}">${a.label}</button>`)}</footer>` : ''}
       </div>`);
+    let typed = false;
+    let busy = false;
     const close = (v) => {
+      if (!back.isConnected) return;
       back.remove();
       document.removeEventListener('keydown', key);
+      for (const el of behind) el.inert = false;
+      if (before?.isConnected) before.focus?.({ preventScroll: true });
       resolve(v);
     };
-    const key = (e) => e.key === 'Escape' && close(null);
+    const dismiss = async () => {
+      if (!typed || (await confirmBox(t('Close without saving? What you entered here will be lost.'), { okLabel: t('Close without saving'), danger: true }))) close(null);
+    };
+    const key = (e) => {
+      if (e.key !== 'Escape' || $$('.modal-back').at(-1) !== back) return;
+      e.stopImmediatePropagation(); // one key press closes one dialog
+      dismiss();
+    };
     document.addEventListener('keydown', key);
-    back.addEventListener('mousedown', (e) => e.target === back && close(null));
-    on(back, 'click', '[data-close]', () => close(null));
+    for (const type of ['input', 'change']) back.addEventListener(type, (e) => (typed ||= e.target.type !== 'search'));
+    back.addEventListener('mousedown', (e) => e.target === back && dismiss());
+    on(back, 'click', '[data-close]', dismiss);
     on(back, 'click', '[data-i]', async (e, b) => {
-      const a = actions[Number(b.dataset.i)];
-      const v = a.value ? await a.value(back) : a.label;
-      if (v !== false) close(v);
+      if (busy) return;
+      busy = true;
+      b.setAttribute('aria-busy', 'true');
+      try {
+        const a = actions[Number(b.dataset.i)];
+        const v = a.value ? await a.value(back) : a.label;
+        if (v !== false) close(v);
+      } catch (x) {
+        toast(x.message, 'error');
+      } finally {
+        busy = false;
+        b.removeAttribute('aria-busy');
+      }
     });
+    for (const el of behind) el.inert = true;
     document.body.append(back);
     onMount?.(back, close);
     ($('input,select,textarea,button.primary', back) ?? $('button', back))?.focus();

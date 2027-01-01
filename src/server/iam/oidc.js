@@ -125,14 +125,16 @@ function sweep() {
   for (const [k, v] of flows) if (v.at < cutoff) flows.delete(k);
 }
 
-export async function startLogin(provider, redirectUri, returnTo = '/') {
+/** `browser` is a random value kept in a cookie: only the browser that starts a sign-in can finish it. */
+export async function startLogin(provider, redirectUri, returnTo = '/', browser = '') {
   sweep();
   const cfg = provider.config;
   const meta = await discover(cfg.issuer);
   const state = newToken();
   const nonce = newToken();
   const verifier = newToken();
-  flows.set(state, { providerId: provider.id, nonce, verifier, returnTo, at: Date.now() });
+  flows.set(state, { providerId: provider.id, nonce, verifier, returnTo, browser: sha256b64url(browser), at: Date.now() });
+  if (flows.size > 5000) flows.delete(flows.keys().next().value);
   const url = new URL(meta.authorization_endpoint);
   url.search = new URLSearchParams({
     response_type: 'code',
@@ -149,11 +151,12 @@ export async function startLogin(provider, redirectUri, returnTo = '/') {
   return url.toString();
 }
 
-export function takeFlow(state) {
+export function takeFlow(state, browser = '') {
   sweep();
   const f = flows.get(state);
+  if (!f || f.browser !== sha256b64url(browser)) return null;
   flows.delete(state);
-  return f ?? null;
+  return f;
 }
 
 export async function finishLogin(provider, flow, code, redirectUri) {
@@ -179,6 +182,7 @@ export async function finishLogin(provider, flow, code, redirectUri) {
     externalId: `${claims.iss}|${claims.oid ?? claims.sub}`,
     username,
     email: String(pick('email') ?? (username.includes('@') ? username : '')),
+    emailVerified: claims.email_verified === true || claims.email_verified === 'true',
     displayName: String(pick('name') ?? username),
     groups: groups.map(String),
     groupsOverage: Boolean(claims._claim_names?.groups),

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=CYPHER-Risk
+GenericName=Risk management
+GenericName[fr]=Gestion des risques
+Comment=Open CYPHER-Risk in your browser
+Comment[fr]=Ouvrir CYPHER-Risk dans le navigateur
+Exec=/usr/bin/cypher-risk open
+Icon=cypher-risk
+Terminal=false
+Categories=Office;
+Keywords=risk;security;compliance;risque;sécurité;conformité;

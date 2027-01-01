@@ -6,6 +6,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { freePort } from './helpers/port.js';
 import { assess } from '../src/core/engine.js';
 import { bandsOf } from '../src/core/stats.js';
 import fr from '../src/core/locales/fr.js';
@@ -143,14 +144,14 @@ test('dashboard: layouts are cleaned, rows grouped and cross-filtered', () => {
 });
 
 // ---------- API ----------
-const PORT = 6700 + Math.floor(Math.random() * 300);
+const PORT = await freePort();
 const BASE = `http://127.0.0.1:${PORT}`;
-const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'g-risk-studio-'));
+const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cypher-risk-studio-'));
 let proc;
 class Client {
   cookie = '';
   async req(method, url, body) {
-    const res = await fetch(BASE + url, { method, headers: { 'content-type': 'application/json', 'x-grisk': '1', cookie: this.cookie }, body: body === undefined ? undefined : JSON.stringify(body) });
+    const res = await fetch(BASE + url, { method, headers: { 'content-type': 'application/json', 'x-cypher-risk': '1', cookie: this.cookie }, body: body === undefined ? undefined : JSON.stringify(body) });
     const set = res.headers.get('set-cookie');
     if (set) this.cookie = set.split(';')[0];
     const text = await res.text();
@@ -166,7 +167,7 @@ class Client {
   del = (u) => this.req('DELETE', u);
 }
 before(async () => {
-  proc = spawn(process.execPath, ['server.js'], { cwd: ROOT, env: { ...process.env, GRISK_PORT: String(PORT), GRISK_DATA: dataDir, GRISK_LOG: '' }, stdio: ['ignore', 'pipe', 'pipe'] });
+  proc = spawn(process.execPath, ['server.js'], { cwd: ROOT, env: { ...process.env, CYPHER_RISK_PORT: String(PORT), CYPHER_RISK_DATA: dataDir, CYPHER_RISK_LOG: '' }, stdio: ['ignore', 'pipe', 'pipe'] });
   let err = '';
   proc.stderr.on('data', (d) => (err += d));
   for (let i = 0; i < 100; i++) {

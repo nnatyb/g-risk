@@ -1,0 +1,112 @@
+# Builds the installers and tries them on real Windows, Linux and Mac computers: install, use, update, failed update,
+# repair, removal. It publishes nothing: the files are kept with the run for 14 days.
+# Start it by hand (Actions, Installers, Run workflow). It also runs when a change touches the installers.
+name: Installers
+on:
+  workflow_dispatch:
+  workflow_call: # from release.yml
+  pull_request:
+    paths: ['packaging/**', 'scripts/manage.mjs', 'scripts/setup.mjs', 'src/server/*.js', '.github/workflows/installers.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: installers-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, arch: x64 }
+          - { os: windows-11-arm, arch: arm64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 26 }
+      - name: Build
+        run: node packaging/build.mjs windows --arch ${{ matrix.arch }}
+      - name: Build a later version and one that cannot start
+        shell: bash
+        run: |
+          CYPHER_RISK_BUILD_VERSION=90.0.0 node packaging/build.mjs windows --arch ${{ matrix.arch }} --out build/next
+          CYPHER_RISK_BUILD_VERSION=91.0.0 CYPHER_RISK_BUILD_BROKEN=1 node packaging/build.mjs windows --arch ${{ matrix.arch }} --out build/broken
+      - name: Try the real setup on this computer
+        run: node packaging/test/real.mjs
+      - uses: actions/upload-artifact@v7
+        with: { name: 'windows-${{ matrix.arch }}', path: dist/installers/, retention-days: 14 }
+
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, arch: x64 }
+          - { os: ubuntu-24.04-arm, arch: arm64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 26 }
+      - name: Build
+        run: |
+          node packaging/build.mjs linux --arch ${{ matrix.arch }}
+          CYPHER_RISK_BUILD_VERSION=90.0.0 node packaging/build.mjs linux --arch ${{ matrix.arch }} --out build/next
+          CYPHER_RISK_BUILD_VERSION=91.0.0 CYPHER_RISK_BUILD_BROKEN=1 node packaging/build.mjs linux --arch ${{ matrix.arch }} --out build/broken
+      - name: Try the .deb on this computer
+        run: sudo env "PATH=$PATH" GITHUB_ACTIONS=true node packaging/test/real.mjs
+      - name: Try the .rpm, with its dependencies, on Fedora and Rocky Linux
+        run: |
+          for image in fedora:latest rockylinux:9; do
+            docker run --rm -v "$PWD/dist/installers:/in:ro" "$image" sh -ec '
+              dnf -y install /in/*.rpm
+              cypher-risk run & i=0
+              until curl -sf http://localhost:4380/api/health; do i=$((i+1)); [ $i -lt 60 ]; sleep 1; done
+              dnf -y remove cypher-risk; [ ! -e /usr/lib/cypher-risk/app ]'
+          done
+      - uses: actions/upload-artifact@v7
+        with: { name: 'linux-${{ matrix.arch }}', path: dist/installers/, retention-days: 14 }
+
+  # One package for every Mac: made once, then the same file is tried on an Apple chip and on an Intel processor.
+  mac-build:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 26 }
+      - name: Build
+        run: |
+          node packaging/build.mjs mac
+          node packaging/build.mjs mac-portable
+          CYPHER_RISK_BUILD_VERSION=90.0.0 node packaging/build.mjs mac --out build/next
+          CYPHER_RISK_BUILD_VERSION=91.0.0 CYPHER_RISK_BUILD_BROKEN=1 node packaging/build.mjs mac --out build/broken
+      - uses: actions/upload-artifact@v7
+        with: { name: mac-all, path: dist/installers/, retention-days: 14 }
+      - uses: actions/upload-artifact@v7
+        with: { name: for-tests-only, path: build/*/*.pkg, retention-days: 1 }
+
+  mac:
+    needs: mac-build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 26 }
+      - uses: actions/download-artifact@v7
+        with: { name: mac-all, path: dist/installers }
+      - uses: actions/download-artifact@v7
+        with: { name: for-tests-only, path: build }
+      - name: Try the .pkg on this computer
+        run: sudo env "PATH=$PATH" GITHUB_ACTIONS=true node packaging/test/real.mjs

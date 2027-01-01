@@ -2,6 +2,7 @@
 import { api } from '../lib/api.js';
 import { html, raw, esc, mount, $, toast, confirmBox } from '../lib/dom.js';
 import { state, setCrumbs, avatar } from '../lib/shell.js';
+import { tokensCard } from './api.js';
 import { t } from '../lib/i18n.js';
 
 export function passwordBox(host, onDone) {
@@ -91,7 +92,7 @@ export async function renderAccount(view) {
           ${me.mailEnabled
             ? html`<label class="check"><input type="checkbox" id="notify-email" ${u.notifyEmail ? 'checked' : ''} ${u.email ? '' : 'disabled'}> ${t('Also send my notifications to my email address')}</label>
               <p class="help">${u.email ? t('Sent to {email}.', { email: u.email }) : t('Add an email address to your profile to receive emails.')}</p>`
-            : html`<p class="muted small">${t('Your organization has not set up email yet: notifications appear in G-Risk only.')}</p>`}
+            : html`<p class="muted small">${t('Your organization has not set up email yet: notifications appear in CYPHER-Risk only.')}</p>`}
         </div>
         <div class="card">
           <h2>${t('Sessions')}</h2>
@@ -99,7 +100,9 @@ export async function renderAccount(view) {
           <button class="btn" id="logout-all">${t('Sign out all other sessions')}</button>
         </div>
       </div>
-    </div>`);
+    </div>
+    <div class="card" id="tokens"></div>`);
+  tokensCard($('#tokens'));
   if (local) passwordBox($('#pw'));
   $('#notify-email')?.addEventListener('change', async (e) => {
     try {

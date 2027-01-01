@@ -548,7 +548,7 @@ export const CONTROLS = [
     effort: 1,
     domains: [],
     evidence: N_('MFA configuration and coverage report by system and user population, with documented exceptions.'),
-    refs: ['ISO/IEC 27001 A.8.5', 'NIST CSF PR.AA', 'CIS 6', 'PCI DSS v4.0 Req. 8.4'],
+    refs: ['ISO/IEC 27001 A.8.5', 'NIST CSF PR.AA', 'CIS 6', 'PCI DSS v4.0.1 Req. 8.4'],
   },
   {
     id: 'iam-least-privilege',
@@ -1050,7 +1050,7 @@ export const CONTROLS = [
     effort: 2,
     domains: [],
     evidence: N_('Incident response plan, playbooks, exercise reports and post-incident reviews.'),
-    refs: ['ISO/IEC 27001 A.5.24', 'ISO/IEC 27001 A.5.26', 'NIST CSF RS.MA', 'CIS 17', 'PCI DSS v4.0 Req. 12.10'],
+    refs: ['ISO/IEC 27001 A.5.24', 'ISO/IEC 27001 A.5.26', 'NIST CSF RS.MA', 'CIS 17', 'PCI DSS v4.0.1 Req. 12.10'],
   },
   {
     id: 'res-crisis-mgmt',

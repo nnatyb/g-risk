@@ -9,6 +9,7 @@ import os from 'node:os';
 import net from 'node:net';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import { freePort } from './helpers/port.js';
 import { parseFeed, matchAsset, compareVersions, versionAffected, parseCpe, worthAlerting, weaknessesFor, guessPlatform, combine } from '../src/core/vulns.js';
 import { PLATFORMS, PLATFORM_FAMILIES, WEAKNESSES } from '../src/core/kb/weaknesses.js';
 import { THREATS, DEFAULT_ASSET_CONFIG } from '../src/core/assets.js';
@@ -101,14 +102,14 @@ test('weakness catalog: valid references, translated, coverage of every asset ty
 });
 
 // ---------- API ----------
-const PORT = 6200 + Math.floor(Math.random() * 400);
+const PORT = await freePort();
 const BASE = `http://127.0.0.1:${PORT}`;
-const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'g-risk-vulns-'));
+const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cypher-risk-vulns-'));
 let proc;
 class Client {
   cookie = '';
   async req(method, url, body) {
-    const res = await fetch(BASE + url, { method, headers: { 'content-type': 'application/json', 'x-grisk': '1', cookie: this.cookie }, body: body === undefined ? undefined : JSON.stringify(body) });
+    const res = await fetch(BASE + url, { method, headers: { 'content-type': 'application/json', 'x-cypher-risk': '1', cookie: this.cookie }, body: body === undefined ? undefined : JSON.stringify(body) });
     const set = res.headers.get('set-cookie');
     if (set) this.cookie = set.split(';')[0];
     const text = await res.text();
@@ -126,7 +127,7 @@ class Client {
   del = (u) => this.req('DELETE', u);
 }
 before(async () => {
-  proc = spawn(process.execPath, ['server.js'], { cwd: ROOT, env: { ...process.env, GRISK_PORT: String(PORT), GRISK_DATA: dataDir, GRISK_LOG: '' }, stdio: ['ignore', 'pipe', 'pipe'] });
+  proc = spawn(process.execPath, ['server.js'], { cwd: ROOT, env: { ...process.env, CYPHER_RISK_PORT: String(PORT), CYPHER_RISK_DATA: dataDir, CYPHER_RISK_LOG: '' }, stdio: ['ignore', 'pipe', 'pipe'] });
   let err = '';
   proc.stderr.on('data', (d) => (err += d));
   for (let i = 0; i < 100; i++) {
@@ -196,13 +197,13 @@ test('from asset technology to refreshed risks, alerts by email, decisions and b
   // Email through a mail server; the password is never sent back.
   const sink = await mailSink();
   try {
-    let mail = await admin.put('/api/admin/mail', { enabled: true, host: '127.0.0.1', port: sink.port, security: 'none', username: '', password: 'smtp-secret', from: 'grisk@corp.local' });
+    let mail = await admin.put('/api/admin/mail', { enabled: true, host: '127.0.0.1', port: sink.port, security: 'none', username: '', password: 'smtp-secret', from: 'cypher-risk@corp.local' });
     assert.equal(mail.status, 200, JSON.stringify(mail.data));
     assert.equal(mail.data.password, undefined);
     assert.equal(mail.data.hasPassword, true);
     assert.equal((await bob.get('/api/admin/mail')).status, 403);
     assert.equal((await admin.put('/api/admin/mail', { enabled: true, host: '', from: 'x' })).status, 400);
-    const test1 = await admin.post('/api/admin/mail/test', { enabled: true, host: '127.0.0.1', port: sink.port, security: 'none', from: 'grisk@corp.local', to: 'ada@corp.local' });
+    const test1 = await admin.post('/api/admin/mail/test', { enabled: true, host: '127.0.0.1', port: sink.port, security: 'none', from: 'cypher-risk@corp.local', to: 'ada@corp.local' });
     assert.equal(test1.status, 200, JSON.stringify(test1.data));
     assert.deepEqual(sink.got, ['ada@corp.local']);
     assert.equal((await admin.get('/api/me')).data.mailEnabled, true);

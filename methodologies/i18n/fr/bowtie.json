@@ -140,7 +140,7 @@
     }
   },
   "levels": {
-    "note": "",
+    "note": "Le nœud papillon est un schéma et ne donne pas de cotation. L'échelle 5 × 5 s'inspire des matrices employées dans les industries de procédé ; ses libellés et ses seuils sont des valeurs par défaut de CYPHER-Risk. La conséquence la plus grave n'est jamais cotée sous Moyen.",
     "bands": {
       "low": {
         "label": "Faible — globalement acceptable",
