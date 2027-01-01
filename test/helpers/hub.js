@@ -1,4 +1,4 @@
-// A stand-in for CYPHER GRC-Hub: receives deliveries as docs/grc-hub.md says, makes viewing passes, signs people in
+// A stand-in for CYPHER GRC-Hub: receives deliveries as docs/cypher-connect.md says, makes viewing passes, signs people in
 // with OpenID Connect, and shows a page with our visuals in frames. It shares no code with the real one.
 import crypto from 'node:crypto';
 import http from 'node:http';

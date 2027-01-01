@@ -1,4 +1,4 @@
-// The connection with CYPHER GRC-Hub, against a stand-in that follows docs/grc-hub.md.
+// The connection with CYPHER GRC-Hub, against a stand-in that follows docs/cypher-connect.md.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';

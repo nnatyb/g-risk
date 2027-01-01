@@ -4,7 +4,10 @@ import { html, mount, $, on, toast, confirmBox } from '../lib/dom.js';
 import { liveScoped, timeAgo } from '../lib/shell.js';
 import { t } from '../lib/i18n.js';
 
-export async function hubPage(view) {
+export async function hubPage(page) {
+  const view = document.createElement('div'); // redrawn under its listeners, which the page area itself would drop
+  mount(page, '');
+  page.append(view);
   let d = await api.get('/api/admin/grc-hub');
   let form = !d.connection; // the address and key are only shown to connect, or to change them
   let typed = {};

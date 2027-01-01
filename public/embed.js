@@ -1,5 +1,5 @@
 // One visual or report, shown in a frame by the GRC Hub. It reads the last version sent, with the pass the Hub
-// puts after # in the address, and tells the Hub how high it is. See docs/grc-hub.md.
+// puts after # in the address, and tells the Hub how high it is. See docs/cypher-connect.md.
 import { html, mount, $ } from './lib/dom.js';
 import { t, setLang } from './lib/i18n.js';
 import { DRAW, bindCharts, tasksOf } from './lib/dash-widgets.js';
@@ -20,7 +20,7 @@ document.documentElement.dataset.theme = query.get('theme') === 'dark' ? 'dark' 
 let height = 0;
 const measure = () => {
   const h = Math.ceil(host.getBoundingClientRect().height);
-  if (h !== height) tell({ type: 'cypher-connect:height', height: (height = h) });
+  if (h > 10 && h !== height) tell({ type: 'cypher-connect:height', height: (height = h) });
 };
 new ResizeObserver(measure).observe(host);
 

@@ -48,6 +48,7 @@ Connections are made only when an administrator enables one of these features:
 | OpenID Connect sign-in | The issuer configured (e.g. `https://adfs.corp.local/adfs`, `https://login.microsoftonline.com/<tenant>/v2.0`) | At each SSO sign-in | Discovery document and signing keys (cached 1 hour), then the authorization code exchange. The user's browser is redirected to the provider to sign in. |
 | Asset platform (CMDB, ITSM) | The platform configured (e.g. `https://glpi.corp.local`); for Jira Assets, also `https://api.atlassian.com` | On the schedule chosen, and on *Synchronize now* or *Test* | The account or token, and requests that read. Nothing is written to the platform; some open a session or a search with a POST request. |
 | Log server (SIEM) | The address configured (e.g. `siem.corp.local:6514`) | When an event is recorded, and on *Send a test event* | The events: names, network addresses, titles of risks and assets, values that changed. No passwords or keys. |
+| GRC Hub | The address configured (e.g. `https://hub.example.com`) | When someone chooses *Send to GRC Hub*, once a day to check the connection, and on *Test* | The version sent of the registers an administrator ticked: titles, levels, statuses, decisions and dates of the risks, and their owners' names and email addresses. See [GRC Hub](grc-hub.md). |
 
 The *System & requirements* page in CYPHER-Risk lists the outbound connections of your current configuration.
 
@@ -78,7 +79,7 @@ The *System & requirements* page in CYPHER-Risk lists the outbound connections o
 - **Access tokens:** 256 bits of randomness, shown once; only a SHA-256 hash is stored, and they are not in backup files. They expire within a year, reach only the operations in [api.md](api.md), and stop with the account.
 - **Acceptance of high risks:** whoever asks cannot approve, unless nobody else can; the record then says so.
 - **Event log:** sign-ins, failures, changes, shares, exports, reports and AI calls are recorded with who, what, when, from where, and the values before and after. Events are chained by fingerprints, so a change in the database shows. See [integrations.md](integrations.md#2-the-event-log) for what this proves and what it does not.
-- **Secrets:** the AI key and the secrets of the directory, SSO, mail server, asset platforms and log servers are stored in the database. They are never sent back to the browser, and are masked in previews and logs.
+- **Secrets:** the AI key and the secrets of the directory, SSO, mail server, asset platforms, log servers and the GRC Hub are stored in the database. They are never sent back to the browser, and are masked in previews and logs.
 
 ## AI: what is sent
 

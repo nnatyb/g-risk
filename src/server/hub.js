@@ -1,6 +1,6 @@
 // The connection with CYPHER GRC-Hub: sends the versions of a register people chose to send, and checks the
 // passes with which the Hub shows our visuals and reports. CYPHER-Risk always calls the Hub, never the reverse.
-// The format is "CYPHER Connect" version 1, described in docs/grc-hub.md.
+// The format is "CYPHER Connect" version 1, described in docs/cypher-connect.md.
 import crypto from 'node:crypto';
 import { L, localize } from '../core/i18n.js';
 import { bandsOf, currentResult } from '../core/stats.js';
