@@ -173,7 +173,7 @@ const tests = {
     s.close();
     assert.equal(await c.setup(NOW, []), 0, c.log); // 4380, or the next free one
     assert.ok(await c.up);
-    // Someone takes the port while CYPHER-Risk is stopped: a few tries, then it stays stopped and says why.
+    // Someone takes the port while CYPHER-Risk is stopped: a few tries, then slower ones, and it says why.
     const mine = Number(new URL(c.url).port);
     fs.writeFileSync(path.join(c.root, 'service.stop'), '');
     for (let i = 0; i < 50 && (await c.up); i++) await wait(100);
@@ -182,12 +182,25 @@ const tests = {
     await new Promise((r) => t.once('listening', r));
     fs.rmSync(path.join(c.root, 'service.stop'));
     const code = await c.run(path.join(c.program, 'cypher-risk-service.exe'), ['/console']);
-    t.close();
-    assert.equal(code, 71);
+    assert.equal(code, 71, 'after a day (two slow tries in this build)');
     const events = c.text('events.txt');
     assert.equal(events.match(/started again in/g).length, 4);
-    assert.match(events, /ERROR .*already in use[\s\S]*CR-101[\s\S]*stays stopped/);
+    assert.match(events, /ERROR .*already in use[\s\S]*CR-101[\s\S]*every ten minutes[\s\S]*stays stopped/);
     assert.match(c.text('ProgramData', 'CYPHER-Risk', 'public', 'last-problem.json'), /CR-101/);
+    // The port is free again during the slow tries: CYPHER-Risk comes back without anyone.
+    const again = c.run(path.join(c.program, 'cypher-risk-service.exe'), ['/console']);
+    for (let i = 0; i < 300 && (c.text('events.txt').match(/every ten minutes/g).length < 2); i++) await wait(100);
+    t.close();
+    for (let i = 0; i < 150 && !(await c.up); i++) await wait(100);
+    assert.ok(await c.up, 'back by itself');
+    // Ended by force: started again, with the data of before.
+    const pid = Number(/^pid=(\d+)/m.exec(execFileSync('powershell', ['-NoProfile', '-Command', `"pid=" + (Get-NetTCPConnection -State Listen -LocalPort ${mine}).OwningProcess`], { encoding: 'utf8' }))[1]);
+    process.kill(pid);
+    for (let i = 0; i < 30 && (await c.up); i++) await wait(50);
+    for (let i = 0; i < 150 && !(await c.up); i++) await wait(100);
+    assert.ok(await c.up, 'started again after a crash');
+    fs.writeFileSync(path.join(c.root, 'service.stop'), '');
+    assert.equal(await again, 0);
   },
   async 'a cause that starting again cannot cure stops the service at once'(c) {
     const port = await freePort();
@@ -207,6 +220,7 @@ const tests = {
     assert.equal(await c.run(path.join(c.program, 'CYPHER-Risk.exe'), ['/support-write', support]), 0);
     assert.match(fs.readFileSync(support, 'utf8'), /CR-202/);
     assert.equal(await c.run(path.join(c.program, 'CYPHER-Risk.exe'), ['/support-write', support]), 1, 'never replaces a file');
+    assert.equal(await c.run(path.join(c.program, 'CYPHER-Risk.exe'), ['/recover-write']), 1, 'no copy yet: nothing is changed');
   },
   async 'shared use, then a change back'(c) {
     const port = await freePort();
@@ -268,6 +282,74 @@ const tests = {
     fs.mkdirSync(empty);
     const other = new Computer();
     try { assert.equal(await other.setup(NOW, [`/import=${empty}`]), 513, other.log); assert.ok(!fs.existsSync(other.home)); } finally { await other.stop(); }
+  },
+  async 'moves from Linux inside Windows, comes back when it fails, returns and moves again'(c) {
+    // A real CYPHER-Risk in a folder that stands for Ubuntu, with its own systemctl.
+    const root = path.join(c.root, 'Ubuntu');
+    const home = path.join(root, 'opt');
+    const port = await freePort();
+    fs.mkdirSync(path.join(home, 'certs'), { recursive: true });
+    fs.copyFileSync(path.join(REPO, 'package.json'), path.join(home, 'package.json'));
+    fs.writeFileSync(path.join(home, 'server.js'), '');
+    const { createSelfSignedCertificate } = await import('../../src/server/selfsigned.js');
+    const made = createSelfSignedCertificate({ names: ['localhost', '127.0.0.1'] });
+    fs.writeFileSync(path.join(home, 'certs', 'a.crt'), made.cert);
+    fs.writeFileSync(path.join(home, 'certs', 'a.key'), made.key);
+    const address = `http://127.0.0.1:${port}`;
+    fs.writeFileSync(path.join(home, 'cypher-risk.env'), `CYPHER_RISK_PORT=${port}\nCYPHER_RISK_HOST=127.0.0.1\nCYPHER_RISK_DATA=./data\nCYPHER_RISK_PUBLIC_URL=${address}\nCYPHER_RISK_BACKUP_KEEP=9\n`);
+    fs.writeFileSync(path.join(root, 'unit.json'), JSON.stringify({ unit: 'cypher-risk', home, node: 'node', env: 'cypher-risk.env', server: path.join(REPO, 'server.js') }));
+    const env = { FAKE_LINUX: root, FAKE_LINUX_NODE: process.execPath, CYPHER_RISK_TEST_LINUX: 'Ubuntu', CYPHER_RISK_TEST_WSL: path.join(REPO, 'test', 'helpers', 'fake-wsl.mjs') };
+    const ctl = (...a) => spawnSync(process.execPath, [env.CYPHER_RISK_TEST_WSL, 'systemctl', ...a], { env: { ...process.env, ...env } });
+    const inLinux = () => fs.existsSync(path.join(root, 'pid'));
+    const onLinux = () => fs.existsSync(path.join(root, 'enabled'));
+    const answers = async () => { for (let i = 0; i < 100; i++) { if (await fetch(`${address}/api/health`).then((r) => r.ok, () => false)) return true; await wait(100); } return false; };
+    try {
+      ctl('enable', 'cypher-risk');
+      ctl('start', 'cypher-risk');
+      assert.ok(await answers());
+      fs.mkdirSync(path.join(c.home, 'public'), { recursive: true });
+      fs.writeFileSync(path.join(c.home, 'public', 'port.txt'), String(port));
+      await c.fill();
+      fs.rmSync(c.home, { recursive: true });
+      // Each failure leaves nothing here, and CYPHER-Risk runs in Linux as before.
+      for (const [file, fail, code] of [[NOW, 'linux', 522], [NOW, 'service', 511], [BROKEN, '', 512]]) {
+        assert.equal(await c.setup(file, ['/from-linux=Ubuntu'], { fail, env }), code, `${fail}: ${c.log}`);
+        assert.ok(!fs.existsSync(c.program) && !fs.existsSync(c.home), fail);
+        assert.ok(inLinux() && onLinux() && (await answers()), `${fail}: Linux runs again`);
+      }
+      assert.equal(await c.setup(NOW, ['/from-linux=Ubuntu'], { env: { ...env, FAKE_LINUX_FAIL: 'tar' } }), 522);
+      assert.ok(inLinux() && (await answers()));
+      assert.equal(await c.setup(NOW, ['/from-linux=-x'], { env }), 516);
+
+      assert.equal(await c.setup(NOW, ['/from-linux=Ubuntu'], { env }), 0, c.log);
+      assert.ok(!inLinux() && !onLinux());
+      await c.same(v(NOW));
+      assert.match(c.log, /\d+ tables, \d+ rows and \d+ files were copied from Ubuntu and compared: all identical/);
+      assert.match(c.text('ProgramData', 'CYPHER-Risk', 'cypher-risk.env'), /BACKUP_KEEP=9/);
+      assert.ok(fs.existsSync(path.join(home, 'data', 'cypher-risk.db')), 'the files in Linux stay');
+      assert.ok(!fs.existsSync(path.join(c.home, 'from-linux')), 'no second copy is left');
+
+      // Back to Linux: first one that fails, then one that works.
+      assert.equal(await c.setup(NOW, ['/back-to-linux'], { env: { ...env, FAKE_LINUX_FAIL: 'start' } }), 522);
+      await c.same(v(NOW));
+      assert.equal(await c.setup(NOW, ['/back-to-linux'], { env }), 0, c.log);
+      assert.ok(inLinux() && onLinux() && (await answers()));
+      assert.match(c.commands, /start= disabled/);
+      assert.equal(await c.setup(NEXT, [], { env }), 523, 'an update does not start a second one');
+      // And here again, with what was changed in Linux meanwhile.
+      await c.call('/api/registers', { name: 'Second', methodologyId: 'iso-27005' });
+      assert.equal(await c.setup(BROKEN, ['/from-linux=Ubuntu'], { env }), 512);
+      assert.ok(inLinux() && onLinux() && (await answers()), 'a second move that fails: Linux goes on');
+      assert.match(c.commands.trim().split(/\r?\n/).filter((l) => l.includes('start= ')).at(-1), /disabled/, 'and nothing starts here');
+      assert.ok(fs.existsSync(path.join(c.home, 'data', 'cypher-risk.db')));
+      assert.equal(await c.setup(NEXT, ['/from-linux=Ubuntu'], { env }), 0, c.log);
+      assert.equal((await c.call('/api/registers')).length, 2);
+      assert.ok(!inLinux() && !onLinux());
+      assert.ok(fs.readdirSync(c.home).some((f) => f.startsWith('data-before-')), 'the data that was here is set aside');
+      assert.equal(await c.run(path.join(c.program, 'CYPHER-Risk.exe'), ['/check']), 0);
+    } finally {
+      ctl('stop', 'cypher-risk');
+    }
   },
   async 'two setups at once, and one that was interrupted'(c) {
     const port = await freePort();

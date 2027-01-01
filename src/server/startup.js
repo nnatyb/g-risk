@@ -48,7 +48,7 @@ export const PROBLEMS = {
     fr: ['Un autre programme utilise la base de données {database} : {detail}', SAFE.fr, 'Arrêtez l’autre copie de CYPHER-Risk, ou le logiciel de sauvegarde ou l’antivirus qui retient le fichier, puis redémarrez CYPHER-Risk.'],
   },
   diskFull: {
-    code: 'CR-204', exit: 77,
+    code: 'CR-204', exit: 77, again: true, // space comes back without anyone touching CYPHER-Risk
     en: ['The disk of the data folder {dataDir} is full.', 'What was already saved is safe.', 'Free at least 200 MB on this disk, then start CYPHER-Risk again.'],
     fr: ['Le disque du dossier de données {dataDir} est plein.', 'Ce qui était déjà enregistré est intact.', 'Libérez au moins 200 Mo sur ce disque, puis redémarrez CYPHER-Risk.'],
   },

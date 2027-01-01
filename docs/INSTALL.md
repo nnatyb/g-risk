@@ -29,6 +29,18 @@ Take it from the [latest release](https://github.com/nnatyb/g-risk/releases/late
 
 CYPHER-Risk is then in the Start menu, with its settings and repair, and a support file.
 
+### Move it from Ubuntu (WSL) to Windows
+
+CYPHER-Risk in a Linux inside Windows stops when that Linux closes. Installed in Windows, it starts with the computer, before anyone signs in, and no window has to stay open.
+
+1. Run the setup. It sees the Linux and asks: choose **Move it here from Linux**.
+2. The setup stops CYPHER-Risk in Linux, copies the database, settings, files and certificate, and compares every table and every file. This takes about a minute or two.
+3. Only once CYPHER-Risk answers in Windows is the one in Linux switched off. Its files stay there. If anything fails, the one in Linux starts again.
+
+The address stays the same, for example `https://localhost:4380`, with the same accounts and passwords. After the move only this computer can open it: choose **Change** to share it again. Sign in to Windows with the account that uses the Linux.
+
+**To go back:** Start menu, *CYPHER-Risk settings and repair*, **Go back to Ubuntu**. CYPHER-Risk runs there with the data it had before the move. What you changed in Windows since then stays in `C:\ProgramData\CYPHER-Risk`. You can move again later with the same page.
+
 ## Mac
 
 1. Double-click the `.pkg` file. If macOS blocks it, check its fingerprint, then open *System Settings → Privacy & Security* and choose **Open Anyway**.
@@ -71,6 +83,16 @@ An older version than the one installed is refused, because it could damage data
 - **Linux:** the package takes over the folder of the service that runs. The old folder is not changed, and it is used again if the new version does not start.
 - **Mac:** install, then run `sudo cypher-risk import FOLDER` before you create an account.
 
+## It looks after itself
+
+- **Starts with the computer**, and again after a crash or when it no longer answers. If it cannot start, it tries again every ten minutes (every minute or less on Linux), or at once when you open it from the Windows Start menu.
+- **Copies the database once a day**, opens each copy and compares it. Seven copies are kept, and none is made when it would fill the disk.
+- **Renews the HTTPS certificate** made by its setup 30 days before it ends. The browser may then ask you to accept it once more. A certificate of your organization is not touched: you get a warning.
+- **Keeps its logs small** and catches up after the computer slept.
+- **Tells the administrators** when something needs them: free space, a copy, a certificate. *Administration → System & requirements* shows the state.
+
+It never connects to the internet for this, not even to look for updates.
+
 ## Repair
 
 Windows: Start menu, *CYPHER-Risk settings and repair*, **Repair**. Mac: open the `.pkg` again. Linux: `sudo apt install --reinstall ./FILE.deb` or `sudo dnf reinstall ./FILE.rpm`. Your data stays.
@@ -105,9 +127,9 @@ Every message says what happened, whether your data is safe and what to do, with
 | CR-101 | The port is used by another program | Stop it, or choose another port in the settings |
 | CR-102, CR-103 | The port or network address is not allowed or does not exist | Correct it in the settings |
 | CR-201 | CYPHER-Risk may not write in its data folder | Repair |
-| CR-202 | The database is damaged | Go back to a daily copy: [Backups](DEPLOYMENT.md#backups) |
+| CR-202 | The database is damaged | Windows: open CYPHER-Risk and choose *Go back to a daily copy*. Elsewhere: `sudo cypher-risk recover` |
 | CR-203 | Another program holds the database | Stop it, then start CYPHER-Risk again |
-| CR-204 | The disk is full | Free 200 MB, then start again |
+| CR-204 | The disk is full | Free 200 MB: CYPHER-Risk then starts by itself |
 | CR-205 | The data comes from a newer version | Install that version again |
 | CR-301, CR-302, CR-303 | The certificate cannot be read, does not match its key, or has expired | Choose another one in the settings |
 | CR-401, CR-402 | Node.js is too old, or a setting is not valid | Follow the message |
@@ -128,9 +150,12 @@ Every message says what happened, whether your data is safe and what to do, with
 | CR-517, CR-518 | The folder cannot be used, or the data folder is a link | Choose another folder |
 | CR-519 | CYPHER-Risk is not installed | |
 | CR-520 | Going back did not work by itself | [Going back by hand](#going-back-by-hand) |
+| CR-521 | There is no CYPHER-Risk to move, or none to go back to, in this Linux | Open that Linux once, check that CYPHER-Risk works there, then try again |
+| CR-522 | The move from Linux, or the return, failed; what ran before runs again | See the log |
+| CR-523 | You went back to Linux, so nothing starts in Windows | Move it again to use it in Windows |
 | CR-901 | Unexpected error; CYPHER-Risk starts again by itself | If it comes back, make a support file |
 
-After several failures in a row CYPHER-Risk stays stopped instead of restarting forever.
+CYPHER-Risk stays stopped for causes that trying again cannot cure, such as a damaged database, a wrong setting or a missing certificate. For the others it keeps trying, for a day on Windows.
 
 ### Going back by hand
 
@@ -165,6 +190,8 @@ Your data is in the latest folder of *Backups before updates*, named after the v
 | `/name=` `/port=` `/https=selfsigned` or `pfx` | For shared use |
 | `/dir=` | Program folder |
 | `/import=` | Take over the data of an earlier folder |
+| `/from-linux=Ubuntu` | Move from a Linux inside Windows (WSL) |
+| `/back-to-linux` | Return to it |
 | `/desktop` `/noopen` | Desktop shortcut; do not open the browser at the end |
 | `/uninstall` `/deletedata` | Remove; with the data |
 | `/log=` `/lang=en` or `fr` | |

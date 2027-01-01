@@ -30,8 +30,8 @@ namespace CypherRisk
 
     class Options
     {
-        public string Action = "install"; // install (also updates and repairs) | uninstall
-        public string Dir, Name = "", Https = "selfsigned", Pfx = "", PfxPassword = "", Import = "", LogFile;
+        public string Action = "install"; // install (also updates and repairs) | uninstall | back (to Linux)
+        public string Dir, Name = "", Https = "selfsigned", Pfx = "", PfxPassword = "", Import = "", Linux = "", LogFile;
         public string Mode; // personal | shared | null: keep the present settings
         public int Port;    // 0: 4380 (443 when shared), or the next free one
         public bool Silent, Desktop, Open = true, DeleteData;
@@ -49,7 +49,7 @@ namespace CypherRisk
         readonly Stack<KeyValuePair<string, Action>> undo = new Stack<KeyValuePair<string, Action>>();
         public Action<int, string> Progress = delegate { };
         public volatile bool Cancelled;
-        public string Url, SetupCode;
+        public string Url, SetupCode, Moved, MovedNote;
         public Engine(Options options) { o = options; }
 
         static string Info(string key)
@@ -154,7 +154,10 @@ namespace CypherRisk
 #if TESTHOOKS
             if (Fail("os")) os.Build = 9600;
 #endif
-            if (o.Action == "uninstall") return;
+            bool returned;
+            string from = MovedFrom(out returned);
+            if (o.Action == "install" && returned && o.Linux == "") throw new SetupError(523, L.T("CYPHER-Risk is used in " + from + " at the moment.", "CYPHER-Risk est utilisé dans " + from + " en ce moment."), SetupError.Safe, L.T("To use it on Windows again, choose \"Move from " + from + " again\", or the option /from-linux=" + from + ".", "Pour l’utiliser de nouveau sous Windows, choisissez « Déplacer de nouveau depuis " + from + " », ou l’option /from-linux=" + from + "."));
+            if (o.Action != "install") return;
             if (os.Major < 10 || os.Build < 14393)
                 throw new SetupError(502, L.T("This version of Windows is too old.", "Cette version de Windows est trop ancienne."), SetupError.Safe, L.T("CYPHER-Risk needs Windows 10 version 1607, Windows Server 2016, or newer.", "CYPHER-Risk demande Windows 10 version 1607, Windows Server 2016, ou plus récent."));
             string cpu = NativeArch();
@@ -164,7 +167,8 @@ namespace CypherRisk
                 throw new SetupError(507, L.T("Version " + now.Version + " is installed, which is newer than " + Version + ".", "La version " + now.Version + " est installée, plus récente que " + Version + "."), SetupError.Safe, L.T("Keep the newer version. An earlier one could damage data it does not know.", "Gardez la version récente. Une version antérieure pourrait endommager des données qu’elle ne connaît pas."));
             CheckFolder(now);
             CheckSpace();
-            if (o.Mode == null && now == null && !File.Exists(Places.Env)) o.Mode = "personal";
+            if (o.Linux != "") o.Mode = null; // the settings come with the data
+            else if (o.Mode == null && now == null && !File.Exists(Places.Env)) o.Mode = "personal";
             if (o.Mode != null && o.Import == "") CheckPort();
             if (o.Mode == "shared" && !Regex.IsMatch(o.Name, @"^(?=.{1,253}$)[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$"))
                 throw new SetupError(516, L.T("A shared installation needs the name colleagues will type, for example risk.example.com.", "Une installation partagée demande le nom que taperont vos collègues, par exemple risques.exemple.fr."), SetupError.Safe, L.T("Give a name made of letters, digits, dots and hyphens (option /name=…).", "Donnez un nom fait de lettres, chiffres, points et tirets (option /name=…)."));
@@ -214,14 +218,16 @@ namespace CypherRisk
         string Node(string tree) { return Path.Combine(tree, "runtime", "node.exe"); }
         Ran Manage(string tree, params string[] args)
         {
+            bool linux = args[0].StartsWith("wsl-");
             List<string> a = new List<string>();
             a.Add(Path.Combine(tree, "app", "scripts", "manage.mjs"));
             a.AddRange(args);
             a.Add("--home");
             a.Add(Places.Home);
+            if (linux) a.AddRange(new[] { "--distro", o.Linux, "--wsl", Sys.Wsl, "--json" });
             Dictionary<string, string> env = new Dictionary<string, string>();
             env["CYPHER_RISK_LANG"] = L.French ? "fr" : "en";
-            Ran r = Run.Exe(Node(tree), Run.Line(a.ToArray()), tree, env, 600);
+            Ran r = Run.Exe(Node(tree), Run.Line(a.ToArray()), tree, env, linux ? 3600 : 600);
             Log("manage " + args[0] + ": exit code " + r.Code + "\r\n" + r.Out);
             return r;
         }
@@ -276,6 +282,13 @@ namespace CypherRisk
                 Ran node = Run.Exe(Node(fresh), "-p 1", fresh, null, 60);
                 if (node.Code != 0) throw new SetupError(502, L.T("The program cannot run on this computer: ", "Le programme ne peut pas fonctionner sur cet ordinateur : ") + node.Out, SetupError.Safe, L.T("If an antivirus blocked it, allow CYPHER-Risk and try again. Otherwise install the updates of Windows.", "Si un antivirus l’a bloqué, autorisez CYPHER-Risk et réessayez. Sinon, installez les mises à jour de Windows."));
 
+                if (o.Linux != "")
+                {
+                    Step(36, "Looking for CYPHER-Risk in " + o.Linux, "Recherche de CYPHER-Risk dans " + o.Linux);
+                    Ran look = Manage(fresh, "wsl-look");
+                    if (look.Code != 0) throw new SetupError(521, LastLine(look.Out), SetupError.Safe, L.T("Open " + o.Linux + " once and check that CYPHER-Risk works there, then try again. To begin without that data, choose a new installation.", "Ouvrez " + o.Linux + " une fois et vérifiez que CYPHER-Risk y fonctionne, puis réessayez. Pour commencer sans ces données, choisissez une nouvelle installation."));
+                }
+
                 PrepareHome();
                 wasShared = now != null && Known.Shared;
                 wasPort = Known.Port;
@@ -287,7 +300,7 @@ namespace CypherRisk
                     StopService();
                     Step(48, "Making a backup of your data", "Sauvegarde de vos données");
                     backup = Path.Combine(Places.Backups, (now == null ? "data" : now.Version) + "-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss"));
-                    Ran r = Manage(fresh, "backup", "--to", backup);
+                    Ran r = Manage(fresh, "backup", "--to", backup, "--stopped");
 #if TESTHOOKS
                     if (Fail("backup")) r.Code = 1;
 #endif
@@ -296,7 +309,7 @@ namespace CypherRisk
                     string[] known = { "address.txt", "port.txt", "secure.txt", "shared.txt" };
                     string[] was = Array.ConvertAll(known, delegate(string f) { f = Path.Combine(Places.Public, f); return File.Exists(f) ? File.ReadAllText(f) : null; });
                     Undo("address", delegate { for (int i = 0; i < known.Length; i++) if (was[i] != null) File.WriteAllText(Path.Combine(Places.Public, known[i]), was[i]); });
-                    Undo("data and settings", delegate { StopService(); Ran back = Manage(File.Exists(Node(fresh)) ? fresh : o.Dir, "restore", "--from", b); if (back.Code != 0) throw new Exception(back.Out); });
+                    Undo("data and settings", delegate { StopService(); Ran back = Manage(File.Exists(Node(fresh)) ? fresh : o.Dir, "restore", "--from", b, "--stopped"); if (back.Code != 0) throw new Exception(back.Out); });
                 }
 
                 Step(60, "Installing the program", "Installation du programme");
@@ -311,7 +324,8 @@ namespace CypherRisk
                 Step(68, "Preparing the settings", "Préparation des paramètres");
                 bool first = !File.Exists(Places.Env);
                 if (first) Undo("new settings and data", delegate { Delete(Places.Env); Delete(Path.Combine(Places.Home, "certs")); Delete(Places.Data); Delete(Places.Public); });
-                if (o.Import != "") Import(task);
+                if (o.Linux != "") FromLinux();
+                else if (o.Import != "") Import(task);
                 else if (o.Mode != null) Configure();
 
                 Step(76, "Setting up the service", "Mise en place du service");
@@ -342,6 +356,7 @@ namespace CypherRisk
             }
             // From here nothing can fail the installation.
             undo.Clear();
+            if (o.Linux != "") Settle();
             Cleanup();
             string code = Path.Combine(Places.Data, "setup-code.txt");
             try { if (File.Exists(code)) SetupCode = File.ReadAllText(code).Trim(); } catch (Exception) { }
@@ -447,6 +462,102 @@ namespace CypherRisk
             }
             Ran r = Manage(o.Dir, "import", "--from", from, "--log", "./logs/cypher-risk.log");
             if (r.Code != 0) throw new SetupError(513, L.T("The data of ", "Les données de ") + from + L.T(" could not be taken over. ", " n’ont pas pu être reprises. ") + r.Out, L.T("That folder was not changed.", "Ce dossier n’a pas été modifié."), L.T("If CYPHER-Risk or G-Risk runs in a window, close that window, then try again.", "Si CYPHER-Risk ou G-Risk fonctionne dans une fenêtre, fermez-la, puis réessayez."));
+        }
+
+        // ---------- the move from Linux inside Windows (WSL) ----------
+        static string LastLine(string s) { string[] l = (s ?? "").Trim().Split('\n'); foreach (string x in l) if (x.Trim().Length > 0 && !x.TrimStart().StartsWith("{")) return x.Trim(); return ""; }
+        static string MoveFile { get { return Path.Combine(Places.Home, "from-linux.json"); } }
+        /// <summary>The Linux the data came from, or null. returned: the person went back to it.</summary>
+        public static string MovedFrom(out bool returned)
+        {
+            returned = false;
+            try { string s = File.ReadAllText(MoveFile); returned = Known.Json(s, "returned") == "true"; return Known.Json(s, "distro"); } catch (Exception) { return null; }
+        }
+        static string ReturnedFile { get { return Path.Combine(Places.Public, "returned.txt"); } }
+        static void Record(string distro, bool returned)
+        {
+            // For the Start menu: nothing is started here while Linux is used again.
+            if (returned) File.WriteAllText(ReturnedFile, distro); else File.Delete(ReturnedFile);
+            File.WriteAllText(MoveFile, "{\"distro\":\"" + distro.Replace("\\", "").Replace("\"", "") + "\",\"at\":\"" + DateTime.UtcNow.ToString("s") + "Z\",\"returned\":" + (returned ? "true" : "false") + "}");
+        }
+
+        void FromLinux()
+        {
+            string stage = Path.Combine(Places.Home, "from-linux");
+            bool returned;
+            MovedFrom(out returned);
+            if (returned) Undo("service off", delegate { Sys.Automatic(false); });
+            Delete(stage);
+            Undo("copy from " + o.Linux, delegate { Delete(stage); });
+            // What ran there runs again, after the service here has let go of the port.
+            Undo("start CYPHER-Risk in " + o.Linux, delegate { StopService(); Ran r = Manage(o.Dir, "wsl-start"); if (r.Code != 0) throw new Exception(r.Out); });
+            Step(70, "Copying your data from " + o.Linux + ". CYPHER-Risk is stopped for a moment", "Copie de vos données depuis " + o.Linux + ". CYPHER-Risk est arrêté un instant");
+            Ran c = Manage(o.Dir, "wsl-copy", "--to", stage);
+            SetupError failed = new SetupError(522, L.T("The data could not be moved from " + o.Linux + ". ", "Les données n’ont pas pu être déplacées depuis " + o.Linux + ". ") + (c.Code == 0 ? "" : LastLine(c.Out)), L.T("Nothing was changed or deleted there: CYPHER-Risk in " + o.Linux + " is used again as before.", "Rien n’y a été modifié ni supprimé : CYPHER-Risk dans " + o.Linux + " est de nouveau utilisé comme avant."), L.T("Correct the cause, then try again. The details are in the log.", "Corrigez la cause, puis réessayez. Les détails sont dans le journal."));
+#if TESTHOOKS
+            if (Fail("linux")) c.Code = 1;
+#endif
+            if (c.Code != 0) throw failed;
+            int port;
+            if (int.TryParse(Known.Json(c.Out, "port"), out port))
+            {
+                // Windows passes the port on for Linux, and lets go of it a moment after the service there has stopped.
+                for (int i = 0; i < 80 && !Health.PortFree(port); i++) Thread.Sleep(250);
+                if (!Health.PortFree(port)) throw new SetupError(505, L.T("Port " + port + " is still used by another program.", "Le port " + port + " est encore utilisé par un autre programme."), failed.Data2, L.T("Close the windows of " + o.Linux + ", or the program that uses this port, then try again.", "Fermez les fenêtres de " + o.Linux + ", ou le programme qui utilise ce port, puis réessayez."));
+            }
+            Step(73, "Checking every table and file", "Vérification de chaque table et de chaque fichier");
+            Ran r2 = Manage(o.Dir, "import", "--from", stage, "--replace", "--local", "--log", "./logs/cypher-risk.log", "--json");
+            if (r2.Code != 0) { failed = new SetupError(522, L.T("The data could not be moved from " + o.Linux + ". ", "Les données n’ont pas pu être déplacées depuis " + o.Linux + ". ") + LastLine(r2.Out), failed.Data2, failed.Next); throw failed; }
+            Delete(stage);
+            Moved = L.T(Known.Json(c.Out, "tableCount") + " tables, " + Known.Json(c.Out, "rowCount") + " rows and " + Known.Json(c.Out, "files") + " files were copied from " + o.Linux + " and compared: all identical.", Known.Json(c.Out, "tableCount") + " tables, " + Known.Json(c.Out, "rowCount") + " lignes et " + Known.Json(c.Out, "files") + " fichiers ont été copiés depuis " + o.Linux + " et comparés : tout est identique.");
+            Log(Moved);
+        }
+        /// <summary>After everything works here: the service in Linux is switched off. Its files stay.</summary>
+        void Settle()
+        {
+            try { Record(o.Linux, false); } catch (Exception e) { Log(e.Message); }
+            Ran r = Manage(o.Dir, "wsl-retire");
+            MovedNote = r.Code == 0 ? L.T("CYPHER-Risk in " + o.Linux + " is switched off; its files stay there. You no longer need to keep " + o.Linux + " open. To return: \"CYPHER-Risk settings and repair\".", "CYPHER-Risk dans " + o.Linux + " est désactivé ; ses fichiers y restent. Vous n’avez plus besoin de garder " + o.Linux + " ouvert. Pour y revenir : « Réglages et réparation de CYPHER-Risk ».")
+                : L.T("CYPHER-Risk works here, but its service in " + o.Linux + " could not be switched off. Do it there with: sudo systemctl disable --now cypher-risk", "CYPHER-Risk fonctionne ici, mais son service dans " + o.Linux + " n’a pas pu être désactivé. Faites-le là-bas : sudo systemctl disable --now cypher-risk");
+        }
+
+        /// <summary>Back to the installation in Linux, as it was when its data was moved.</summary>
+        public void Back()
+        {
+            Step(5, "Checking this computer", "Vérification de l’ordinateur");
+            Check();
+            bool returned;
+            Earlier now = Installed();
+            string from = MovedFrom(out returned);
+            if (now == null || from == null) throw new SetupError(521, L.T("This installation was not moved from Linux.", "Cette installation ne vient pas de Linux."), SetupError.Safe, L.T("There is nothing to go back to.", "Il n’y a rien à quoi revenir."));
+            o.Dir = now.Dir;
+            o.Linux = from;
+            o.LogFile = o.LogFile ?? Places.InstallLog;
+            try
+            {
+                Step(20, "Stopping CYPHER-Risk", "Arrêt de CYPHER-Risk");
+                StopService();
+                Sys.Automatic(false);
+                Step2(45, "Starting CYPHER-Risk in " + from, "Démarrage de CYPHER-Risk dans " + from);
+                Ran r = Manage(o.Dir, "wsl-start");
+                if (r.Code != 0) throw new Exception(LastLine(r.Out));
+                int port;
+                if (!int.TryParse(Known.Json(r.Out, "port"), out port)) port = Known.Port;
+                bool secure = Known.Json(r.Out, "secure") == "true", up = false;
+                for (int i = 0; i < 90 && !up; i++) { up = Health.Version(port, secure) != null; if (!up) Thread.Sleep(300); }
+                if (!up) throw new Exception(L.T("it does not answer.", "il ne répond pas."));
+                Record(from, true);
+            }
+            catch (Exception e)
+            {
+                Log("FAILED: " + e);
+                try { Manage(o.Dir, "wsl-retire"); } catch (Exception x) { Log(x.Message); }
+                Sys.Automatic(true);
+                bool again = Sys.StartService() && WaitUp(60);
+                throw new SetupError(522, L.T("CYPHER-Risk could not be started in " + from + ": ", "CYPHER-Risk n’a pas pu être démarré dans " + from + " : ") + e.Message, again ? L.T("Your data is safe: CYPHER-Risk runs on Windows as before.", "Vos données sont intactes : CYPHER-Risk fonctionne sous Windows comme avant.") : L.T("Your data is safe in ", "Vos données sont intactes dans ") + Places.Data, L.T("Open " + from + " once, then try again.", "Ouvrez " + from + " une fois, puis réessayez."));
+            }
+            Url = Known.Url;
+            Step2(100, "CYPHER-Risk runs in " + from + " again", "CYPHER-Risk fonctionne de nouveau dans " + from);
         }
 
         void Configure()

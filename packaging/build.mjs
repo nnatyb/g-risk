@@ -40,7 +40,7 @@ export function read(file, eol = '\n') {
 
 /** The files of the application, without tests, packaging and development tools. */
 function sources() {
-  const out = ['server.js', 'LICENSE', 'README.md', 'README.fr.md', 'CHANGELOG.md', 'SECURITY.md', 'cypher-risk.env.example', ...['manage', 'setup', 'address', 'reset-password', 'validate'].map((s) => `scripts/${s}.mjs`)];
+  const out = ['server.js', 'LICENSE', 'README.md', 'README.fr.md', 'CHANGELOG.md', 'SECURITY.md', 'cypher-risk.env.example', ...['manage', 'wsl', 'setup', 'address', 'reset-password', 'validate'].map((s) => `scripts/${s}.mjs`)];
   const walk = (d) => {
     for (const e of fs.readdirSync(path.join(ROOT, d), { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
       if (e.name === '.DS_Store' || e.name === 'Thumbs.db') continue;

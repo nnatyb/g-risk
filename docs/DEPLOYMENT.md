@@ -255,7 +255,7 @@ Set these in *Administration → Sign-in & directories → Security policy*:
 
 Also keep a copy of `cypher-risk.env` and the `certs` folder.
 
-**To go back to a daily copy:**
+**To go back to a daily copy**, when the database is damaged: stop CYPHER-Risk, run `node scripts/manage.mjs recover` in its folder, and start it. It takes the latest copy that is complete and keeps the damaged file. To choose the copy yourself:
 
 1. Stop CYPHER-Risk.
 2. In the data folder, move `cypher-risk.db` elsewhere, together with `cypher-risk.db-wal` and `cypher-risk.db-shm` if they exist. These two belong to the old database: leaving them can damage the restored one.

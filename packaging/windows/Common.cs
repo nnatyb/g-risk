@@ -159,7 +159,7 @@ namespace CypherRisk
     /// <summary>What everyone on this computer may know: the address, and why it is not running. Written by setup and the service.</summary>
     static class Known
     {
-        static string Read(string file) { try { return File.ReadAllText(Path.Combine(Places.Public, file)).Trim(); } catch (Exception) { return null; } }
+        public static string Read(string file) { try { return File.ReadAllText(Path.Combine(Places.Public, file)).Trim(); } catch (Exception) { return null; } }
         public static string Url { get { return Read("address.txt") ?? "http://localhost:4380"; } }
         public static int Port { get { int p; return int.TryParse(Read("port.txt"), out p) ? p : 4380; } }
         public static bool Secure { get { return Read("secure.txt") == "yes"; } }

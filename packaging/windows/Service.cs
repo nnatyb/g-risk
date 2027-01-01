@@ -1,5 +1,6 @@
 // The Windows service: runs the bundled Node.js with CYPHER-Risk, stops it cleanly, and starts it again when it
-// fails, but not for ever and not for causes that starting again cannot cure.
+// fails: five times quickly, then every ten minutes for a day (a full disk or a taken port often goes away by
+// itself). Causes that starting again cannot cure stop it at once.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -14,6 +15,12 @@ namespace CypherRisk
     {
         static readonly HashSet<int> Permanent = new HashSet<int>(new[] { @PERMANENT_LIST@ });
         const int Tries = 5;
+#if TESTHOOKS
+        const int SlowTries = 2, SlowPause = 2;
+#else
+        const int SlowTries = 144, SlowPause = 600;
+#endif
+        readonly AutoResetEvent now = new AutoResetEvent(false);
         static readonly TimeSpan Window = TimeSpan.FromMinutes(5);
         readonly ManualResetEvent stop = new ManualResetEvent(false);
         readonly Action<string, bool> tell;
@@ -25,22 +32,35 @@ namespace CypherRisk
         public int Go()
         {
             Queue<DateTime> starts = new Queue<DateTime>();
+            int slow = 0;
             while (!stop.WaitOne(0))
             {
                 starts.Enqueue(DateTime.UtcNow);
                 while (starts.Peek() < DateTime.UtcNow - Window) starts.Dequeue();
+                DateTime began = DateTime.UtcNow;
                 int code = Once();
+                if (DateTime.UtcNow - began > Window) slow = 0; // it ran well in between
                 if (stop.WaitOne(0)) return 0;
                 Share();
                 string[] p = Known.Problem();
                 string why = p == null ? "CYPHER-Risk stopped (exit code " + code + ")." : p[1] + "\r\n" + p[2] + "\r\n" + p[3] + "\r\n(" + p[0] + ")";
                 if (Permanent.Contains(code)) { tell(why, true); return code; }
-                if (starts.Count >= Tries) { tell(why + "\r\nIt was started " + Tries + " times in five minutes: it stays stopped until someone starts it again.", true); return code == 0 ? 1 : code; }
-                tell(why + "\r\nIt is started again in " + pause + " seconds.", false);
-                stop.WaitOne(pause * 1000);
+                int seconds = pause;
+                if (slow > 0 || starts.Count >= Tries)
+                {
+                    if (slow++ >= SlowTries) { tell(why + "\r\nIt could not be started for a day: it stays stopped until someone starts it again.", true); return code == 0 ? 1 : code; }
+                    seconds = SlowPause;
+                    // Every try is in the log of CYPHER-Risk; the event log of Windows gets the first only.
+                    if (slow == 1) tell(why + "\r\nIt was started " + Tries + " times in five minutes. It is now tried again every ten minutes, or at once when someone opens CYPHER-Risk.", true);
+                }
+                else tell(why + "\r\nIt is started again in " + pause + " seconds.", false);
+                if (WaitHandle.WaitAny(new WaitHandle[] { stop, now }, seconds * 1000) == 1) { starts.Clear(); slow = 0; }
             }
             return 0;
         }
+
+        /// <summary>Someone is waiting: no pause any more.</summary>
+        public void Now() { lock (this) if (node == null) now.Set(); }
 
         int Once()
         {
@@ -60,17 +80,17 @@ namespace CypherRisk
             {
                 Discard(Path.Combine(Places.Data, "last-problem.json"));
                 Discard(Path.Combine(Places.Public, "last-problem.json"));
-                using (StreamWriter log = OpenLog())
+                using (Log log = new Log())
                 using (Process p = new Process())
                 {
                     p.StartInfo = s;
-                    DataReceivedEventHandler write = delegate(object x, DataReceivedEventArgs d) { if (d.Data != null) lock (log) log.WriteLine(d.Data); };
+                    DataReceivedEventHandler write = delegate(object x, DataReceivedEventArgs d) { if (d.Data != null) log.Line(d.Data); };
                     p.OutputDataReceived += write;
                     p.ErrorDataReceived += write;
                     p.Start();
                     p.BeginOutputReadLine();
                     p.BeginErrorReadLine();
-                    lock (this) node = p;
+                    lock (this) { node = p; now.Reset(); }
                     if (stop.WaitOne(0)) CloseInput();
                     p.WaitForExit();
                     lock (this) node = null;
@@ -91,18 +111,30 @@ namespace CypherRisk
             if (!File.Exists(from)) from = Path.Combine(Places.Home, "last-problem.json");
             try { if (File.Exists(from)) File.WriteAllText(Path.Combine(Places.Public, "last-problem.json"), File.ReadAllText(from)); } catch (Exception) { }
         }
-        /// <summary>What the program prints before it has opened its own log. Kept small.</summary>
-        static StreamWriter OpenLog()
+        /// <summary>What the program prints, also before it has opened its own log. Kept small, however long it runs.</summary>
+        class Log : IDisposable
         {
-            string f = Path.Combine(Places.Logs, "service.log");
-            try
+            static readonly string Name = Path.Combine(Places.Logs, "service.log");
+            StreamWriter w;
+            long size;
+            public Log() { Open(); }
+            void Open()
             {
-                if (File.Exists(f) && new FileInfo(f).Length > 1048576) { File.Delete(f + ".old"); File.Move(f, f + ".old"); }
-                StreamWriter w = new StreamWriter(new FileStream(f, FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete), new UTF8Encoding(false));
-                w.AutoFlush = true;
-                return w;
+                try
+                {
+                    if (File.Exists(Name) && new FileInfo(Name).Length > 1048576) { File.Delete(Name + ".old"); File.Move(Name, Name + ".old"); }
+                    FileStream f = new FileStream(Name, FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+                    size = f.Length;
+                    w = new StreamWriter(f, new UTF8Encoding(false)) { AutoFlush = true };
+                }
+                catch (Exception) { w = null; size = 0; }
             }
-            catch (Exception) { return StreamWriter.Null as StreamWriter ?? new StreamWriter(Stream.Null); }
+            public void Line(string text)
+            {
+                // A full disk must not end the service.
+                lock (this) try { size += text.Length + 2; if (size > 1048576) { Dispose(); Open(); } if (w != null) w.WriteLine(text); } catch (Exception) { }
+            }
+            public void Dispose() { lock (this) try { if (w != null) w.Dispose(); } catch (Exception) { } finally { w = null; } }
         }
         void CloseInput() { try { node.StandardInput.Close(); } catch (Exception) { } }
 
@@ -134,6 +166,9 @@ namespace CypherRisk
             RequestAdditionalTime(20000);
             worker.Stop();
         }
+        /// <summary>200: someone opens CYPHER-Risk while the service waits before its next try.</summary>
+        protected override void OnCustomCommand(int command) { if (command == TryNow && worker != null) worker.Now(); }
+        public const int TryNow = 200;
         protected override void OnShutdown() { worker.Stop(); }
 
         static int Main(string[] args)

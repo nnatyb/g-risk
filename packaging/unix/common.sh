@@ -46,6 +46,7 @@ set_rights() {
   chmod 750 "$DATA_DIR"
   [ "$LOG_DIR" = "$DATA_DIR" ] || { chown "$ACCOUNT:$ACCOUNT_GROUP" "$LOG_DIR"; chmod 750 "$LOG_DIR"; }
   if [ -f "$INSTALL_LOG" ]; then chown "root:$ACCOUNT_GROUP" "$INSTALL_LOG"; chmod 640 "$INSTALL_LOG"; fi
+  if [ -f "$LOG_DIR/service.log" ]; then chown "$ACCOUNT:$ACCOUNT_GROUP" "$LOG_DIR/service.log"; chmod 640 "$LOG_DIR/service.log"; fi
   chown "root:$ROOT_GROUP" "$HOME_DIR"; chmod 755 "$HOME_DIR"
   for _f in "$HOME_DIR"/*.env; do [ -f "$_f" ] && chown "root:$ACCOUNT_GROUP" "$_f" && chmod 640 "$_f"; done
   if [ -d "$HOME_DIR/certs" ]; then chown -R "root:$ACCOUNT_GROUP" "$HOME_DIR/certs"; chmod 750 "$HOME_DIR/certs"; find "$HOME_DIR/certs" -type f -exec chmod 640 {} +; fi

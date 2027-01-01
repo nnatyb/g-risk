@@ -29,6 +29,18 @@ Prenez-le dans la [dernière version](https://github.com/nnatyb/g-risk/releases/
 
 CYPHER-Risk est ensuite dans le menu Démarrer, avec ses réglages et sa réparation, et un fichier d’assistance.
 
+### Le déplacer d’Ubuntu (WSL) vers Windows
+
+CYPHER-Risk installé dans un Linux à l’intérieur de Windows s’arrête quand ce Linux se ferme. Installé dans Windows, il démarre avec l’ordinateur, avant toute ouverture de session, sans fenêtre à garder ouverte.
+
+1. Lancez l’installation. Elle voit le Linux et pose la question : choisissez **Le déplacer ici depuis Linux**.
+2. Elle arrête CYPHER-Risk dans Linux, copie la base de données, les paramètres, les fichiers et le certificat, puis compare chaque table et chaque fichier. Cela prend une à deux minutes.
+3. Celui de Linux n’est désactivé qu’une fois que CYPHER-Risk répond dans Windows. Ses fichiers y restent. En cas d’échec, celui de Linux redémarre.
+
+L’adresse ne change pas, par exemple `https://localhost:4380`, ni les comptes et les mots de passe. Après le déplacement, seul cet ordinateur peut l’ouvrir : choisissez **Modifier** pour le partager de nouveau. Ouvrez la session Windows du compte qui utilise ce Linux.
+
+**Pour revenir en arrière :** menu Démarrer, *Réglages et réparation de CYPHER-Risk*, **Revenir à Ubuntu**. CYPHER-Risk y fonctionne avec ses données d’avant le déplacement. Ce que vous avez changé depuis dans Windows reste dans `C:\ProgramData\CYPHER-Risk`. La même page permet de le déplacer de nouveau plus tard.
+
 ## Mac
 
 1. Double-cliquez sur le fichier `.pkg`. Si macOS le bloque, vérifiez son empreinte, puis ouvrez *Réglages Système → Confidentialité et sécurité* et choisissez **Ouvrir quand même**.
@@ -71,6 +83,16 @@ Une version plus ancienne que celle installée est refusée : elle pourrait endo
 - **Linux :** le paquet reprend le dossier du service en marche. L’ancien dossier n’est pas modifié, et il sert de nouveau si la nouvelle version ne démarre pas.
 - **Mac :** installez, puis lancez `sudo cypher-risk import DOSSIER` avant de créer un compte.
 
+## Il veille sur lui-même
+
+- **Il démarre avec l’ordinateur**, et de nouveau après une panne ou s’il ne répond plus. S’il ne peut pas démarrer, il réessaie toutes les dix minutes (toutes les minutes ou moins sous Linux), ou aussitôt quand vous l’ouvrez depuis le menu Démarrer de Windows.
+- **Il copie la base de données une fois par jour**, ouvre chaque copie et la compare. Sept copies sont gardées, et aucune n’est faite si elle risque de remplir le disque.
+- **Il renouvelle le certificat HTTPS** créé par son installation 30 jours avant la fin. Le navigateur peut alors vous demander de l’accepter de nouveau. Il ne touche pas au certificat de votre organisation : vous recevez un avertissement.
+- **Il limite la taille de ses journaux** et rattrape son retard après une mise en veille.
+- **Il prévient les administrateurs** quand quelque chose a besoin d’eux : place libre, copie, certificat. *Administration → Système et prérequis* montre l’état.
+
+Il ne se connecte jamais à Internet pour cela, pas même pour chercher des mises à jour.
+
 ## Réparer
 
 Windows : menu Démarrer, *Réglages et réparation de CYPHER-Risk*, **Réparer**. Mac : ouvrez de nouveau le `.pkg`. Linux : `sudo apt install --reinstall ./FICHIER.deb` ou `sudo dnf reinstall ./FICHIER.rpm`. Vos données restent.
@@ -105,7 +127,7 @@ Chaque message dit ce qui s’est passé, si vos données sont intactes et quoi 
 | CR-101 | Le port est utilisé par un autre programme | Arrêtez-le, ou choisissez un autre port dans les réglages |
 | CR-102, CR-103 | Le port ou l’adresse réseau n’est pas autorisé ou n’existe pas | Corrigez-le dans les réglages |
 | CR-201 | CYPHER-Risk ne peut pas écrire dans son dossier de données | Réparez |
-| CR-202 | La base de données est endommagée | Revenez à une copie quotidienne : [Sauvegardes](DEPLOYMENT.md#sauvegardes) |
+| CR-202 | La base de données est endommagée | Windows : ouvrez CYPHER-Risk et choisissez *Revenir à une copie*. Ailleurs : `sudo cypher-risk recover` |
 | CR-203 | Un autre programme tient la base de données | Arrêtez-le, puis redémarrez CYPHER-Risk |
 | CR-204 | Le disque est plein | Libérez 200 Mo, puis redémarrez |
 | CR-205 | Les données viennent d’une version plus récente | Réinstallez cette version |
@@ -128,9 +150,12 @@ Chaque message dit ce qui s’est passé, si vos données sont intactes et quoi 
 | CR-517, CR-518 | Le dossier est inutilisable, ou le dossier de données est un lien | Choisissez un autre dossier |
 | CR-519 | CYPHER-Risk n’est pas installé | |
 | CR-520 | Le retour automatique n’a pas abouti | [Revenir en arrière à la main](#revenir-en-arrière-à-la-main) |
+| CR-521 | Il n’y a pas de CYPHER-Risk à déplacer, ou auquel revenir, dans ce Linux | Ouvrez ce Linux une fois, vérifiez que CYPHER-Risk y fonctionne, puis réessayez |
+| CR-522 | Le déplacement depuis Linux, ou le retour, a échoué ; ce qui fonctionnait avant fonctionne de nouveau | Voir le journal |
+| CR-523 | Vous êtes revenu à Linux : rien ne démarre dans Windows | Déplacez-le de nouveau pour l’utiliser dans Windows |
 | CR-901 | Erreur inattendue ; CYPHER-Risk redémarre tout seul | Si elle revient, créez un fichier d’assistance |
 
-Après plusieurs échecs de suite, CYPHER-Risk reste arrêté au lieu de redémarrer sans fin.
+CYPHER-Risk reste arrêté pour les causes qu’un nouvel essai ne peut pas corriger : base de données endommagée, paramètre incorrect, certificat absent. Pour les autres, il continue d’essayer, pendant une journée sous Windows.
 
 ### Revenir en arrière à la main
 
@@ -165,6 +190,8 @@ Vos données sont dans le dernier dossier des *Sauvegardes avant mise à jour*, 
 | `/name=` `/port=` `/https=selfsigned` ou `pfx` | Pour un usage partagé |
 | `/dir=` | Dossier du programme |
 | `/import=` | Reprendre les données d’un ancien dossier |
+| `/from-linux=Ubuntu` | Déplacer depuis un Linux dans Windows (WSL) |
+| `/back-to-linux` | Y revenir |
 | `/desktop` `/noopen` | Raccourci sur le bureau ; ne pas ouvrir le navigateur à la fin |
 | `/uninstall` `/deletedata` | Désinstaller ; avec les données |
 | `/log=` `/lang=en` ou `fr` | |

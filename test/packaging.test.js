@@ -31,7 +31,7 @@ test('an archive gives back what was put in it, long paths and accents included'
 });
 
 test('every error code is explained in both installation guides', () => {
-  const codes = [...Object.values(PROBLEMS).map((p) => p.code), ...Array.from({ length: 20 }, (_, i) => `CR-${501 + i}`)];
+  const codes = [...Object.values(PROBLEMS).map((p) => p.code), ...Array.from({ length: 23 }, (_, i) => `CR-${501 + i}`)];
   for (const guide of ['docs/INSTALL.md', 'docs/fr/INSTALL.md']) {
     const text = read(guide);
     assert.deepEqual(codes.filter((c) => !text.includes(c)), [], guide);
@@ -40,7 +40,7 @@ test('every error code is explained in both installation guides', () => {
 
 test('the Windows service and the application agree on the causes that starting again cannot cure', () => {
   const permanent = Object.values(PROBLEMS).filter((p) => p.exit && !p.again).map((p) => p.exit).sort((a, b) => a - b);
-  assert.deepEqual(permanent, [72, 74, 75, 77, 78, 81, 82, 83, 84]);
+  assert.deepEqual(permanent, [72, 74, 75, 78, 81, 82, 83, 84]);
   const cs = fs.readdirSync(path.join(ROOT, 'packaging/windows')).filter((f) => /\.(cs|mjs)$/.test(f)).map((f) => read(`packaging/windows/${f}`)).join('\n');
   assert.match(cs, /kit\.PERMANENT/); // the build writes this same list into the service
 });

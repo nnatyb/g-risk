@@ -2,7 +2,7 @@
 import { cleanContract, cleanSupplier } from '../suppliers.js';
 import { restoredAssessment, restoredFinding, restoredParts } from '../assessments.js';
 import { TIERS } from '../../core/suppliers.js';
-import { makeT, normalizeLang, L, N_ } from '../../core/i18n.js';
+import { makeT, normalizeLang, localize, L, N_ } from '../../core/i18n.js';
 import { cleanTech, WEAKNESS_STATUSES } from '../vulnservice.js';
 import { validKey } from '../../core/kb/analysis.js';
 import { categoryById } from '../../core/kb/index.js';
@@ -133,6 +133,7 @@ export function systemRoutes(router, ctx) {
       https: config.https,
       localOnly: ['127.0.0.1', 'localhost', '::1'].includes(config.host),
       dataDir: config.dataDir,
+      care: { items: ctx.care.report().map((x) => ({ ...x, text: localize(ctx.lang(req, auth), x.text) })), since: ctx.care.startedAt, wokeAt: ctx.care.wokeAt },
       backups: { dir: ctx.backups.dir, keep: ctx.backups.keep, files: ctx.backups.list(), error: ctx.backups.lastError },
       dbSizeBytes: fs.existsSync(dbFile) ? fs.statSync(dbFile).size : 0,
       dependencies: Object.keys(ctx.pkg.dependencies ?? {}),

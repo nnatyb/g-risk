@@ -592,6 +592,10 @@ async function system(view) {
   const s = await api.get('/api/system');
   const mb = (n) => t('{n} MB', { n: t.num(n / 1048576, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) });
   mount(view, html`<div class="page-head"><div><h1>${t('System & requirements')}</h1><p>${t('Everything CYPHER-Risk needs and every connection it makes, so your IT and security teams can review it.')}</p></div></div>
+    <div class="card" id="care"><h2>${t('How CYPHER-Risk is doing')}</h2>
+      <p class="muted">${t('CYPHER-Risk starts by itself when it is installed as a service, and looks after itself. Administrators get a notification when something here needs them.')}</p>
+      <table class="data"><tbody>${s.care.items.map((x) => html`<tr><td style="width:1%;white-space:nowrap"><span class="tag ${{ ok: 'green', warn: 'amber', bad: 'red' }[x.level]}">${{ ok: t('All good'), warn: t('To watch'), bad: t('To do now') }[x.level]}</span></td><td>${x.text}</td></tr>`)}</tbody></table>
+      <p class="small muted">${t('Running since {date}.', { date: new Date(s.care.since).toLocaleString(t.locale, { dateStyle: 'long', timeStyle: 'short' }) })} ${s.care.wokeAt ? t('The computer last woke up on {date}, and CYPHER-Risk caught up.', { date: new Date(s.care.wokeAt).toLocaleString(t.locale, { dateStyle: 'long', timeStyle: 'short' }) }) : ''}</p></div>
     <div class="grid2" style="align-items:start">
       <div class="card"><h2>${t('This installation')}</h2><table class="data"><tbody>
         <tr><td>${t('CYPHER-Risk version')}</td><td>${s.version}</td></tr>

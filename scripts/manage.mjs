@@ -10,10 +10,17 @@
 //   node scripts/manage.mjs inspect --from FOLDER   what another installation holds
 //   node scripts/manage.mjs import --from FOLDER    take over its data, settings and certificates (stop it first)
 //   node scripts/manage.mjs port [--want 4380]   the first free port from this one
+//   node scripts/manage.mjs recover              when the database is damaged: back to the latest good daily copy (stop it first)
+//                     --stopped: whoever calls has stopped it; what answers at this address is another one
+//   node scripts/manage.mjs wsl-look --distro Ubuntu                the CYPHER-Risk in a Linux of this Windows
+//   node scripts/manage.mjs wsl-copy --distro Ubuntu --to FOLDER    stop it there and copy it, every file compared
+//                                    (--live: a consistent copy without stopping it, for a rehearsal)
+//   node scripts/manage.mjs wsl-start | wsl-retire --distro Ubuntu  start it there again, or switch it off for good
 //
 //   --home FOLDER   the folder of the settings (default: CYPHER_RISK_HOME, else the program's folder)
 //   --json          answer for a program
 import { execFileSync } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
@@ -78,8 +85,11 @@ async function freePort(want) {
   return null;
 }
 
-/** Rows of each table, and the format of the data. Throws when the database is damaged. */
-export function contents(file) {
+/**
+ * Rows of each table, and the format of the data. Throws when the database is damaged.
+ * digest: also a fingerprint of the content of each table, whatever the order of its rows.
+ */
+export function contents(file, { digest = false } = {}) {
   const db = new DatabaseSync(file);
   try {
     db.exec('PRAGMA busy_timeout = 3000');
@@ -87,12 +97,28 @@ export function contents(file) {
     if (state !== 'ok') throw new Error(`database disk image is malformed: ${state}`);
     const tables = {};
     for (const { name } of db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all()) tables[name] = db.prepare(`SELECT COUNT(*) AS n FROM "${name}"`).get().n;
-    return { format: db.prepare('PRAGMA user_version').get().user_version, tables };
+    const out = { format: db.prepare('PRAGMA user_version').get().user_version, tables };
+    if (digest) out.digest = Object.fromEntries(Object.keys(tables).map((name) => [name, fingerprint(db, name)]));
+    return out;
   } finally {
     db.close();
   }
 }
-const currentDatabase = (dataDir) => DATABASES.map((f) => path.join(dataDir, f)).find((f) => fs.existsSync(f)) ?? null;
+function fingerprint(db, table) {
+  const q = db.prepare(`SELECT * FROM "${table.replaceAll('"', '""')}"`);
+  q.setReadBigInts(true);
+  let sum = 0n;
+  for (const row of q.iterate()) {
+    const h = crypto.createHash('sha256');
+    for (const [k, v] of Object.entries(row)) {
+      const b = v instanceof Uint8Array ? Buffer.from(v) : Buffer.from(String(v), 'utf8');
+      h.update(`${k}:${v === null ? 'null' : typeof v}:${b.length}:`).update(b);
+    }
+    sum += BigInt(`0x${h.digest('hex')}`);
+  }
+  return (sum % (1n << 256n)).toString(16).padStart(64, '0');
+}
+export const currentDatabase = (dataDir) => DATABASES.map((f) => path.join(dataDir, f)).find((f) => fs.existsSync(f)) ?? null;
 
 /** Copies a data folder and checks the copy. `skip`: names left out. A database that cannot be read is copied as it is. */
 async function copyData(from, to, { skip = [] } = {}) {
@@ -103,7 +129,7 @@ async function copyData(from, to, { skip = [] } = {}) {
   const target = path.join(to, path.basename(source));
   let before;
   try {
-    before = contents(source);
+    before = contents(source, { digest: true });
   } catch (e) {
     if (problemOf(e) === 'dataLocked') throw e;
     for (const f of fs.readdirSync(from).filter(isDatabase)) fs.copyFileSync(path.join(from, f), path.join(to, f));
@@ -116,7 +142,7 @@ async function copyData(from, to, { skip = [] } = {}) {
   } finally {
     db.close();
   }
-  const after = contents(target);
+  const after = contents(target, { digest: true });
   if (JSON.stringify(before) !== JSON.stringify(after)) throw new Error(T('The copy of the database is not complete.', 'La copie de la base de données est incomplète.'));
   return { database: true, ...after };
 }
@@ -128,7 +154,7 @@ export async function backup(home, to) {
   if (fs.existsSync(to) && fs.readdirSync(to).length) throw new Error(T(`The folder ${to} is not empty.`, `Le dossier ${to} n’est pas vide.`));
   fs.mkdirSync(to, { recursive: true, mode: 0o700 });
   // The daily copies stay where they are: an update does not touch them.
-  const data = fs.existsSync(dataDir) ? await copyData(dataDir, path.join(to, 'data'), { skip: ['backups', 'logs'] }) : { database: false };
+  const data = fs.existsSync(dataDir) ? await copyData(dataDir, path.join(to, 'data'), { skip: ['backups', 'logs', 'care.json'] }) : { database: false };
   for (const f of SETTING_FILES) if (fs.existsSync(path.join(home, f))) fs.copyFileSync(path.join(home, f), path.join(to, f));
   if (fs.existsSync(path.join(home, 'certs'))) fs.cpSync(path.join(home, 'certs'), path.join(to, 'certs'), { recursive: true });
   const about = { app: APP_ID, version: VERSION, at: new Date().toISOString(), dataDir, ...data };
@@ -176,8 +202,12 @@ export async function inspect(folder) {
   return out;
 }
 
-/** Copies another installation into `home`. The other one is left as it is. */
-export async function importFrom(home, from, { data, log, replaceEmpty } = {}) {
+/**
+ * Copies another installation into `home`. The other one is left as it is.
+ * replace: data that is already here is set aside, in a folder of its own, instead of refusing.
+ * local: only this computer opens it, whatever the other one allowed.
+ */
+export async function importFrom(home, from, { data, log, replaceEmpty, replace, local } = {}) {
   const old = installation(from);
   if (!currentDatabase(old.dataDir)) throw new Error(T(`There is no CYPHER-Risk data in ${from}.`, `Il n’y a pas de données CYPHER-Risk dans ${from}.`));
   const target = path.resolve(home, data ?? './data');
@@ -186,10 +216,16 @@ export async function importFrom(home, from, { data, log, replaceEmpty } = {}) {
     if (await health(installation(home))) throw new Error(T(`Stop ${APP_NAME} first.`, `Arrêtez d’abord ${APP_NAME}.`));
     for (const f of fs.readdirSync(target).filter(isDatabase)) fs.rmSync(path.join(target, f));
   }
+  let aside = null;
+  if (replace && currentDatabase(target)) {
+    if (await health(installation(home))) throw new Error(T(`Stop ${APP_NAME} first.`, `Arrêtez d’abord ${APP_NAME}.`));
+    aside = `${target}-before-${new Date().toISOString().replace(/[-:]|\..*/g, '').replace('T', '-')}`;
+    fs.renameSync(target, aside);
+  }
   if (currentDatabase(target)) throw new Error(T(`${target} already holds data. Nothing was replaced.`, `${target} contient déjà des données. Rien n’a été remplacé.`));
   if (await health(old)) throw new Error(T('The earlier installation is still running. Stop it first.', 'L’installation précédente fonctionne encore. Arrêtez-la d’abord.'));
   fs.mkdirSync(home, { recursive: true });
-  const result = await copyData(old.dataDir, target);
+  const result = await copyData(old.dataDir, target, { skip: ['care.json'] });
   if (result.damaged) throw Object.assign(new Error(result.damaged), { problem: 'dataDamaged' });
 
   // Settings: the same file with today's names, and the places of this installation.
@@ -209,6 +245,7 @@ export async function importFrom(home, from, { data, log, replaceEmpty } = {}) {
   };
   setting('CYPHER_RISK_DATA', data ?? './data');
   if (log) setting('CYPHER_RISK_LOG', log);
+  if (local) setting('CYPHER_RISK_HOST', '127.0.0.1');
   for (const key of ['CYPHER_RISK_TLS_CERT', 'CYPHER_RISK_TLS_KEY', 'CYPHER_RISK_TLS_PFX']) {
     if (!old.settings[key]) continue;
     const source = path.resolve(from, old.settings[key]);
@@ -218,7 +255,39 @@ export async function importFrom(home, from, { data, log, replaceEmpty } = {}) {
     setting(key, `./certs/${path.basename(source)}`);
   }
   fs.writeFileSync(file, text, { mode: 0o600 });
-  return { ...result, port: old.port, url: installation(home).url };
+  return { ...result, port: old.port, url: installation(home).url, aside };
+}
+
+/** A damaged database is set aside, and the latest daily copy that is complete takes its place. */
+export function recover(home) {
+  const { dataDir } = installation(home);
+  const now = currentDatabase(dataDir);
+  if (now) {
+    try {
+      contents(now);
+      throw Object.assign(new Error(T('The database is not damaged: nothing was changed.', 'La base de données n’est pas endommagée : rien n’a été modifié.')), { fine: true });
+    } catch (e) {
+      if (e.fine || problemOf(e) !== 'dataDamaged') throw e;
+    }
+  }
+  const dir = path.join(dataDir, 'backups');
+  const copies = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => /^[\w-]+-\d{4}-\d{2}-\d{2}\.db$/.test(f)).sort((a, b) => b.slice(-13).localeCompare(a.slice(-13))) : [];
+  const good = copies.find((f) => {
+    try {
+      return contents(path.join(dir, f)).format <= DATA_VERSION;
+    } catch {
+      return false;
+    }
+  });
+  if (!good) throw new Error(T(`There is no complete daily copy in ${dir}. Nothing was changed.`, `Il n’y a pas de copie quotidienne complète dans ${dir}. Rien n’a été modifié.`));
+  const aside = path.join(dataDir, `damaged-${new Date().toISOString().replace(/[-:]|\..*/g, '').replace('T', '-')}`);
+  // The copy is complete under another name before anything moves.
+  const next = path.join(dataDir, 'recovered.db.partial');
+  fs.copyFileSync(path.join(dir, good), next);
+  fs.mkdirSync(aside);
+  for (const f of fs.readdirSync(dataDir).filter(isDatabase)) fs.renameSync(path.join(dataDir, f), path.join(aside, f));
+  fs.renameSync(next, databaseFile(dataDir));
+  return { day: good.slice(-13, -3), aside };
 }
 
 // ---------- support file ----------
@@ -280,7 +349,7 @@ export async function supportText(home) {
 
 // ---------- commands ----------
 async function main() {
-  const { values: o, positionals } = parseArgs({ allowPositionals: true, options: { home: { type: 'string' }, json: { type: 'boolean' }, seconds: { type: 'string' }, out: { type: 'string' }, to: { type: 'string' }, from: { type: 'string' }, want: { type: 'string' }, data: { type: 'string' }, log: { type: 'string' }, 'replace-empty': { type: 'boolean' }, help: { type: 'boolean', short: 'h' } } });
+  const { values: o, positionals } = parseArgs({ allowPositionals: true, options: { home: { type: 'string' }, json: { type: 'boolean' }, seconds: { type: 'string' }, out: { type: 'string' }, to: { type: 'string' }, from: { type: 'string' }, want: { type: 'string' }, data: { type: 'string' }, log: { type: 'string' }, 'replace-empty': { type: 'boolean' }, replace: { type: 'boolean' }, local: { type: 'boolean' }, distro: { type: 'string' }, wsl: { type: 'string' }, live: { type: 'boolean' }, stopped: { type: 'boolean' }, help: { type: 'boolean', short: 'h' } } });
   const home = o.home ? path.resolve(o.home) : homeOf(PROGRAM);
   const need = (k) => o[k] ? path.resolve(o[k]) : (() => { throw new Error(T(`This command needs --${k} FOLDER.`, `Cette commande demande --${k} DOSSIER.`)); })();
   const say = (obj, ...lines) => console.log(o.json ? JSON.stringify(obj) : lines.map((l) => `  ${l}`).join('\n'));
@@ -323,15 +392,32 @@ async function main() {
   }
   if (command === 'inspect') return say(await inspect(need('from')), JSON.stringify(await inspect(need('from')), null, 2)) ?? 0;
   if (command === 'backup' || command === 'restore') {
-    if (await health(i)) throw new Error(T(`Stop ${APP_NAME} first.`, `Arrêtez d’abord ${APP_NAME}.`));
+    if (!o.stopped && (await health(i))) throw new Error(T(`Stop ${APP_NAME} first.`, `Arrêtez d’abord ${APP_NAME}.`));
     const r = command === 'backup' ? await backup(home, need('to')) : await restore(home, need('from'));
     say(r, command === 'backup' ? T(`Backup made in ${o.to}`, `Sauvegarde faite dans ${o.to}`) : T(`Backup of ${r.at} put back`, `Sauvegarde du ${r.at} remise en place`));
     return 0;
   }
   if (command === 'import') {
-    const r = await importFrom(home, need('from'), { data: o.data, log: o.log, replaceEmpty: o['replace-empty'] });
+    const r = await importFrom(home, need('from'), { data: o.data, log: o.log, replaceEmpty: o['replace-empty'], replace: o.replace, local: o.local });
     say(r, T(`Data, settings and certificates taken over from ${o.from}. That folder was not changed.`, `Données, paramètres et certificats repris de ${o.from}. Ce dossier n’a pas été modifié.`));
     return 0;
+  }
+  if (command === 'recover') {
+    if (!o.stopped && (await health(i))) throw new Error(T(`Stop ${APP_NAME} first.`, `Arrêtez d’abord ${APP_NAME}.`));
+    const r = recover(home);
+    say(r, T(`The daily copy of ${r.day} is in place. Changes made after it are not in it.`, `La copie quotidienne du ${r.day} est en place. Les changements faits ensuite n’y sont pas.`), T(`The damaged file is kept in ${r.aside}`, `Le fichier endommagé est conservé dans ${r.aside}`));
+    return 0;
+  }
+  if (command.startsWith('wsl-')) {
+    const wsl = await import('./wsl.mjs');
+    if (!o.distro) throw new Error(T('This command needs --distro NAME.', 'Cette commande demande --distro NOM.'));
+    const linux = new wsl.Linux(o.distro, { program: o.wsl, T });
+    const r = command === 'wsl-look' ? await linux.look() : command === 'wsl-copy' ? await linux.copy(need('to'), { live: o.live }) : command === 'wsl-start' ? await linux.start() : command === 'wsl-retire' ? await linux.retire() : null;
+    if (r) {
+      delete r.digest; // compared already
+      console.log(JSON.stringify(r, null, o.json ? 0 : 1));
+      return 0;
+    }
   }
   throw new Error(T(`Unknown command: ${command}`, `Commande inconnue : ${command}`));
 }

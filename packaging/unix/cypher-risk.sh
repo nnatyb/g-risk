@@ -14,6 +14,7 @@ usage() {
   sudo cypher-risk reset-password [NOM]
   sudo cypher-risk backup DOSSIER     copie complète (arrête CYPHER-Risk un instant)
   sudo cypher-risk restore DOSSIER    remettre une telle copie en place
+  sudo cypher-risk recover            base de données endommagée : revenir à la dernière bonne copie quotidienne
   sudo cypher-risk import DOSSIER     reprendre les données d'un ancien dossier, tant qu'il n'y a pas de compte
   sudo cypher-risk uninstall          désinstaller (les données restent)
   sudo cypher-risk delete-data        effacer toutes les données (demande une confirmation)
@@ -29,6 +30,7 @@ T
   sudo cypher-risk reset-password [NAME]
   sudo cypher-risk backup FOLDER      complete copy (stops CYPHER-Risk for a moment)
   sudo cypher-risk restore FOLDER     put such a copy back
+  sudo cypher-risk recover            when the database is damaged: back to the latest good daily copy
   sudo cypher-risk import FOLDER      take over the data of an earlier folder, while there is no account yet
   sudo cypher-risk uninstall          remove the program (the data stays)
   sudo cypher-risk delete-data        erase all data (asks for confirmation)
@@ -54,7 +56,7 @@ case $CMD in
   problem) manage problem ;;
   support) manage support ${1:+--out "$1"} ;;
   setup) root; CYPHER_RISK_HOME="$HOME_DIR" "$NODE" "$PROGRAM/app/scripts/setup.mjs" "$@" && case " $* " in *' --check '*|*' --help '*) ;; *) restart ;; esac ;;
-  start) root; if svc_running; then manage status; else restart; fi ;;
+  start) root; if answers 2; then manage status; else restart; fi ;;
   stop) root; svc_stop; say Stopped. Arrêté. ;;
   restart) root; restart ;;
   logs) root; tail -n "${1:-100}" "$LOG_DIR/cypher-risk.log" ;;
@@ -63,6 +65,11 @@ case $CMD in
     root; [ -n "${1:-}" ] || { usage; exit 2; }
     svc_stop; RC=0
     manage import --from "$1" --data "$DATA_SETTING" --log "$LOG_SETTING" --replace-empty || RC=1
+    restart || RC=1
+    exit $RC ;;
+  recover)
+    root; svc_stop; RC=0
+    manage recover || RC=1
     restart || RC=1
     exit $RC ;;
   uninstall) root; uninstall ;;

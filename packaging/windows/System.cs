@@ -9,6 +9,7 @@ using System.Security.Principal;
 using System.ServiceProcess;
 using System.Text;
 using System.Threading;
+using Microsoft.Win32;
 
 namespace CypherRisk
 {
@@ -16,7 +17,7 @@ namespace CypherRisk
     {
         static readonly SecurityIdentifier Admins = new SecurityIdentifier("S-1-5-32-544"), Windows = new SecurityIdentifier("S-1-5-18"), Users = new SecurityIdentifier("S-1-5-32-545");
         // Administrators and Windows: everything. People signed in at this computer: see the state and start it.
-        const string ServiceRights = "D:(A;;CCLCSWRPWPDTLOCRRC;;;SY)(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;BA)(A;;CCLCSWRPLORC;;;IU)(A;;CCLCSWLORC;;;SU)";
+        const string ServiceRights = "D:(A;;CCLCSWRPWPDTLOCRRC;;;SY)(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;BA)(A;;CCLCSWRPLOCRRC;;;IU)(A;;CCLCSWLORC;;;SU)";
 
         static Ran Cmd(string exe, params string[] args) { return Cmd(false, exe, args); }
         static Ran Cmd(bool must, string exe, params string[] args)
@@ -41,10 +42,16 @@ namespace CypherRisk
             File.WriteAllText(Path.Combine(Places.TestRoot, "service.txt"), exe);
 #endif
             Cmd(true, "sc.exe", "description", Places.Name, about);
+            Behaviour();
+        }
+        static void Behaviour()
+        {
             Cmd(true, "sc.exe", "sdset", Places.Name, ServiceRights);
             // The service itself starts CYPHER-Risk again; this is for when the service itself is gone.
-            Cmd("sc.exe", "failure", Places.Name, "reset=", "86400", "actions=", "restart/10000/restart/60000");
+            Cmd("sc.exe", "failure", Places.Name, "reset=", "86400", "actions=", "restart/10000/restart/60000/restart/600000");
         }
+        /// <summary>With Windows, or not at all: after a return to Linux nothing may open the data left here.</summary>
+        public static void Automatic(bool on) { Cmd(true, "sc.exe", "config", Places.Name, "start=", on ? "auto" : "disabled"); }
 #if TESTHOOKS
         static string Svc { get { return Path.Combine(Places.TestRoot, "service.txt"); } }
         static string Pid { get { return Path.Combine(Places.TestRoot, "service.pid"); } }
@@ -54,7 +61,7 @@ namespace CypherRisk
         }
         public static bool ServiceExists() { return File.Exists(Svc); }
         public static bool ServiceRunning() { return ServiceExists() && Proc() != null; }
-        public static void SetService(string exe) { File.WriteAllText(Svc, exe); }
+        public static void SetService(string exe) { File.WriteAllText(Svc, exe); Automatic(true); Behaviour(); }
         public static bool StartService()
         {
             if (Environment.GetEnvironmentVariable("CYPHER_RISK_TEST_FAIL") == "service") return false;
@@ -79,7 +86,7 @@ namespace CypherRisk
         }
         public static bool ServiceExists() { return With(delegate(ServiceController s) { ServiceControllerStatus x = s.Status; return true; }, false); }
         public static bool ServiceRunning() { return With(delegate(ServiceController s) { return s.Status != ServiceControllerStatus.Stopped && s.Status != ServiceControllerStatus.StopPending; }, false); }
-        public static void SetService(string exe) { Cmd(true, "sc.exe", "config", Places.Name, "binPath=", "\"" + exe + "\""); }
+        public static void SetService(string exe) { Cmd(true, "sc.exe", "config", Places.Name, "binPath=", "\"" + exe + "\""); Automatic(true); Behaviour(); }
         public static bool StartService()
         {
             try
@@ -149,6 +156,40 @@ namespace CypherRisk
         public static void StopTask(string name) { Cmd("schtasks.exe", "/end", "/tn", name); Thread.Sleep(1500); }
         public static void StartTask(string name) { Cmd("schtasks.exe", "/run", "/tn", name); }
         public static void EnableTask(string name, bool on) { Cmd("schtasks.exe", "/change", "/tn", name, on ? "/enable" : "/disable"); }
+
+        // ---------- Linux inside Windows (WSL) ----------
+        /// <summary>The Linux systems of the person who runs the setup, without those that only serve another program. Starts none.</summary>
+        public static string[] Linuxes()
+        {
+            List<string> l = new List<string>();
+#if TESTHOOKS
+            foreach (string n in (Environment.GetEnvironmentVariable("CYPHER_RISK_TEST_LINUX") ?? "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)) l.Add(n);
+#else
+            try
+            {
+                using (RegistryKey k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Lxss"))
+                    if (k != null) foreach (string s in k.GetSubKeyNames()) using (RegistryKey d = k.OpenSubKey(s))
+                    {
+                        string n = d.GetValue("DistributionName") as string;
+                        if (!string.IsNullOrEmpty(n) && !n.StartsWith("docker-desktop", StringComparison.OrdinalIgnoreCase) && !n.StartsWith("rancher-desktop", StringComparison.OrdinalIgnoreCase) && File.Exists(Wsl)) l.Add(n);
+                    }
+            }
+            catch (Exception) { }
+#endif
+            l.Sort(StringComparer.OrdinalIgnoreCase);
+            return l.ToArray();
+        }
+        public static string Wsl
+        {
+            get
+            {
+#if TESTHOOKS
+                return Environment.GetEnvironmentVariable("CYPHER_RISK_TEST_WSL");
+#else
+                return Places.System32("wsl.exe");
+#endif
+            }
+        }
 
         // ---------- rights ----------
         /// <summary>The program can be read by everyone and changed by administrators only, also outside "Program Files".</summary>

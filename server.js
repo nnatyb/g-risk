@@ -47,6 +47,10 @@ import { followRoutes } from './src/server/routes/follow.js';
 import { Evidence } from './src/server/evidence.js';
 import { Reminders } from './src/server/reminders.js';
 import { databaseFile, loadSettings, modernRequest } from './src/server/legacy.js';
+import { Care } from './src/server/care.js';
+import { Certificate } from './src/server/certificate.js';
+import { LogFile } from './src/server/log.js';
+import { startWatchdog } from './src/server/watchdog.js';
 import { PROBLEMS, clearProblem, homeOf, problemOf, report } from './src/server/startup.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -64,22 +68,17 @@ if (major < 22 || (major === 22 && minor < 13)) {
 const env = loadSettings(HOME);
 
 // When CYPHER-Risk runs in the background (Windows scheduled task), nobody sees the console: CYPHER_RISK_LOG copies
-// everything it prints to a file. The file is renamed to .old once it passes 10 MB.
+// everything it prints to a file.
+let logFile = null;
 if (env.CYPHER_RISK_LOG) {
-  const logFile = path.resolve(HOME, env.CYPHER_RISK_LOG);
+  logFile = path.resolve(HOME, env.CYPHER_RISK_LOG);
   try {
-    fs.mkdirSync(path.dirname(logFile), { recursive: true });
-    if (fs.existsSync(logFile) && fs.statSync(logFile).size > 10 * 1024 * 1024) fs.renameSync(logFile, logFile + '.old');
+    const log = new LogFile(logFile);
     for (const level of ['log', 'warn', 'error']) {
       const original = console[level].bind(console);
       console[level] = (...args) => {
         original(...args);
-        const text = args.map((a) => (a instanceof Error ? a.stack : typeof a === 'string' ? a : JSON.stringify(a))).join(' ');
-        try {
-          fs.appendFileSync(logFile, `${new Date().toISOString()} ${text}\n`);
-        } catch {
-          /* the log must never stop CYPHER-Risk */
-        }
+        log.write(args.map((a) => (a instanceof Error ? a.stack : typeof a === 'string' ? a : JSON.stringify(a))).join(' '));
       };
     }
   } catch (e) {
@@ -458,6 +457,7 @@ async function handle(req, res) {
   }
 }
 
+let certificate = null;
 function tlsOptions() {
   const read = (file) => {
     const p = path.resolve(HOME, file);
@@ -467,9 +467,20 @@ function tlsOptions() {
       stopWith('certMissing', { file: p, detail: e.code ?? e.message });
     }
   };
+  // Ours is renewed before it ends, also while CYPHER-Risk runs.
+  if (!tlsPfx) {
+    for (const f of [tlsCert, tlsKey]) read(f);
+    try {
+      certificate = new Certificate({ cert: path.resolve(HOME, tlsCert), key: path.resolve(HOME, tlsKey), dataDir: config.dataDir });
+      certificate.load();
+      certificate.renew();
+    } catch (e) {
+      stopWith('certInvalid', { detail: e.message });
+    }
+  }
   const options = tlsPfx
     ? { pfx: read(tlsPfx), passphrase: env.CYPHER_RISK_TLS_PFX_PASSWORD ?? '' }
-    : { cert: read(tlsCert), key: read(tlsKey) };
+    : { cert: certificate.current.cert, key: certificate.current.key };
   try {
     https.createServer(options).close();
   } catch (e) {
@@ -498,9 +509,14 @@ setInterval(() => ctx.snapshotAll(), 3600_000).unref();
 // Acceptances whose date has passed.
 ctx.endAcceptances();
 setInterval(() => ctx.endAcceptances(), 3600_000).unref();
-// A minute after the start, so that the copy does not slow it down, then whenever a new day has begun.
-setTimeout(() => ctx.backups.run(), 60_000).unref();
-setInterval(() => ctx.backups.run(), 3600_000).unref();
+// A minute after the start, so that the copy does not slow it down, then every hour: the copy of the day, free space
+// and the certificate.
+const care = new Care({
+  dataDir: config.dataDir, backups: ctx.backups, certificate, notifier: ctx.notifier,
+  admins: () => store.db.prepare("SELECT id FROM users WHERE role = 'admin' AND disabled = 0").all().map((u) => u.id),
+});
+care.onCertificate = ({ cert, key }) => server.setSecureContext({ cert, key });
+ctx.care = care;
 // Every hour: evidence nobody refers to, the reminders of the day and the versions kept every month or quarter.
 const hourly = () => {
   ctx.evidence.clean();
@@ -509,6 +525,7 @@ const hourly = () => {
 };
 setTimeout(hourly, 120_000).unref();
 setInterval(hourly, 3600_000).unref();
+care.start([() => store.purgeSessions(), () => ctx.snapshotAll(), () => ctx.endAcceptances(), hourly]);
 ctx.sync.start();
 ctx.siem.start();
 
@@ -518,6 +535,8 @@ server.on('error', (e) => {
 
 server.listen(config.port, config.host, () => {
   clearProblem(HOME, config.dataDir);
+  care.started();
+  startWatchdog({ log: logFile });
   const url = config.publicUrl || config.listenUrl;
   console.log(`\n  CYPHER-Risk ${PKG.version} is running.`);
   console.log(`  Open ${url} in your browser.`);
@@ -538,6 +557,7 @@ server.listen(config.port, config.host, () => {
 function stop() {
   server.close();
   store.db.close();
+  care.stopped();
   process.exit(0);
 }
 for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, stop);

@@ -119,7 +119,7 @@ test('a data folder that cannot be written', async (t) => {
   }
 });
 
-test('certificates: missing, not matching, and expired (it still starts)', async (t) => {
+test('certificates: missing, not matching, and expired (it still starts, and renews one made by the setup)', async (t) => {
   stopsWith(await home(t, { TLS_CERT: './certs/a.crt', TLS_KEY: './certs/a.key' }), 'certMissing');
   const h = await home(t, { TLS_CERT: './a.crt', TLS_KEY: './a.key' });
   const [a, b] = [createSelfSignedCertificate({ names: ['localhost'] }), createSelfSignedCertificate({ names: ['localhost'] })];
@@ -127,9 +127,16 @@ test('certificates: missing, not matching, and expired (it still starts)', async
   fs.writeFileSync(path.join(h.dir, 'a.key'), b.key);
   stopsWith(h, 'certInvalid');
   const old = createSelfSignedCertificate({ names: ['localhost'], days: 10, now: new Date(Date.now() - 20 * 86400_000) });
-  fs.writeFileSync(path.join(h.dir, 'a.crt'), old.cert);
+  // The same under the name of an organization: CYPHER-Risk may not replace that one.
+  const der = Buffer.from(old.cert.replace(/-----[^-]+-----|\s/g, ''), 'base64').toString('latin1').replaceAll('CYPHER-Risk (temporary', 'Corporation (not ours,');
+  fs.writeFileSync(path.join(h.dir, 'a.crt'), `-----BEGIN CERTIFICATE-----\n${Buffer.from(der, 'latin1').toString('base64')}\n-----END CERTIFICATE-----\n`);
   fs.writeFileSync(path.join(h.dir, 'a.key'), old.key);
   await running(h, () => assert.match(fs.readFileSync(path.join(h.dir, 'logs', 'app.log'), 'utf8'), /CR-303/));
+  assert.ok(!fs.existsSync(path.join(h.dir, 'data', 'certificate')));
+  fs.writeFileSync(path.join(h.dir, 'a.crt'), old.cert);
+  fs.rmSync(path.join(h.dir, 'logs'), { recursive: true });
+  await running(h, () => assert.doesNotMatch(fs.readFileSync(path.join(h.dir, 'logs', 'app.log'), 'utf8'), /CR-303/));
+  assert.ok(fs.existsSync(path.join(h.dir, 'data', 'certificate', 'server.crt')));
 });
 
 test('an installed copy: settings, data, copies and support file live outside the program', async (t) => {

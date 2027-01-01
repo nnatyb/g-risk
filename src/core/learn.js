@@ -240,7 +240,8 @@ export const LESSONS = [
     about: N_('Everything is on your own server, so its copies are up to you. CYPHER-Risk makes one every day.'),
     steps: [
       N_('Open [[System & requirements]].'),
-      N_('Under [[Daily copies]], check the date of the last copy and where the copies are.'),
+      N_('Look at [[How CYPHER-Risk is doing]]: the last copy, free space and the certificate. You also get a message when one of them needs you.'),
+      N_('Under [[Daily copies]], see where the copies are.'),
       N_('Copy that folder to another computer or disk as well.'),
       N_('To move to another computer, select [[Download backup]], then [[Restore from file]] on the new one.'),
     ],

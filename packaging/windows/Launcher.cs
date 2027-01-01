@@ -23,6 +23,7 @@ namespace CypherRisk
             string a = args.Length > 0 ? args[0].ToLowerInvariant() : "";
             if (a == "/support") return Support();
             if (a == "/support-write" && args.Length > 1) return Write(args[1]);
+            if (a == "/recover-write") return RecoverNow();
 #if TESTHOOKS
             if (a == "/screen") { using (Trouble t = new Trouble(Known.Problem())) { t.Show(); Bitmap b = new Bitmap(t.Width, t.Height); t.DrawToBitmap(b, new Rectangle(0, 0, t.Width, t.Height)); b.Save(args[1]); } return 0; }
             if (a == "/check") return Health.Version(Known.Port, Known.Secure) == null ? 1 : 0;
@@ -58,6 +59,7 @@ namespace CypherRisk
                         using (ServiceController s = new ServiceController(Places.Name))
                         {
                             if (s.Status == ServiceControllerStatus.Stopped) s.Start();
+                            else if (s.Status == ServiceControllerStatus.Running) s.ExecuteCommand(200); // it may be waiting before its next try
                             for (int i = 0; i < 60 && !up; i++)
                             {
                                 Thread.Sleep(500);
@@ -74,6 +76,19 @@ namespace CypherRisk
                 f.ShowDialog();
                 return up;
             }
+        }
+
+        /// <summary>Back to the latest daily copy that is complete, when the database is damaged. Asks first.</summary>
+        public static void Recover()
+        {
+            if (MessageBox.Show(L.T("Go back to the latest complete daily copy?\n\nChanges made after that copy will be missing. The damaged file is kept, not deleted.", "Revenir à la dernière copie quotidienne complète ?\n\nLes changements faits après cette copie manqueront. Le fichier endommagé est conservé, pas supprimé."), Places.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+            try { using (Process p = Process.Start(new ProcessStartInfo(Application.ExecutablePath, "/recover-write") { UseShellExecute = true, Verb = "runas" })) { p.WaitForExit(); if (p.ExitCode == 0) return; } }
+            catch (Exception) { }
+            MessageBox.Show(L.T("The copy could not be put in place. Nothing was deleted. Make a support file and send it to the person who helps you.", "La copie n’a pas pu être mise en place. Rien n’a été supprimé. Créez un fichier d’assistance et envoyez-le à la personne qui vous aide."), Places.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+        static int RecoverNow()
+        {
+            return Run.Exe(Path.Combine(Folder, "runtime", "node.exe"), Run.Line(Path.Combine(Folder, "app", "scripts", "manage.mjs"), "recover", "--home", Places.Home), Folder, null, 600).Code;
         }
 
         public static int Support()
@@ -109,6 +124,8 @@ namespace CypherRisk
     {
         public Trouble(string[] p)
         {
+            string linux = Known.Read("returned.txt");
+            if (!string.IsNullOrEmpty(linux)) p = new[] { "CR-523", L.T("CYPHER-Risk is used in " + linux + " at the moment, and it does not answer.", "CYPHER-Risk est utilisé dans " + linux + " en ce moment, et il ne répond pas."), L.T("Your data is not affected.", "Vos données ne sont pas en cause."), L.T("Open " + linux + " from the Start menu and try again. To use CYPHER-Risk without it, open \"CYPHER-Risk settings and repair\" and move it here again.", "Ouvrez " + linux + " depuis le menu Démarrer et réessayez. Pour utiliser CYPHER-Risk sans lui, ouvrez « Réglages et réparation de CYPHER-Risk » et déplacez-le ici de nouveau.") };
             if (p == null) p = new[] { "CR-512", L.T("CYPHER-Risk does not answer.", "CYPHER-Risk ne répond pas."), L.T("Your data is not affected.", "Vos données ne sont pas en cause."), L.T("Try again. If it still does not start, make a support file and send it to the person who helps you.", "Réessayez. S’il ne démarre toujours pas, créez un fichier d’assistance et envoyez-le à la personne qui vous aide.") };
             Text = Places.Name;
             Font = SystemFonts.MessageBoxFont;
@@ -137,7 +154,9 @@ namespace CypherRisk
             y += (int)(34 * k);
             Panel bar = new Panel { BackColor = Color.FromArgb(243, 245, 248), Location = new Point(0, y), Size = new Size(wide, (int)(56 * k)) };
             Button support = new Button { Text = L.T("Make a support file…", "Créer un fichier d’assistance…"), Location = new Point(left, (int)(13 * k)), Size = new Size((int)(200 * k), (int)(30 * k)), UseVisualStyleBackColor = true };
-            support.Click += delegate { Launcher.Support(); };
+            bool damaged = p[0] == "CR-202";
+            if (damaged) support.Text = L.T("Go back to a daily copy…", "Revenir à une copie…");
+            support.Click += delegate { if (damaged) Launcher.Recover(); else Launcher.Support(); };
             Button again = new Button { Text = L.T("Try again", "Réessayer"), DialogResult = DialogResult.Retry, Size = new Size((int)(110 * k), (int)(30 * k)), Location = new Point((int)(334 * k), (int)(13 * k)), UseVisualStyleBackColor = true };
             Button close = new Button { Text = L.T("Close", "Fermer"), DialogResult = DialogResult.Cancel, Size = new Size((int)(96 * k), (int)(30 * k)), Location = new Point((int)(454 * k), (int)(13 * k)), UseVisualStyleBackColor = true };
             bar.Controls.AddRange(new Control[] { support, again, close });
