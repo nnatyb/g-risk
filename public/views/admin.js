@@ -1,5 +1,6 @@
 // Administration: people & groups, sign-in sources (LDAP / Active Directory, OpenID Connect such as
 // Microsoft Entra ID, ADFS, Keycloak), security policy, access map, branding, AI, system & audit.
+import { AGENTS } from '/core/agents.js';
 import { api, getBranding } from '../lib/api.js';
 import { html, mount, $, $$, on, toast, modal, confirmBox, formData, download, raw } from '../lib/dom.js';
 import { state, setCrumbs, avatar, timeAgo, go } from '../lib/shell.js';
@@ -385,6 +386,7 @@ async function branding(view) {
       <label class="field"><span>${t('Logo')}</span><div class="inline"><input type="file" id="logo-file" accept="image/png,image/jpeg,image/svg+xml,image/webp,image/gif"><button type="button" class="btn flex-none" id="logo-clear">${t('Remove')}</button></div><div class="help">${t('PNG, JPEG, SVG or WebP, up to 1 MB. Stored inside CYPHER-Risk; nothing is loaded from the internet.')}</div></label>
       <div class="grid3"><label class="field"><span>${t('Primary color')}</span><input type="color" name="primaryColor" value="${b.primaryColor}"></label><label class="field"><span>${t('Accent color')}</span><input type="color" name="accentColor" value="${b.accentColor}"></label>
         <label class="field"><span>${t('Report font')}</span><select name="font">${[['sans', t('Sans-serif (Segoe UI / Helvetica)')], ['serif', t('Serif (Georgia)')], ['humanist', t('Humanist (Calibri)')], ['mono', t('Monospace')]].map(([k, l]) => html`<option value="${k}" ${b.font === k ? 'selected' : ''}>${l}</option>`)}</select></label></div>
+      <label class="field"><span>${t('Menu colors')}</span><select name="menuStyle">${[['cool', t('Light and quiet (recommended)')], ['brand', t('Your primary color')]].map(([k, l]) => html`<option value="${k}" ${(b.menuStyle ?? 'cool') === k ? 'selected' : ''}>${l}</option>`)}</select><div class="help">${t('The reports and the sign-in page keep your colors either way.')}</div></label>
       <div class="grid2"><label class="field"><span>${t('Classification marking')}</span><input type="text" name="classification" value="${b.classification}" placeholder="${t('CONFIDENTIAL')}"></label>
         <label class="field"><span>${t('Prepared by')}</span><input type="text" name="preparedBy" value="${b.preparedBy}" placeholder="${t('Risk Management Office')}"></label></div>
       <label class="field"><span>${t('Footer text')}</span><input type="text" name="footer" value="${b.footer}"></label>
@@ -433,7 +435,7 @@ async function branding(view) {
 // ---------- AI ----------
 async function ai(view) {
   const [{ settings: s, providers: P }, log] = await Promise.all([api.get('/api/settings/ai'), api.get('/api/ai/log')]);
-  mount(view, html`<div class="page-head"><div><h1>${t('AI assistant')}</h1><p>${t('Connect your own AI to help draft risks, treatments and executive summaries. Off by default. Nothing is sent until someone clicks an AI button, and every call is logged below.')}</p></div></div>
+  mount(view, html`<div class="page-head"><div><h1>${t('AI assistant')}</h1><p>${t('Connect your own AI for the assistant on the right of every page, its agents and the AI buttons. Off by default. Nothing is sent until someone asks, and every call is logged below.')}</p></div></div>
     <div class="split"><form id="af" class="card">
       <label class="field"><span>${t('Provider')}</span><select name="provider">${Object.entries(P).map(([k, v]) => html`<option value="${k}" ${s.provider === k ? 'selected' : ''}>${t(v.label)}</option>`)}</select>
         <div class="help">${t('For fully local AI, run Ollama, LM Studio or vLLM on your network and choose "OpenAI-compatible".')}</div></label>
@@ -444,10 +446,13 @@ async function ai(view) {
         <label class="field"><span>${t('API key')} ${s.hasApiKey ? html`<span class="tag green">${t('stored')}</span>` : ''}</span><input type="password" name="apiKey" placeholder="${s.hasApiKey ? t('Leave empty to keep the stored key') : t('Not needed for most local servers')}" autocomplete="new-password"><div class="help">${t('Stored on this server only, never shown again, and masked in previews and logs.')}</div></label>
         ${s.hasApiKey ? html`<label class="check"><input type="checkbox" name="clearApiKey"> ${t('Remove the stored key')}</label>` : ''}
         <label class="check anthropic-only"><input type="checkbox" name="refusalFallback" ${s.refusalFallback !== false ? 'checked' : ''}> ${t('If Claude declines a request, retry automatically on a fallback model (Anthropic only)')}</label>
+        <label class="field"><span>${t('What the assistant may read')}</span><select name="scope"><option value="page" ${s.scope === 'all' ? '' : 'selected'}>${t('Only the page that is open')}</option><option value="all" ${s.scope === 'all' ? 'selected' : ''}>${t('Every register and supplier the person can open')}</option></select>
+          <div class="help">${t('With the second choice people can ask about several registers at once, and more data goes to the AI provider.')}</div></label>
+        <fieldset class="field" style="border:0;padding:0;margin:0 0 14px"><legend class="field-label" style="padding:0">${t('Agents people can start')}</legend>${AGENTS.map((a) => html`<label class="check"><input type="checkbox" data-agent-on="${a.id}" ${s.agentsOff?.includes(a.id) ? '' : 'checked'}><span><b>${t(a.name)}</b><br><span class="small muted">${t(a.about)}</span></span></label>`)}</fieldset>
       </div>
       <div class="actions"><button class="btn primary">${t('Save')}</button><button type="button" class="btn" id="ai-test">${t('Test connection')}</button><button type="button" class="btn" id="ai-preview">${t('Show what would be sent')}</button></div>
       <div id="ai-out" style="margin-top:12px"></div></form>
-      <div class="card"><h3>${t('What is sent')}</h3><p class="small">${t("Only the data needed for the action clicked: the register's name, description and scope, the methodology's fields and options, and the titles or fields of the risk concerned. Never passwords, users, comments or other registers.")}</p><p class="small muted">${t('Using a cloud AI provider sends that data to it, under your agreement with that provider. Local providers keep everything on your network.')}</p></div></div>
+      <div class="card"><h3>${t('What is sent')}</h3><p class="small">${t("An AI button sends the register's name, description and scope, the methodology's fields and options, and the titles or fields of the risk concerned. The assistant and its agents send the page that is open, such as a register with its risks, a risk or a supplier, and the other registers and suppliers only if you allow it. Never passwords, comments or the names of your users, unless someone wrote a name in a text.")}</p><p class="small">${t('Agents only prepare proposals. A person picks what to keep, and it is saved with that person’s rights.')}</p><p class="small muted">${t('Using a cloud AI provider sends that data to it, under your agreement with that provider. Local providers keep everything on your network.')}</p></div></div>
     <div class="card"><h2>${t('AI call log')}</h2>${log.length ? html`<div class="table-wrap"><table class="data"><thead><tr><th>${t('When')}</th><th>${t('Who')}</th><th>${t('Purpose')}</th><th>${t('Model')}</th><th>${t('Result')}</th><th>${t('Time')}</th></tr></thead><tbody>${log.map((l) => html`<tr><td class="small nowrap">${timeAgo(l.at)}</td><td class="small">${l.user_name ?? ''}</td><td class="small">${l.purpose}</td><td class="small">${l.provider} · ${l.model}</td><td>${l.ok ? html`<span class="tag green">${t('ok')}</span>` : html`<span class="tag red" title="${l.response}">${t('failed')}</span>`}</td><td class="small">${t('{s} s', { s: t.num(l.ms / 1000, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })}</td></tr>`)}</tbody></table></div>` : html`<p class="muted small">${t('No AI calls yet.')}</p>`}</div>`);
   const f = $('#af');
   const sync = () => {
@@ -466,7 +471,7 @@ async function ai(view) {
   f.addEventListener('submit', async (e) => {
     e.preventDefault();
     try {
-      const saved = await api.put('/api/settings/ai', formData(f));
+      const saved = await api.put('/api/settings/ai', { ...formData(f), agentsOff: $$('[data-agent-on]:not(:checked)', f).map((x) => x.dataset.agentOn) });
       toast(saved.keyRemoved ? t('Saved. The address changed, so the saved API key was removed: enter the key for the new one.') : t('AI settings saved'), saved.keyRemoved ? 'info' : undefined);
       ai(view);
     } catch (x) {

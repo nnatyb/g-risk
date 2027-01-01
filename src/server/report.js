@@ -2,6 +2,7 @@
 // One HTML document with inline CSS and the logo embedded: open it in a browser, print it to PDF,
 // or let docx.js turn it into a Word document, which is why the layout uses simple tables and few classes.
 
+import { readFileSync } from 'node:fs';
 import { LANGS, makeT, N_ } from '../core/i18n.js';
 import { selectedKeys, stageOf, keyLabel, STAGES, STAGE_LABEL } from '../core/kb/analysis.js';
 import { heatmapAxes, heatmapGrid, sortedLevels, scoringFactors, modifierFactors, isMoneyModel, SCORING_MODELS } from '../core/engine.js';
@@ -31,7 +32,13 @@ export const DEFAULT_BRANDING = {
   footer: '',
   showPoweredBy: true,
   defaultLang: 'auto',
+  menuStyle: 'cool', // the menu of the application: its own quiet colors, or the primary color ('brand')
 };
+
+/** The small CYPHER mark next to the line that says which application made a report. */
+const MARK = `data:image/png;base64,${readFileSync(new URL('../../public/brand/mark.png', import.meta.url)).toString('base64')}`;
+/** That line: { text, mark }, or null when the organization turned it off in Administration → Branding. */
+export const madeWith = (b, t) => (b.showPoweredBy ? { text: t('Produced with CYPHER-Risk'), mark: MARK } : null);
 
 const FONTS = {
   sans: "'Segoe UI', 'Helvetica Neue', Arial, sans-serif",
@@ -55,6 +62,7 @@ export function sanitizeBranding(input = {}) {
   for (const k of ['primaryColor', 'accentColor']) if (COLOR_RE.test(input[k] ?? '')) b[k] = input[k];
   if (FONTS[input.font]) b.font = input.font;
   if (typeof input.showPoweredBy === 'boolean') b.showPoweredBy = input.showPoweredBy;
+  if (['cool', 'brand'].includes(input.menuStyle)) b.menuStyle = input.menuStyle;
   if (input.defaultLang === 'auto' || LANGS[input.defaultLang]) b.defaultLang = input.defaultLang;
   return b;
 }
@@ -257,8 +265,12 @@ export async function renderReport({ register, risks, branding: brandIn, options
     ...frameworks.map((f) => ({ title: t('Statement of Applicability — {framework}', { framework: f.name }), html: soaHtml(f, t) })),
   ].map((a, i) => ({ ...a, title: t('Annex {letter}. {title}', { letter: String.fromCharCode(65 + i), title: a.title }) }));
 
+  // At the bottom of every printed page. Browsers that cannot do this print it once, in .footer.
+  const made = madeWith(b, t);
+  const everyPage = made ? ` @bottom-center { content: ${JSON.stringify(made.text)}; font: 8pt ${FONTS[b.font]}; color: #6b7480; padding-left: 5mm; background: url("${made.mark}") left center / 3.6mm no-repeat; width: max-content; }` : '';
+
   const css = `
-  @page { size: A4; margin: 18mm 16mm 20mm; }
+  @page { size: A4; margin: 18mm 16mm 20mm;${everyPage} }
   * { box-sizing: border-box; }
   body { font-family: ${FONTS[b.font]}; color: #1d232b; font-size: 10.5pt; line-height: 1.5; margin: 0; background: #fff; }
   .page { max-width: 190mm; margin: 0 auto; padding: 0 4mm; } .page.broad { max-width: none; padding: 0; }
@@ -302,11 +314,12 @@ export async function renderReport({ register, risks, branding: brandIn, options
   table.sheet { font-size: 7.5pt; line-height: 1.35; } table.sheet th, table.sheet td { padding: 4px 5px; overflow-wrap: anywhere; } table.sheet .chip { font-size: 7pt; padding: 1px 5px; white-space: normal; }
   .sign td { padding: 22px 12px 4px 0; border-bottom: 1px solid #8a93a0; width: 33%; }
   .footer { margin-top: 30px; border-top: 1px solid #d5dae1; padding-top: 8px; font-size: 8.5pt; color: #6b7480; }
+  .made { text-align: center; margin: 18px 0; font-size: 8.5pt; color: #6b7480; } .made img { width: 14px; height: 14px; vertical-align: -3px; margin-right: 6px; }
   .pagebreak { page-break-before: always; }
   .map { border: 1px solid #e3e7ec; border-radius: 6px; padding: 6px; margin: 6px 0 14px; page-break-inside: avoid; }
   .map svg { width: 100%; height: auto; max-height: 240mm; }
-  @media screen { body { background: #e9edf2; } .page { background: #fff; box-shadow: 0 2px 18px rgba(0,0,0,.08); padding: 14mm 16mm; margin: 16px auto; } .page.broad { max-width: 277mm; padding: 10mm 12mm; } }
-  @media print { .noprint { display: none !important; } }
+  @media screen { .onpaper { display: none; } body { background: #e9edf2; } .page { background: #fff; box-shadow: 0 2px 18px rgba(0,0,0,.08); padding: 14mm 16mm; margin: 16px auto; } .page.broad { max-width: 277mm; padding: 10mm 12mm; } }
+  @media print { .made { display: none; } .noprint { display: none !important; } }
   `;
 
   const logo = b.logo ? `<img class="logo" src="${b.logo}" alt="${esc(t('{org} logo', { org: orgName }))}">` : '';
@@ -559,8 +572,9 @@ ${registerSection}
 <p>${esc(t('By signing, the risk owners accept the residual risks described in this report and approve the treatment plan.'))}</p>
 <table class="sign" style="width:100%;border-collapse:collapse"><tr><td>${esc(t('Name'))}</td><td>${esc(t('Role'))}</td><td>${esc(t('Signature & date'))}</td></tr><tr><td>&nbsp;</td><td></td><td></td></tr></table>
 
-<div class="footer">${esc(classification)} · ${esc(orgName)} · ${esc(date)}${b.footer ? ` · ${esc(b.footer)}` : ''}${b.showPoweredBy ? ` · ${esc(t('Generated with CYPHER-Risk (open source)'))}` : ''}</div>
+<div class="footer">${esc(classification)} · ${esc(orgName)} · ${esc(date)}${b.footer ? ` · ${esc(b.footer)}` : ''}${made && !options.mapText ? `<span class="onpaper"> · ${esc(made.text)}</span>` : ''}</div>
 </div>
 ${annexes.length ? `<div class="page broad wide">${annexes.map((a, i) => `<h2${i ? ' class="pagebreak"' : ''}>${esc(a.title)}</h2>${a.html}`).join('')}</div>` : ''}
+${made && !options.mapText ? `<div class="made"><img src="${made.mark}" alt="">${esc(made.text)}</div>` : ''}
 </body></html>`;
 }

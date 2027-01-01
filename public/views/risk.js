@@ -750,7 +750,7 @@ export async function renderRisk(view, [registerId, riskId], query) {
           <div class="card"><h3>${t('Current level')}</h3>
             <div class="result-box"><div class="small muted">${t('Inherent')}</div><div data-result="inherent"></div></div>
             <div class="result-box" style="margin-top:8px"><div class="small muted">${t('Residual')}</div><div data-result="residual"></div></div></div>
-          <div class="card assistant"><h3>✦ ${t('Assistant')}</h3><div id="advice"></div></div>
+          <div class="card assistant"><h3>${t('Next steps')}</h3><div id="advice"></div></div>
           <div class="card" id="related"></div>
           <div class="card"><h3>${t('Tasks for this risk')}</h3><div id="tasks"></div></div>
           <div class="card"><h3>${t('Process')}</h3><ul class="tasks">${c.process.phases.map((p, i) => {

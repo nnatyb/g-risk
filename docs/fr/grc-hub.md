@@ -15,10 +15,23 @@ CYPHER-Risk reste gratuit et fonctionne entièrement sans GRC Hub. Rien n’est 
 
 ## 1. Connecter
 
-1. Dans le GRC Hub, ouvrez la connexion CYPHER-Risk, saisissez l’adresse de CYPHER-Risk et créez une clé. Elle n’est affichée qu’une fois.
-2. Dans CYPHER-Risk, ouvrez *Administration → GRC Hub*, saisissez l’adresse du GRC Hub, collez la clé et choisissez **Connecter**.
-3. Si le GRC Hub a créé son propre certificat, CYPHER-Risk en montre l’empreinte. Ne l’acceptez que si le GRC Hub affiche la même. Quand ce certificat est renouvelé, acceptez le nouveau au même endroit.
-4. Cochez les registres que le GRC Hub peut recevoir.
+1. Dans CYPHER-Risk, ouvrez *Administration → GRC Hub*. **Adresse de CYPHER-Risk** est celle que demande le GRC Hub : choisissez **Copier l’adresse**.
+2. Dans le GRC Hub, ouvrez la connexion CYPHER-Risk, saisissez cette adresse et créez une clé. Elle n’est affichée qu’une fois.
+3. De retour dans CYPHER-Risk, sur la même page, saisissez l’adresse du GRC Hub, collez la clé et choisissez **Connecter**.
+4. Si le GRC Hub a créé son propre certificat, CYPHER-Risk en montre l’empreinte. Ne l’acceptez que si le GRC Hub affiche la même. Quand ce certificat est renouvelé, acceptez le nouveau au même endroit.
+5. Cochez les registres que le GRC Hub peut recevoir.
+
+### Quelle adresse ?
+
+| La page indique | Ce que cela veut dire |
+|---|---|
+| Rien de plus que l’adresse | Elle fonctionne depuis les autres ordinateurs. Utilisez-la. |
+| *Cette adresse ne fonctionne que sur l’ordinateur où CYPHER-Risk est installé* | Elle commence par `https://localhost`. Utilisez-la seulement si le GRC Hub est ouvert sur ce même ordinateur. |
+| *CYPHER-Risk n’a pas encore d’adresse pour le GRC Hub* | Elle n’est pas en HTTPS, ou contient quelque chose après le nom, et le GRC Hub la refuse. |
+
+Dans les deux derniers cas, **Obtenir une adresse qui fonctionne sur tous les ordinateurs** donne les étapes, sous forme de message à suivre ou à envoyer à la personne qui gère cet ordinateur.
+
+**Vous n’êtes pas administrateur de CYPHER-Risk ?** La page n’est pas dans votre menu. Demandez à un administrateur de CYPHER-Risk l’adresse qui y est affichée.
 
 ## 2. Envoyer un registre
 

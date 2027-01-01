@@ -43,7 +43,7 @@ Des connexions ne sont établies que lorsqu'un administrateur active l'une de ce
 
 | Fonctionnalité | Destination | Quand | Ce qui est envoyé |
 |---|---|---|---|
-| Assistant IA | Le point de terminaison configuré par l'administrateur (par ex. `http://localhost:11434/v1` pour Ollama, `https://api.anthropic.com`) | Uniquement lorsqu'une personne clique sur une action IA | Voir « IA » ci-dessous. |
+| Assistant IA | Le point de terminaison configuré par l'administrateur (par ex. `http://localhost:11434/v1` pour Ollama, `https://api.anthropic.com`) | Uniquement lorsqu'une personne clique sur une action IA, interroge l'assistant ou lance un agent | Voir « IA » ci-dessous. |
 | Connexion LDAP / Active Directory | L'URL d'annuaire configurée (par ex. `ldaps://dc01.corp.local:636`) | À chaque connexion via l'annuaire, et lors d'un clic sur *Tester* | Liaison (bind) avec le compte de service, recherche de l'utilisateur, puis liaison avec le mot de passe de l'utilisateur pour le vérifier. |
 | Connexion OpenID Connect | L'émetteur configuré (par ex. `https://adfs.corp.local/adfs`, `https://login.microsoftonline.com/<tenant>/v2.0`) | À chaque connexion SSO | Document de découverte et clés de signature (mis en cache 1 heure), puis échange du code d'autorisation. Le navigateur de l'utilisateur est redirigé vers le fournisseur d'identité pour se connecter. |
 | Plateforme d'actifs (CMDB, ITSM) | La plateforme configurée (par ex. `https://glpi.corp.local`) ; pour Jira Assets, aussi `https://api.atlassian.com` | À la fréquence choisie, et lors d'un clic sur *Synchroniser maintenant* ou *Tester* | Le compte ou le jeton, et des requêtes de lecture. Rien n'est écrit sur la plateforme ; certaines ouvrent une session ou une recherche par une requête POST. |
@@ -83,16 +83,22 @@ La page *Système et prérequis* de CYPHER-Risk liste les connexions sortantes d
 
 ## IA : ce qui est envoyé
 
-Uniquement lorsqu'une personne clique sur une action IA, et uniquement les données dont cette action a besoin :
+Uniquement lorsqu'une personne clique sur une action IA, interroge l'assistant ou lance un agent, et uniquement les données nécessaires :
 
 | Action | Données envoyées |
 |---|---|
 | Suggérer des risques | Nom, description et périmètre du registre ; champs et options de la méthodologie ; titres des risques existants ; texte d'orientation facultatif. |
 | Améliorer un risque | Nom et description du registre ; champs de la méthodologie et options de traitement ; titre et valeurs des champs du risque. |
 | Synthèse pour la direction | Nom et périmètre du registre ; nom de la méthodologie ; nombre de risques par niveau ; référence, titre, niveau et option de traitement des 8 principaux risques. |
+| L'assistant et ses agents, sur un registre | La question ; le nom, la description, le périmètre et les chiffres du registre ; sa méthodologie ; les titres, niveaux, décisions et dates de ses risques ; les échéances de la personne dans ce registre. L'assistant peut ensuite lire en entier tout risque de ce registre. |
+| Les mêmes, sur un risque | La question ; les champs, évaluations, traitement et actions du risque ; le nom et le périmètre du registre. L'assistant peut ensuite lire les autres risques de ce registre. |
+| Les mêmes, sur un fournisseur | La question ; le nom, le niveau, les contrats, constats, incidents et sous-traitants du fournisseur, et les titres des risques et actifs liés. |
+| Les mêmes, sur toute autre page | La question et, si la réponse en a besoin, la liste des échéances de la personne qui demande. |
 | Tester la connexion | Une phrase fixe. |
 
-CYPHER-Risk n'envoie jamais de noms d'utilisateur, de commentaires, de mots de passe ni de données d'autres registres. Les administrateurs peuvent prévisualiser la requête exacte (clé masquée) avant d'activer l'assistant. Choisissez un modèle local pour que tout reste sur votre réseau.
+CYPHER-Risk n'envoie jamais de noms d'utilisateur, de commentaires ni de mots de passe, sauf si quelqu'un a écrit un nom dans un texte. Il n'envoie des données d'autres registres et fournisseurs que si un administrateur choisit *Tous les registres et fournisseurs que la personne peut ouvrir*, et alors seulement ce que la personne qui demande peut ouvrir. Les administrateurs peuvent prévisualiser la requête exacte (clé masquée) avant d'activer l'assistant, et chacun le peut avec *Voir ce qui est envoyé*. Le journal garde chaque requête.
+
+Les agents ne peuvent rien modifier. Ils préparent des propositions ; une personne coche ce qu'elle garde, et l'enregistrement se fait avec ses droits. Les administrateurs peuvent désactiver chaque agent. Voir [l'assistant](assistant.md). Choisissez un modèle local pour que tout reste sur votre réseau.
 
 ## Protection des données
 

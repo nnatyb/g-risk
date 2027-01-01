@@ -3,6 +3,7 @@ import { api } from './api.js';
 import { html, mount, $, $$ } from './dom.js';
 import { go, state } from './shell.js';
 import { t } from './i18n.js';
+import { icon } from './icons.js';
 import { LESSONS } from '/core/learn.js';
 import { lessonText } from '../views/learn.js';
 
@@ -24,12 +25,12 @@ export function openPalette() {
   const list = $('#pal-list', back);
 
   // The pages of the menu, as this person sees it, and what they can create.
-  const pages = [...document.querySelectorAll('#sidebar [data-nav]')].map((a) => ({ ico: a.querySelector('.ico')?.textContent ?? '', title: a.textContent.replace(a.querySelector('.ico')?.textContent ?? '', '').trim(), sub: a.closest('.nav-sec')?.querySelector('.nav-label span')?.textContent ?? '', href: a.dataset.nav }));
-  if (state.me.canCreateRegisters) pages.push({ ico: '✚', title: t('New risk register'), sub: t('Create'), href: '#/registers?new=1' }, { ico: '✚', title: t('New asset register'), sub: t('Create'), href: '#/assets?new=1' });
-  pages.push({ ico: '👤', title: t('My account & security'), sub: '', href: '#/account' });
-  pages.push({ ico: '⌨', title: t('Programming interface (API)'), sub: t('Access tokens for scripts and other tools'), href: '#/api' });
+  const pages = [...document.querySelectorAll('#sidebar [data-nav]')].map((a) => ({ ico: a.dataset.ico, title: a.querySelector('.lbl').textContent, sub: a.closest('.nav-sec')?.querySelector('.nav-label span')?.textContent ?? '', href: a.dataset.nav }));
+  if (state.me.canCreateRegisters) pages.push({ ico: 'compose', title: t('New risk register'), sub: t('Create'), href: '#/registers?new=1' }, { ico: 'compose', title: t('New asset register'), sub: t('Create'), href: '#/assets?new=1' });
+  pages.push({ ico: 'user', title: t('My account & security'), sub: '', href: '#/account' });
+  pages.push({ ico: 'link', title: t('Programming interface (API)'), sub: t('Access tokens for scripts and other tools'), href: '#/api' });
 
-  const lessons = LESSONS.map((l) => ({ ico: '?', title: t(l.title), sub: t('Lesson'), href: `#/learn/${l.id}`, text: lessonText(l) }));
+  const lessons = LESSONS.map((l) => ({ ico: 'learn', title: t(l.title), sub: t('Lesson'), href: `#/learn/${l.id}`, text: lessonText(l) }));
 
   let items = [];
   let at = 0;
@@ -41,7 +42,7 @@ export function openPalette() {
     mount(list, items.length
       ? groups.filter((g) => g.items.length).map((g) => html`<div class="pal-group" role="presentation">${g.label}</div>${g.items.map((x) => {
           n++;
-          return html`<div class="pal-item" role="option" id="pal-${n}" data-i="${n}" aria-selected="${n === 0}"><span class="ico" aria-hidden="true">${x.ico}</span><span class="pal-t">${x.title}</span><span class="small muted">${x.sub}</span></div>`;
+          return html`<div class="pal-item" role="option" id="pal-${n}" data-i="${n}" aria-selected="${n === 0}"><span class="ico" aria-hidden="true">${icon(x.ico)}</span><span class="pal-t">${x.title}</span><span class="small muted">${x.sub}</span></div>`;
         })}`)
       : html`<div class="empty small">${t('Nothing found.')}</div>`);
     input.setAttribute('aria-activedescendant', items.length ? 'pal-0' : '');
@@ -78,10 +79,10 @@ export function openPalette() {
       const r = await api.get(`/api/search?q=${encodeURIComponent(input.value.trim())}`).catch(() => null);
       if (!r || mine !== seq) return;
       draw([
-        { label: t('Risks'), items: r.risks.map((x) => ({ ico: '⚠', title: `${x.ref} ${x.title}`, sub: x.register_name, href: `#/registers/${x.register_id}/risks/${x.id}` })) },
-        { label: t('Assets'), items: r.assets.map((x) => ({ ico: '◫', title: `${x.ref} ${x.name}`, sub: x.register_name, href: `#/assets/${x.register_id}/a/${x.id}` })) },
-        { label: t('Suppliers'), items: r.suppliers.map((x) => ({ ico: '⇆', title: `${x.ref} ${x.name}`, sub: '', href: `#/suppliers/${x.id}` })) },
-        { label: t('Registers'), items: r.registers.map((x) => ({ ico: '▤', title: x.name, sub: x.kind === 'asset' ? t('Asset register') : t('Risk register'), href: x.kind === 'asset' ? `#/assets/${x.id}` : `#/registers/${x.id}` })) },
+        { label: t('Risks'), items: r.risks.map((x) => ({ ico: 'risk', title: `${x.ref} ${x.title}`, sub: x.register_name, href: `#/registers/${x.register_id}/risks/${x.id}` })) },
+        { label: t('Assets'), items: r.assets.map((x) => ({ ico: 'assets', title: `${x.ref} ${x.name}`, sub: x.register_name, href: `#/assets/${x.register_id}/a/${x.id}` })) },
+        { label: t('Suppliers'), items: r.suppliers.map((x) => ({ ico: 'suppliers', title: `${x.ref} ${x.name}`, sub: '', href: `#/suppliers/${x.id}` })) },
+        { label: t('Registers'), items: r.registers.map((x) => ({ ico: 'registers', title: x.name, sub: x.kind === 'asset' ? t('Asset register') : t('Risk register'), href: x.kind === 'asset' ? `#/assets/${x.id}` : `#/registers/${x.id}` })) },
         { label: t('Pages'), items: found },
         { label: t('Lessons'), items: learn },
       ]);

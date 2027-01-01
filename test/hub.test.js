@@ -6,6 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { startApp } from './helpers/app.js';
 import { startHub } from './helpers/hub.js';
 import { deliveryKey, makePass, readKey, readPass, signature, viewKey, cleanHubUrl } from '../src/server/hub.js';
+import { addressState } from '../src/server/routes/hub.js';
 
 // ---------- the examples of the format ----------
 const SECRET = 'c2VjcmV0LWZvci10ZXN0LW9ubHktMzItYnl0ZXMhISE';
@@ -86,6 +87,13 @@ const hurry = () => {
   db.close();
 };
 
+test('the address for the Hub: what it is worth there', () => {
+  for (const [url, state] of Object.entries({
+    'https://risk.example.com': 'ready', 'https://risk.example.com:8443': 'ready', 'https://localhost:4380': 'local', 'http://127.0.0.1:4380': 'local',
+    'https://localhost.example.com': 'ready', 'http://risk.example.com': 'http', 'https://intranet.example.com/risk': 'refused', 'https://[::1]:4380': 'refused', '': 'refused',
+  })) assert.equal(addressState(url), state, url);
+});
+
 test('connecting: an unknown certificate is shown, then accepted for this Hub alone', async () => {
   const key = hub.key('org-first');
   assert.equal((await viewer('GET', '/api/admin/grc-hub')).status, 403);
@@ -94,7 +102,10 @@ test('connecting: an unknown certificate is shown, then accepted for this Hub al
   assert.equal(first.data.ok, false);
   assert.equal(first.data.certificate.fingerprint, hub.fingerprint);
   assert.equal(hub.state.log.length, 0, 'nothing is sent before the certificate is accepted');
-  assert.equal((await api('GET', '/api/admin/grc-hub')).data.connection, null);
+  const before = (await api('GET', '/api/admin/grc-hub')).data;
+  assert.equal(before.connection, null);
+  assert.equal(before.addressState, 'local');
+  assert.ok(before.baseUrl);
   const impostor = await startHub({ tls: true });
   assert.equal((await api('PUT', '/api/admin/grc-hub', { url: impostor.url, key, cert: first.data.certificate.pem })).data.ok, false);
   await impostor.stop();
@@ -180,6 +191,13 @@ test('reports come from the version sent, with their Word and Excel files', asyn
   const soa = await embed('report/applicability');
   assert.equal(soa.data.frameworks[0].groups[0].items[0].id, 'A.5.1');
   assert.ok(soa.data.frameworks[0].groups[0].items[0].name);
+
+  // Both say which application made them, unless Administration → Branding turns it off.
+  assert.ok(r.data.html.includes('Produit avec CYPHER-Risk'));
+  assert.equal(soa.data.made, 'Produced with CYPHER-Risk');
+  const branding = (await api('GET', '/api/settings/branding')).data;
+  await api('PUT', '/api/settings/branding', { ...branding, showPoweredBy: false });
+  assert.equal((await embed('report/applicability').finally(() => api('PUT', '/api/settings/branding', branding))).data.made, null);
 });
 
 test('a Hub that stops: the deliveries wait, survive, and arrive in order', async () => {

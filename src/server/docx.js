@@ -71,10 +71,15 @@ class Writer {
     const size = buf?.length > 24 ? pictureSize(buf) : null;
     if (!size?.[0] || !size[1]) return '';
     const k = Math.min(2880000 / size[0], 1008000 / size[1], 9525); // at most 80 × 28 mm
-    const ext = `cx="${Math.round(size[0] * k)}" cy="${Math.round(size[1] * k)}"`;
     const id = this.media.push({ name: `image${this.media.length + 1}.${m[1]}`, buf });
+    return this.drawing(`img${id}`, id, size.map((x) => Math.round(x * k)), n.attrs.alt);
+  }
+
+  /** A picture of the part that names it rel; size: [width, height] in EMU; lower: half-points under the line of text. */
+  drawing(rel, id, [cx, cy], alt = '', lower = 0) {
+    const ext = `cx="${cx}" cy="${cy}"`;
     const dml = 'http://schemas.openxmlformats.org/drawingml/2006';
-    return `<w:r><w:drawing><wp:inline xmlns:wp="${dml}/wordprocessingDrawing" distT="0" distB="0" distL="0" distR="0"><wp:extent ${ext}/><wp:docPr id="${id}" name="Picture ${id}" descr="${esc(n.attrs.alt ?? '')}"/><a:graphic xmlns:a="${dml}/main"><a:graphicData uri="${dml}/picture"><pic:pic xmlns:pic="${dml}/picture"><pic:nvPicPr><pic:cNvPr id="${id}" name="Picture ${id}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="img${id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext ${ext}/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
+    return `<w:r>${lower ? `<w:rPr><w:position w:val="-${lower}"/></w:rPr>` : ''}<w:drawing><wp:inline xmlns:wp="${dml}/wordprocessingDrawing" distT="0" distB="0" distL="0" distR="0"><wp:extent ${ext}/><wp:docPr id="${id}" name="Picture ${id}" descr="${esc(alt)}"/><a:graphic xmlns:a="${dml}/main"><a:graphicData uri="${dml}/picture"><pic:pic xmlns:pic="${dml}/picture"><pic:nvPicPr><pic:cNvPr id="${id}" name="Picture ${id}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${rel}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext ${ext}/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
   }
 
   /** The look of a node, from its tag and the classes of the report. */
@@ -248,8 +253,8 @@ function numberingXml() {
   return `${XML}<w:numbering ${NS}>${kind(0, levels('bullet', (i) => (i % 2 ? '–' : '•')))}${kind(1, levels('decimal', (i) => `%${i + 1}.`))}<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num><w:num w:numId="2"><w:abstractNumId w:val="1"/></w:num></w:numbering>`;
 }
 
-/** options: { title, lang, primary, accent, font, footer } */
-export function docxFromHtml(source, { title = '', lang = 'en', primary, accent, font = 'Calibri', footer = '' } = {}) {
+/** options: { title, lang, primary, accent, font, footer, made }; made: { text, mark }, a line with a small PNG on every page */
+export function docxFromHtml(source, { title = '', lang = 'en', primary, accent, font = 'Calibri', footer = '', made = null } = {}) {
   const w = new Writer({ primary, accent });
   const tree = parseHtml(source);
   const body = w.blocks(find(tree, 'body') ?? tree).join('');
@@ -260,6 +265,7 @@ export function docxFromHtml(source, { title = '', lang = 'en', primary, accent,
   const grey = { color: '6B7480', size: 16 };
   const greyRun = '<w:rPr><w:color w:val="6B7480"/><w:sz w:val="16"/></w:rPr>';
   const field = (code) => `<w:r>${greyRun}<w:fldChar w:fldCharType="begin"/></w:r><w:r>${greyRun}<w:instrText xml:space="preserve"> ${code} </w:instrText></w:r><w:r>${greyRun}<w:fldChar w:fldCharType="separate"/></w:r>${w.run('1', grey)}<w:r>${greyRun}<w:fldChar w:fldCharType="end"/></w:r>`;
+  const madeLine = made ? `<w:p><w:pPr><w:spacing w:after="0"/><w:jc w:val="center"/></w:pPr>${w.drawing('rMark', 9000, [130000, 130000], '', 5)}${w.run(`  ${made.text}`, grey)}</w:p>` : '';
   const type = (part, kind) => `<Override PartName="/${part}" ContentType="application/vnd.openxmlformats-${kind}+xml"/>`;
   const rel = (id, kind, target) => `<Relationship Id="${id}" Type="${REL}/${kind}" Target="${target}"/>`;
   const word = 'officedocument.wordprocessingml';
@@ -270,7 +276,8 @@ export function docxFromHtml(source, { title = '', lang = 'en', primary, accent,
     'word/document.xml': `${XML}<w:document ${NS}><w:body>${content}${w.part(endsWide)}</w:body></w:document>`,
     'word/styles.xml': stylesXml({ font, lang, P: w.P, A: w.A }),
     'word/numbering.xml': numberingXml(),
-    'word/footer1.xml': `${XML}<w:ftr ${NS}><w:p><w:pPr><w:pBdr><w:top w:val="single" w:sz="4" w:space="4" w:color="D5DAE1"/></w:pBdr><w:jc w:val="center"/></w:pPr>${w.run(`${footer} · `, grey)}${field('PAGE')}${w.run(' / ', grey)}${field('NUMPAGES')}</w:p></w:ftr>`,
+    'word/footer1.xml': `${XML}<w:ftr ${NS}><w:p><w:pPr><w:pBdr><w:top w:val="single" w:sz="4" w:space="4" w:color="D5DAE1"/></w:pBdr><w:jc w:val="center"/></w:pPr>${w.run(`${footer} · `, grey)}${field('PAGE')}${w.run(' / ', grey)}${field('NUMPAGES')}</w:p>${madeLine}</w:ftr>`,
+    ...(made ? { 'word/_rels/footer1.xml.rels': `${XML}<Relationships xmlns="${PKG}/relationships">${rel('rMark', 'image', 'media/mark.png')}</Relationships>`, 'word/media/mark.png': Buffer.from(made.mark.split(',')[1], 'base64') } : {}),
     'word/_rels/document.xml.rels': `${XML}<Relationships xmlns="${PKG}/relationships">${rel('rStyles', 'styles', 'styles.xml')}${rel('rNum', 'numbering', 'numbering.xml')}${rel('rFooter', 'footer', 'footer1.xml')}${w.media.map((m, i) => rel(`img${i + 1}`, 'image', `media/${m.name}`)).join('')}</Relationships>`,
     ...Object.fromEntries(w.media.map((m) => [`word/media/${m.name}`, m.buf])),
   });

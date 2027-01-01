@@ -313,7 +313,7 @@ export default {
   'Name': 'Nom',
   'Role': 'Rôle',
   'Signature & date': 'Signature et date',
-  'Generated with CYPHER-Risk (open source)': 'Généré avec CYPHER-Risk (open source)',
+  'Produced with CYPHER-Risk': 'Produit avec CYPHER-Risk',
   'The setup code is not correct. It is shown in the window where CYPHER-Risk started, in its log file, and in setup-code.txt in the data folder.':
     "Le code d'installation est incorrect. Il est affiché dans la fenêtre où CYPHER-Risk a démarré, dans son fichier journal et dans setup-code.txt dans le dossier de données.",
   'Bad request': 'Requête incorrecte',

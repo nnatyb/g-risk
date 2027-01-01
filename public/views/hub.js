@@ -12,14 +12,44 @@ export async function hubPage(page) {
   let form = !d.connection; // the address and key are only shown to connect, or to change them
   let typed = {};
   let trust = null; // the certificate to compare
+  let help = false; // the way to another address stays open when the page is redrawn
 
   const field = (name, label, value, help, extra = '') => html`<label class="field"><span>${label} <span class="req">*</span></span><input type="text" name="${name}" value="${value}" autocomplete="off" spellcheck="false" ${extra}><div class="help">${help}</div></label>`;
-  const warnings = () => html`${d.localOnly ? html`<p class="note warn small">${t('CYPHER-Risk only answers on this computer ({url}). The GRC Hub can show its visuals only to people who use this computer. To show them to others, share CYPHER-Risk on the network.', { url: d.baseUrl })}</p>` : ''}${d.https ? '' : html`<p class="note warn small">${t('The GRC Hub can only show visuals from a CYPHER-Risk that uses HTTPS. Turn it on in the settings of CYPHER-Risk.')}</p>`}`;
+  // The address people enter in the GRC Hub, or what to do when it would not work there.
+  const message = () => [
+    t('Hello,'),
+    t('We want to show our risks in CYPHER GRC-Hub. CYPHER-Risk needs an address that works from everyone’s computer, with HTTPS. Its present address is {url}.', { url: d.baseUrl }),
+    t('Could you do this on the computer where CYPHER-Risk is installed?'),
+    [
+      t('1. On Windows, open the Start menu, “CYPHER-Risk settings and repair”, then “Change who uses it, the port or the certificate”. On Linux, run: sudo cypher-risk setup. On a Mac, run: sudo /usr/local/bin/cypher-risk setup'),
+      t('2. Choose use by colleagues through the network.'),
+      t('3. Enter a name that all our computers can find, such as risk.example.com, without anything after it.'),
+      t('4. Choose a certificate that our computers trust. With a temporary one, browsers show a warning and the visuals can stay empty.'),
+    ].join('\n'),
+    t('If CYPHER-Risk runs in a container or behind another web server, set CYPHER_RISK_PUBLIC_URL to its full address, such as https://risk.example.com.'),
+    t('Then please send me the new address. It is in CYPHER-Risk, menu Administration, GRC Hub, under “Address of CYPHER-Risk”. Thank you.'),
+  ].join('\n\n');
+
+  const addressCard = () => {
+    const ready = d.addressState === 'ready';
+    const usable = ready || d.addressState === 'local';
+    return html`<div class="card" id="hub-address"><h2>${t('Address of CYPHER-Risk')}</h2>
+      ${usable ? html`<p class="small muted">${t('The GRC Hub asks for this address. Enter it there exactly as it is here.')}</p>
+      <div class="actions" style="margin:8px 0 14px"><code class="secret" id="hub-own" style="letter-spacing:0;font-size:15px" tabindex="0">${d.baseUrl}</code><button type="button" class="btn" data-copy="hub-own">${t('Copy the address')}</button></div>` : ''}
+      ${ready ? html`<p class="small">${t('Someone else manages the GRC Hub? Send them this address, and ask them for a connection key.')}</p>` : html`<div class="note warn small">${
+        d.addressState === 'local' ? html`<b>${t('This address only works on the computer where CYPHER-Risk is installed.')}</b> ${t('Use it if you open the GRC Hub on that same computer. For people on other computers, CYPHER-Risk first needs an address on the network: otherwise they see the list of risks, but no visuals, reports or links.')}`
+        : html`<b>${t('CYPHER-Risk does not have an address for the GRC Hub yet.')}</b> ${d.addressState === 'http' ? t('Its present address, {url}, does not use HTTPS, so the GRC Hub refuses it.', { url: d.baseUrl }) : t('The GRC Hub refuses its present address, {url}. It needs a name with nothing after it, such as https://risk.example.com.', { url: d.baseUrl })}`}</div>
+      <details ${help || !usable ? 'open' : ''}><summary>${t('Get an address that works on every computer')}</summary>
+        <p class="small" style="margin-top:8px">${t('This is done once, on the computer where CYPHER-Risk is installed. The message below explains how: follow it yourself, or send it to the person who manages that computer. The new address then appears here.')}</p>
+        ${d.connection ? html`<p class="small">${t('Afterwards, enter the new address in the GRC Hub too.')}</p>` : ''}
+        <textarea id="hub-message" readonly rows="17" style="field-sizing:content" aria-label="${t('Message to send')}">${message()}</textarea>
+        <div class="actions" style="margin-top:10px"><button type="button" class="btn" data-copy="hub-message">${t('Copy the message')}</button></div></details>`}</div>`;
+  };
 
   const connectCard = () => {
     const c = d.connection;
     return html`<div class="card"><h2>${c ? t('Change the connection') : t('Connect a GRC Hub')}</h2>
-      <ol class="small"><li>${t('In the GRC Hub, open the CYPHER-Risk connection, enter this address and create a connection key:')} <code>${d.baseUrl}</code></li><li>${t('Paste the key below. The GRC Hub shows it only once.')}</li></ol>
+      <ol class="small"><li>${t('In the GRC Hub, open the CYPHER-Risk connection, enter the address of CYPHER-Risk shown above and create a connection key.')}</li><li>${t('Paste the key below. The GRC Hub shows it only once.')}</li></ol>
       <form id="hf"><div id="hub-err"></div>
         ${field('url', t('Address of the GRC Hub'), typed.url ?? c?.url ?? '', t('As people open it, such as https://hub.example.com'))}
         ${field('key', t('Connection key'), typed.key ?? '', c ? t('Leave empty to keep the current key.') : t('It starts with cypher-connect-1.'))}
@@ -54,7 +84,7 @@ export async function hubPage(page) {
 
   const draw = () =>
     mount(view, html`<div class="page-head"><div><h1>${t('GRC Hub')}</h1><p>${t('Show the risks managed here in CYPHER GRC-Hub: a list, the visuals and the reports. Risks are still edited only in CYPHER-Risk.')}</p></div></div>
-      ${warnings()}${d.connection ? stateCard() : ''}${form ? connectCard() : ''}${d.connection ? html`${registersCard()}${signInCard()}` : ''}`);
+      ${addressCard()}${d.connection ? stateCard() : ''}${form ? connectCard() : ''}${d.connection ? html`${registersCard()}${signInCard()}` : ''}`);
 
   draw();
   on(view, 'submit', '#hf', async (e, f) => {
@@ -78,6 +108,20 @@ export async function hubPage(page) {
       mount($('#hub-err'), html`<div class="err-list">${x.message}</div>`);
     } finally {
       button.disabled = false;
+    }
+  });
+  view.addEventListener('toggle', (e) => (help = e.target.open), true);
+  on(view, 'click', '[data-copy]', async (e, b) => {
+    const from = document.getElementById(b.dataset.copy);
+    try {
+      await navigator.clipboard.writeText(from.value ?? from.textContent);
+      toast(t('Copied'));
+    } catch { // not allowed by the browser, or no HTTPS
+      if (from.select) {
+        from.focus();
+        from.select();
+      } else getSelection().selectAllChildren(from);
+      toast(t('Press Ctrl+C to copy the selected text'), 'info');
     }
   });
   on(view, 'click', '#hub-cancel', () => {

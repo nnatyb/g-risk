@@ -44,9 +44,10 @@ class Styles {
 
 /**
  * sheets: [{ name, title, note, columns: [{ label, width, choices }], rows: [[cell]] }]; choices: a list to pick from.
+ * made: a line under each table and at the bottom of each printed page.
  * A cell: text, number, null, { date }, { money, currency }, { percent }, { band: { label, color } }.
  */
-export function workbook(sheets, { primary = '#1f3a5f', creator = APP_NAME, dateFormat = 'yyyy-mm-dd' } = {}) {
+export function workbook(sheets, { primary = '#1f3a5f', creator = APP_NAME, dateFormat = 'yyyy-mm-dd', made = '' } = {}) {
   const st = new Styles();
   const inline = (ref, style, x) => `<c r="${ref}" s="${st.get(style)}" t="inlineStr"><is><t xml:space="preserve">${esc(String(x).slice(0, 32000))}</t></is></c>`;
   const body = { wrap: true, border: true };
@@ -83,11 +84,12 @@ export function workbook(sheets, { primary = '#1f3a5f', creator = APP_NAME, date
     const title = { bold: true, fill: primary, color: inkOn(primary), wrap: true, border: true };
     rows.push(`<row r="${head}">${s.columns.map((c, j) => inline(`${colName(j)}${head}`, title, c.label)).join('')}</row>`);
     s.rows.forEach((row, k) => rows.push(`<row r="${head + 1 + k}">${row.map((v, j) => cell(`${colName(j)}${head + 1 + k}`, v)).join('')}</row>`));
+    if (made) rows.push(`<row r="${end + 2}">${inline(`A${end + 2}`, { color: '#6b7480' }, made)}</row>`); // after an empty row, outside the filter
     const below = `A${head + 1}`;
     // A choice cannot hold a comma, and the whole list is limited to 255 characters.
     const picks = s.rows.length ? s.columns.map((c, j) => c.choices && `<dataValidation type="list" allowBlank="1" sqref="${colName(j)}${head + 1}:${colName(j)}${end}"><formula1>${esc(`"${c.choices.join(',')}"`)}</formula1></dataValidation>`).filter(Boolean) : [];
     const lists = picks.length ? `<dataValidations count="${picks.length}">${picks.join('')}</dataValidations>` : '';
-    parts[`xl/worksheets/sheet${i + 1}.xml`] = `${XML}<worksheet ${MAIN}><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:${last}${end}"/><sheetViews><sheetView showGridLines="0"${i === 0 ? ' tabSelected="1"' : ''} workbookViewId="0"><pane ySplit="${head}" topLeftCell="${below}" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="${below}" sqref="${below}"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="13.5"/><cols>${s.columns.map((c, j) => `<col min="${j + 1}" max="${j + 1}" width="${c.width ?? 18}" customWidth="1"/>`).join('')}</cols><sheetData>${rows.join('')}</sheetData>${s.rows.length ? `<autoFilter ref="A${head}:${last}${end}"/>` : ''}${lists}<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`;
+    parts[`xl/worksheets/sheet${i + 1}.xml`] = `${XML}<worksheet ${MAIN}><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:${last}${made ? end + 2 : end}"/><sheetViews><sheetView showGridLines="0"${i === 0 ? ' tabSelected="1"' : ''} workbookViewId="0"><pane ySplit="${head}" topLeftCell="${below}" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="${below}" sqref="${below}"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="13.5"/><cols>${s.columns.map((c, j) => `<col min="${j + 1}" max="${j + 1}" width="${c.width ?? 18}" customWidth="1"/>`).join('')}</cols><sheetData>${rows.join('')}</sheetData>${s.rows.length ? `<autoFilter ref="A${head}:${last}${end}"/>` : ''}${lists}<pageMargins left="0.4" right="0.4" top="0.5" bottom="${made ? 0.7 : 0.5}" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>${made ? `<headerFooter><oddFooter>${esc(`&C&8${made.replace(/&/g, '&&')}`)}</oddFooter></headerFooter>` : ''}</worksheet>`;
     return { name, filter: s.rows.length ? `'${name}'!$A$${head}:$${last}$${end}` : '' };
   });
   const filters = listed.map((s, i) => (s.filter ? `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">${esc(s.filter)}</definedName>` : '')).join('');

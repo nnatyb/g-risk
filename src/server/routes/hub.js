@@ -9,6 +9,7 @@ import { DEFAULT_COMPARISON } from '../../core/money.js';
 import { inLanguage } from '../services.js';
 import { publicRun } from '../assetsync.js';
 import { produce } from '../documents.js';
+import { DEFAULT_BRANDING, madeWith, sanitizeBranding } from '../report.js';
 import { cleanHubUrl, readKey, REPORTS, VISUALS } from '../hub.js';
 
 const REFUSED = {
@@ -18,6 +19,14 @@ const REFUSED = {
   nothing_sent: N_('Nothing has been sent to the GRC Hub yet. In CYPHER-Risk, open a register, then Versions, and choose Send to GRC Hub.'),
 };
 const fileSafe = (s) => String(s).replace(/[^\w.-]+/g, '_').slice(0, 80);
+
+/** What the address of CYPHER-Risk is worth in the GRC Hub: 'ready', 'local' (this computer only), 'http' or 'refused' by its rules. */
+export function addressState(base) {
+  const u = URL.canParse(base) ? new URL(base) : null;
+  if (!u || u.pathname !== '/' || u.search || u.hash || u.username || u.hostname === '[::1]') return 'refused';
+  if (['localhost', '127.0.0.1'].includes(u.hostname)) return 'local';
+  return u.protocol === 'https:' ? 'ready' : 'http';
+}
 
 export function hubRoutes(router, ctx) {
   const { store, hub, events } = ctx;
@@ -48,8 +57,7 @@ export function hubRoutes(router, ctx) {
         paused: x.paused, error: said(x.error, lang), lastOk: x.lastOk, waiting: hub.deliveries().filter((d) => d.state === 'waiting').length, startUrl: hub.startPath() ? base + hub.startPath() : null,
       } : null,
       baseUrl: base,
-      localOnly: /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])([:/]|$)/i.test(base),
-      https: base.startsWith('https://'),
+      addressState: addressState(base),
       providers: store.listProviders().filter((p) => p.enabled && p.id !== 'grc-hub' && ['oidc', 'saml'].includes(p.type)).map((p) => ({ id: p.id, name: p.name })),
       registers: store.listRegisters().map((r) => ({ id: r.id, name: r.name, ...status(r.id, lang) })),
     };
@@ -217,6 +225,7 @@ export function hubRoutes(router, ctx) {
       const t = makeT(lang);
       out.frameworks = complianceData(r.versions[0], lang).map((f) => ({ id: f.id, name: f.name, counts: f.counts, score: f.score, groups: f.groups.map((g) => ({ name: g.name, items: g.items.map((i) => ({ id: i.id, name: i.title, applicable: i.applicable, state: i.state, why: i.why || (i.applicable ? '' : t('No reason given')) })) })) }));
       out.files = out.frameworks.length ? ['xlsx'] : [];
+      out.made = madeWith(sanitizeBranding(store.getSetting('branding', DEFAULT_BRANDING)), t)?.text ?? null; // the other report carries its own
     } else {
       const doc = await produce(ctx.documentJob(reg, v, { format: 'html', lang, assets: false }), ctx.libraries.knowledge);
       out.html = String(doc.body);

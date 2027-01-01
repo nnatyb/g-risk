@@ -6,13 +6,20 @@
   <title>CYPHER-Risk</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/look.css">
 </head>
 <body>
   <div id="app" class="booting">
-    <aside id="sidebar" aria-label="Main navigation"></aside>
-    <div id="main">
-      <header id="topbar"></header>
-      <main id="view" tabindex="-1"><div class="loading">CYPHER-Risk…</div></main>
+    <header id="topbar"></header>
+    <div id="frame">
+      <aside id="sidebar"></aside>
+      <div id="side-grip" class="grip"></div>
+      <div id="main">
+        <div id="where"><div class="crumbs" id="crumbs"></div><div class="presence" id="presence"></div></div>
+        <main id="view" tabindex="-1"><div class="loading">CYPHER-Risk…</div></main>
+      </div>
+      <div id="assist-grip" class="grip"></div>
+      <aside id="assist"></aside>
     </div>
   </div>
   <noscript>CYPHER-Risk needs JavaScript enabled in your browser. / CYPHER-Risk nécessite que JavaScript soit activé dans votre navigateur.</noscript>

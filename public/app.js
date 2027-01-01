@@ -20,6 +20,9 @@ import { useLibrary } from '/core/libraries.js';
 import { openPalette } from './lib/palette.js';
 import { t, setLang, getLang, storedLang, initialLang, onLangChange, hasUnsaved, langSwitchHtml } from './lib/i18n.js';
 import { APP_NAME } from '/core/app.js';
+import { icon } from './lib/icons.js';
+import { sidePanel } from './lib/panels.js';
+import { startAssist, pageChanged, assistLang } from './lib/assist.js';
 
 const appEl = $('#app');
 const view = $('#view');
@@ -89,11 +92,12 @@ function bare(content) {
 // The name a new installation has until an administrator enters one.
 const UNNAMED_ORG = 'Your Organization';
 
-/** The CYPHER logo, the name of the app, then the company that uses it. */
-function brandBlock(b, { dark = false } = {}) {
-  const logo = html`<img class="brand-logo" src="/brand/logo-on-${dark ? 'dark' : 'light'}.svg" alt="CYPHER Solutions">`;
-  const name = b.orgName === UNNAMED_ORG ? '' : b.orgName;
-  return html`${dark ? html`<picture><source media="(max-height: 800px)" srcset="/brand/shield.svg">${logo}</picture>` : logo}
+const companyName = (b) => (b.orgName === UNNAMED_ORG ? '' : b.orgName);
+
+/** The CYPHER logo, the name of the app, then the company that uses it: on the sign-in pages. */
+function brandBlock(b) {
+  const name = companyName(b);
+  return html`<img class="brand-logo" src="/brand/logo-on-light.svg" alt="CYPHER Solutions">
     <b class="brand-app">${APP_NAME}</b>
     ${name || b.logo ? html`<div class="brand-org">${b.logo ? html`<img src="${b.logo}" alt="">` : ''}${name ? html`<span title="${name}">${name}</span>` : ''}</div>` : ''}`;
 }
@@ -224,6 +228,7 @@ function applyBranding(b) {
   const r = document.documentElement.style;
   if (b.primaryColor) r.setProperty('--brand', b.primaryColor);
   if (b.accentColor) r.setProperty('--accent', b.accentColor);
+  document.documentElement.dataset.menuStyle = b.menuStyle === 'brand' ? 'brand' : 'cool';
 }
 
 // ---------- language ----------
@@ -254,7 +259,8 @@ onLangChange(async () => {
   const y = window.scrollY;
   const b = await getBranding().catch(() => ({}));
   renderSidebar(b);
-  renderTopbar();
+  renderTopbar(b);
+  assistLang();
   await route({ keepScroll: true });
   window.scrollTo(0, y);
 });
@@ -269,19 +275,38 @@ async function startShell(branding) {
   view.style.padding = '';
   view.style.maxWidth = '';
   renderSidebar(branding);
-  renderTopbar();
+  renderTopbar(branding);
+  startAssist({ reload: () => route({ keepScroll: true }) });
   connectEvents();
   getDirectory().catch(() => {});
   route();
 }
 
 const CLOSED = 'cypher-risk:menu-closed';
+// Until a person folds or unfolds something, the settings stay folded: most days they are not needed.
 function closedSections() {
   try {
-    return new Set(JSON.parse(localStorage.getItem(CLOSED) ?? '[]'));
+    return new Set(JSON.parse(localStorage.getItem(CLOSED) ?? '["admin"]'));
   } catch {
-    return new Set();
+    return new Set(['admin']);
   }
+}
+
+const menu = sidePanel({
+  grip: $('#side-grip'), name: 'menu', side: 'left', min: 200, max: 400, size: 252,
+  label: () => t('Width of the menu'),
+  onChange: (open) => foldButton(open),
+});
+// Pages in two columns go to one when the menu and the assistant leave little room (look.css).
+new ResizeObserver(([e]) => {
+  document.documentElement.dataset.room = e.contentRect.width < 860 ? 'tight' : 'wide';
+}).observe($('#main'));
+
+function foldButton(open = menu.open) {
+  const b = $('#menu-toggle');
+  if (!b) return;
+  b.setAttribute('aria-expanded', String(Boolean(open)));
+  b.title = open ? t('Fold the menu') : t('Unfold the menu');
 }
 $('#sidebar').addEventListener('click', (e) => {
   const b = e.target.closest('button.nav-label');
@@ -301,49 +326,57 @@ function renderSidebar(b) {
   const closed = closedSections();
   // A section of the menu: its title folds and unfolds it, remembered in this browser.
   const section = (id, label, items) => html`<div class="nav-sec ${closed.has(id) ? 'closed' : ''}" data-sec="${id}"><button type="button" class="nav-label" aria-expanded="${!closed.has(id)}" aria-controls="nav-${id}"><span>${label}</span><i aria-hidden="true"></i></button><ul class="nav" id="nav-${id}">${items}</ul></div>`;
-  const item = (href, ico, label) => html`<li><a href="${href}" data-nav="${href}"><span class="ico">${ico}</span>${label}</a></li>`;
-  mount($('#sidebar'), html`
-    <div class="brand">${brandBlock(b, { dark: true })}</div>
+  const item = (href, ico, label) => html`<li><a href="${href}" data-nav="${href}" data-ico="${ico}" title="${label}"><span class="ico">${icon(ico)}</span><span class="lbl">${label}</span></a></li>`;
+  const side = $('#sidebar');
+  side.setAttribute('aria-label', t('Main navigation'));
+  mount(side, html`
     <nav class="nav-scroll" tabindex="-1" aria-label="${t('Menu')}">
-    ${section('workspace', t('Workspace'), html`${item('#/', '⌂', t('Home'))}
-      ${item('#/assets', '◫', t('Asset registers'))}
-      ${item('#/registers', '▤', t('Risk registers'))}
-      ${item('#/suppliers', '⇆', t('Suppliers'))}
-      ${item('#/library', '⌘', t('Risk library'))}
-      ${item('#/learn', '?', t('Learn'))}`)}
-    ${section('methods', t('Methodologies'), html`${item('#/methodologies', '❖', t('Library'))}
-      ${item('#/guide', '✓', t('Selection guide'))}
-      ${me.canManageMethodologies ? item('#/compose', '✚', t('Build your own')) : ''}`)}
+    ${section('workspace', t('Workspace'), html`${item('#/', 'home', t('Home'))}
+      ${item('#/assets', 'assets', t('Asset registers'))}
+      ${item('#/registers', 'registers', t('Risk registers'))}
+      ${item('#/suppliers', 'suppliers', t('Suppliers'))}
+      ${item('#/library', 'library', t('Risk library'))}
+      ${item('#/learn', 'learn', t('Learn'))}`)}
+    ${section('methods', t('Methodologies'), html`${item('#/methodologies', 'methods', t('Library'))}
+      ${item('#/guide', 'guide', t('Selection guide'))}
+      ${me.canManageMethodologies ? item('#/compose', 'compose', t('Build your own')) : ''}`)}
     ${me.isAdmin
-      ? section('admin', t('Administration'), html`${item('#/admin/users', '👥', t('People & groups'))}
-          ${item('#/admin/providers', '🔑', t('Sign-in & directories'))}
-          ${item('#/admin/access', '⇄', t('Access map'))}
-          ${item('#/admin/branding', '🎨', t('Branding'))}
-          ${item('#/admin/comparison', '⚖', t('Currency & comparison'))}
-          ${item('#/admin/ai', '✦', t('AI assistant'))}
-          ${item('#/admin/mail', '✉', t('Email notifications'))}
-          ${item('#/admin/integrations', '🔗', t('Integrations'))}
-          ${item('#/admin/events', '📜', t('Event log'))}
-          ${item('#/admin/siem', '📡', t('Log servers (SIEM)'))}
-          ${item('#/admin/hub', '⇆', t('GRC Hub'))}
-          ${item('#/admin/system', 'ⓘ', t('System & requirements'))}`)
+      ? section('admin', t('Administration'), html`${item('#/admin/users', 'people', t('People & groups'))}
+          ${item('#/admin/providers', 'key', t('Sign-in & directories'))}
+          ${item('#/admin/access', 'access', t('Access map'))}
+          ${item('#/admin/branding', 'palette', t('Branding'))}
+          ${item('#/admin/comparison', 'scale', t('Currency & comparison'))}
+          ${item('#/admin/ai', 'spark', t('AI assistant'))}
+          ${item('#/admin/mail', 'mail', t('Email notifications'))}
+          ${item('#/admin/integrations', 'link', t('Integrations'))}
+          ${item('#/admin/events', 'log', t('Event log'))}
+          ${item('#/admin/siem', 'signal', t('Log servers (SIEM)'))}
+          ${item('#/admin/hub', 'hub', t('GRC Hub'))}
+          ${item('#/admin/system', 'system', t('System & requirements'))}`)
       : ''}
     </nav>
     <div class="side-foot">${t('CYPHER-Risk · open source (GPL-3.0)')}<br>${t('Runs on your own server')}</div>`);
 }
 
-function renderTopbar() {
+const isNarrow = () => matchMedia('(max-width: 860px)').matches;
+
+function renderTopbar(b) {
   const u = state.user;
+  const company = companyName(b);
   mount($('#topbar'), html`
-    <button class="icon-btn menu-toggle" id="menu-toggle" aria-label="${t('Menu')}">☰</button>
-    <div class="crumbs" id="crumbs"></div>
-    <button class="btn find-btn" id="find" aria-keyshortcuts="Control+K Meta+K"><span aria-hidden="true">🔍</span> <span class="find-t">${t('Search…')}</span> <kbd>Ctrl K</kbd></button>
-    <div class="presence" id="presence"></div>
+    <button class="icon-btn" id="menu-toggle" aria-controls="sidebar" aria-label="${t('Menu')}">${icon('menu')}</button>
+    <a class="brand" href="#/" aria-label="${t('Home')}"><picture><source media="(max-width: 1020px)" srcset="/brand/shield.svg"><img class="brand-logo" src="/brand/logo-row-on-dark.svg" alt="CYPHER Solutions"></picture><b class="brand-app">${APP_NAME}</b></a>
+    ${company || b.logo ? html`<div class="brand-org">${b.logo ? html`<img src="${b.logo}" alt="">` : ''}${company ? html`<span title="${company}">${company}</span>` : ''}</div>` : ''}
+    <span class="bar-space"></span>
+    <button class="find-btn" id="find" aria-keyshortcuts="Control+K Meta+K" aria-label="${t('Search…')}">${icon('search')} <span class="find-t">${t('Search…')}</span> <kbd>Ctrl K</kbd></button>
+    <button class="ai-btn" id="assist-btn" aria-controls="assist" aria-keyshortcuts="Control+J Meta+J" title="${t('Help with this page (Ctrl+J)')}">${icon('spark')} <span>${t('Assistant')}</span></button>
     ${raw(langSwitchHtml())}
-    <div class="drop"><button class="icon-btn bell" id="bell" aria-label="${t('Notifications')}">🔔<span class="count hidden" id="bell-count"></span></button></div>
-    <div class="drop"><button class="btn ghost" id="user-btn" style="padding:0 6px">${avatar(u.displayName, u.id, 'sm')}<span class="small">${u.displayName}</span> ▾</button></div>`);
+    <div class="drop"><button class="icon-btn bell" id="bell" aria-label="${t('Notifications')}">${icon('bell')}<span class="count hidden" id="bell-count"></span></button></div>
+    <div class="drop"><button class="user-btn" id="user-btn" aria-label="${u.displayName}">${avatar(u.displayName, u.id, 'sm')}<span class="user-name">${u.displayName}</span></button></div>`);
+  menu.names();
+  foldButton();
   setUnread(state.me.unread);
-  $('#menu-toggle').addEventListener('click', () => $('#sidebar').classList.toggle('open'));
+  $('#menu-toggle').addEventListener('click', () => (isNarrow() ? $('#sidebar').classList.toggle('open') : menu.toggle()));
   $('#find').addEventListener('click', openPalette);
   $('#bell').addEventListener('click', (e) => {
     e.stopPropagation();
@@ -424,7 +457,7 @@ function connectEvents() {
     state.clientId = JSON.parse(e.data).clientId;
     announcePath();
   });
-  for (const type of ['risk', 'comment', 'register', 'presence', 'branding', 'analysis', 'assets', 'sync', 'log', 'workshop', 'suppliers', 'grc-hub']) {
+  for (const type of ['risk', 'comment', 'register', 'presence', 'branding', 'analysis', 'assets', 'sync', 'log', 'workshop', 'suppliers', 'grc-hub', 'assist']) {
     events.addEventListener(type, (e) => emitLive(type, JSON.parse(e.data)));
   }
   events.addEventListener('notification', (e) => {
@@ -458,10 +491,12 @@ onLive('branding', async () => {
   const b = await getBranding(true);
   applyBranding(b);
   renderSidebar(b);
+  renderTopbar(b);
   highlightNav();
 });
 
 // ---------- routing ----------
+const AREAS = [[/^\/assets/, 'assets'], [/^\/registers/, 'registers'], [/^\/suppl/, 'suppliers'], [/^\/library/, 'library'], [/^\/learn/, 'learn'], [/^\/(methodologies|guide|compose)/, 'methods'], [/^\/(admin|account|api)/, 'admin']];
 function highlightNav() {
   const { path } = parseHash();
   let best = null;
@@ -469,7 +504,13 @@ function highlightNav() {
     const p = a.dataset.nav.slice(1);
     if (path === p || (p !== '/' && path.startsWith(p))) if (!best || p.length > best.dataset.nav.length - 1) best = a;
   });
-  document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('active', a === best));
+  document.querySelectorAll('[data-nav]').forEach((a) => {
+    a.classList.toggle('active', a === best);
+    if (a === best) a.setAttribute('aria-current', 'page');
+    else a.removeAttribute('aria-current');
+  });
+  // Each part of the application has its own quiet color, in the menu and at the top of its pages.
+  document.documentElement.dataset.area = AREAS.find(([re]) => re.test(path))?.[1] ?? 'home';
   // A folded section still shows that the current page is in it; an open one scrolls to it.
   document.querySelectorAll('.nav-sec').forEach((s) => s.classList.toggle('has-active', s.contains(best)));
   if (best && !best.closest('.closed')) best.scrollIntoView({ block: 'nearest' });
@@ -493,6 +534,7 @@ async function route({ keepScroll = false } = {}) {
     if (seq === routeSeq) {
       announcePath();
       view.focus({ preventScroll: true });
+      pageChanged();
     }
   } catch (e) {
     if (e.status === 401) return boot();

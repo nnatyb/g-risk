@@ -15,10 +15,23 @@ CYPHER-Risk remains free and works in full without a GRC Hub. Nothing is connect
 
 ## 1. Connect
 
-1. In the GRC Hub, open the CYPHER-Risk connection, enter the address of CYPHER-Risk and create a key. It is shown once.
-2. In CYPHER-Risk, open *Administration → GRC Hub*, enter the address of the GRC Hub, paste the key and choose **Connect**.
-3. If the GRC Hub made its own certificate, CYPHER-Risk shows its fingerprint. Accept it only if the GRC Hub shows the same one. When that certificate is renewed, accept the new one in the same place.
-4. Tick the registers the GRC Hub may receive.
+1. In CYPHER-Risk, open *Administration → GRC Hub*. **Address of CYPHER-Risk** is what the GRC Hub asks for: choose **Copy the address**.
+2. In the GRC Hub, open the CYPHER-Risk connection, enter that address and create a key. It is shown once.
+3. Back in CYPHER-Risk, on the same page, enter the address of the GRC Hub, paste the key and choose **Connect**.
+4. If the GRC Hub made its own certificate, CYPHER-Risk shows its fingerprint. Accept it only if the GRC Hub shows the same one. When that certificate is renewed, accept the new one in the same place.
+5. Tick the registers the GRC Hub may receive.
+
+### Which address?
+
+| The page says | What it means |
+|---|---|
+| Nothing more than the address | It works from other computers. Use it. |
+| *This address only works on the computer where CYPHER-Risk is installed* | It starts with `https://localhost`. Use it only if the GRC Hub is opened on that same computer. |
+| *CYPHER-Risk does not have an address for the GRC Hub yet* | It has no HTTPS, or something after the name, and the GRC Hub refuses it. |
+
+In the last two cases, **Get an address that works on every computer** gives the steps, as a message you can follow or send to the person who manages that computer.
+
+**You are not an administrator of CYPHER-Risk?** The page is not in your menu. Ask an administrator of CYPHER-Risk for the address shown there.
 
 ## 2. Send a register
 
