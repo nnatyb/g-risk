@@ -179,6 +179,24 @@ namespace CypherRisk
             l.Sort(StringComparer.OrdinalIgnoreCase);
             return l.ToArray();
         }
+        /// <summary>The first of these Linux systems with a CYPHER-Risk service, or null. Starts them: whether CYPHER-Risk
+        /// answers at this moment says nothing, because it stops as soon as its Linux is closed.</summary>
+        public static string LinuxInUse(string[] names)
+        {
+#if TESTHOOKS
+            string found = Environment.GetEnvironmentVariable("CYPHER_RISK_TEST_LINUX_IN_USE");
+            return Array.IndexOf(names, found) >= 0 ? found : null;
+#else
+            foreach (string n in names)
+                try
+                {
+                    Ran r = Run.Exe(Wsl, Run.Line("-d", n, "-u", "root", "--exec", "find", "/etc/systemd/system", "/usr/lib/systemd/system", "/lib/systemd/system", "-maxdepth", "1", "(", "-name", "cypher-risk.service", "-o", "-name", "g-risk.service", ")"), null, null, 40);
+                    if (r.Out.Contains("-risk.service")) return n;
+                }
+                catch (Exception) { }
+            return null;
+#endif
+        }
         public static string Wsl
         {
             get

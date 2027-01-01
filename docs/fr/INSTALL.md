@@ -33,7 +33,7 @@ CYPHER-Risk est ensuite dans le menu Démarrer, avec ses réglages et sa répara
 
 CYPHER-Risk installé dans un Linux à l’intérieur de Windows s’arrête quand ce Linux se ferme. Installé dans Windows, il démarre avec l’ordinateur, avant toute ouverture de session, sans fenêtre à garder ouverte.
 
-1. Lancez l’installation. Elle voit le Linux et pose la question : choisissez **Le déplacer ici depuis Linux**.
+1. Lancez l’installation. Elle cherche CYPHER-Risk dans votre Linux pendant quelques secondes, puis propose **Le déplacer ici depuis Linux**. Si CYPHER-Risk est déjà installé dans Windows, choisissez **Déplacer mes données ici depuis Ubuntu** : ce qui s’y trouve est mis de côté.
 2. Elle arrête CYPHER-Risk dans Linux, copie la base de données, les paramètres, les fichiers et le certificat, puis compare chaque table et chaque fichier. Cela prend une à deux minutes.
 3. Celui de Linux n’est désactivé qu’une fois que CYPHER-Risk répond dans Windows. Ses fichiers y restent. En cas d’échec, celui de Linux redémarre.
 

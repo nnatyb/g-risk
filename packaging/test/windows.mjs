@@ -320,10 +320,18 @@ const tests = {
       assert.equal(await c.setup(NOW, ['/from-linux=Ubuntu'], { env: { ...env, FAKE_LINUX_FAIL: 'tar' } }), 522);
       assert.ok(inLinux() && (await answers()));
       assert.equal(await c.setup(NOW, ['/from-linux=-x'], { env }), 516);
+      // An empty installation for colleagues was made first, by mistake: the move replaces it, and closes the firewall.
+      const other = await freePort();
+      assert.equal(await c.setup(NOW, ['/mode=shared', '/name=risk.example.com', `/port=${other}`], { env }), 0, c.log);
+      assert.ok(inLinux());
+      assert.equal(await c.setup(NOW, ['/from-linux=Ubuntu'], { fail: 'linux', env }), 522);
+      assert.ok(inLinux() && (await answers()) && c.text('ProgramData', 'CYPHER-Risk', 'public', 'port.txt') === String(other));
 
       assert.equal(await c.setup(NOW, ['/from-linux=Ubuntu'], { env }), 0, c.log);
       assert.ok(!inLinux() && !onLinux());
       await c.same(v(NOW));
+      assert.match(c.commands.split('firewall add').at(-1), /firewall delete rule/, 'only this computer');
+      assert.equal(c.text('ProgramData', 'CYPHER-Risk', 'public', 'address.txt'), address);
       assert.match(c.log, /\d+ tables, \d+ rows and \d+ files were copied from Ubuntu and compared: all identical/);
       assert.match(c.text('ProgramData', 'CYPHER-Risk', 'cypher-risk.env'), /BACKUP_KEEP=9/);
       assert.ok(fs.existsSync(path.join(home, 'data', 'cypher-risk.db')), 'the files in Linux stay');

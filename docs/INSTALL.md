@@ -33,7 +33,7 @@ CYPHER-Risk is then in the Start menu, with its settings and repair, and a suppo
 
 CYPHER-Risk in a Linux inside Windows stops when that Linux closes. Installed in Windows, it starts with the computer, before anyone signs in, and no window has to stay open.
 
-1. Run the setup. It sees the Linux and asks: choose **Move it here from Linux**.
+1. Run the setup. It looks for CYPHER-Risk in your Linux for a few seconds, then proposes **Move it here from Linux**. If CYPHER-Risk is already installed in Windows, choose **Move my data here from Ubuntu**: what is there is set aside.
 2. The setup stops CYPHER-Risk in Linux, copies the database, settings, files and certificate, and compares every table and every file. This takes about a minute or two.
 3. Only once CYPHER-Risk answers in Windows is the one in Linux switched off. Its files stay there. If anything fails, the one in Linux starts again.
 

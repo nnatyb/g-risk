@@ -233,8 +233,26 @@ namespace CypherRisk
             movedFrom = Engine.MovedFrom(out returned);
             if (o.Action == "uninstall") { step = 3; Remove(); }
             else if (o.Action == "back") Return();
-            else if (now != null) Maintain();
-            else Welcome();
+            else if (Program.Screens == null && linuxes.Length > 0 && movedFrom == null) Looking();
+            else First();
+        }
+        void First() { if (now != null) Maintain(); else Welcome(); }
+        string linuxInUse; // where CYPHER-Risk is, and its data
+
+        /// <summary>A few seconds, only on a computer with Linux inside Windows.</summary>
+        void Looking()
+        {
+            Page(Looking, 0, L.T("Checking this computer", "Vérification de l’ordinateur"), L.T("Looking for a CYPHER-Risk you already use.", "Recherche d’un CYPHER-Risk que vous utilisez déjà."), L.T("Next >", "Suivant >"), null);
+            back.Enabled = next.Enabled = false;
+            ProgressBar p = Put(new ProgressBar { Style = ProgressBarStyle.Marquee }, 0, 480, 18);
+            Shown += delegate
+            {
+                ThreadPool.QueueUserWorkItem(delegate
+                {
+                    string found = Sys.LinuxInUse(linuxes);
+                    try { BeginInvoke((Action)delegate { linuxInUse = found; history.Clear(); next.Enabled = true; First(); }); } catch (InvalidOperationException) { } // closed meanwhile
+                });
+            };
         }
 
         // ---------- frame ----------
@@ -343,15 +361,15 @@ namespace CypherRisk
         /// <summary>Only on a computer that has a Linux inside Windows.</summary>
         void Source()
         {
-            Page(Source, 2, L.T("Do you already use CYPHER-Risk?", "Utilisez-vous déjà CYPHER-Risk ?"), L.T("This computer has a Linux inside Windows (WSL). CYPHER-Risk may run there.", "Cet ordinateur a un Linux dans Windows (WSL). CYPHER-Risk y fonctionne peut-être."), L.T("Next >", "Suivant >"), null);
-            bool there = o.Linux != "" || (Program.Screens == null && Health.Version(4380, true) != null) || (Program.Screens == null && Health.Version(4380, false) != null);
+            bool there = linuxInUse != null || o.Linux != "";
+            Page(Source, 2, L.T("Do you already use CYPHER-Risk?", "Utilisez-vous déjà CYPHER-Risk ?"), L.T(there ? "Yes: it is installed in " + (linuxInUse ?? o.Linux) + ", a Linux inside Windows." : "It was not found in the Linux systems of this computer.", there ? "Oui : il est installé dans " + (linuxInUse ?? o.Linux) + ", un Linux dans Windows." : "Il n’a pas été trouvé dans les Linux de cet ordinateur."), L.T("Next >", "Suivant >"), null);
             RadioButton move = Put(new RadioButton { Checked = there, Font = new Font(Font, FontStyle.Bold), Text = L.T("&Move it here from Linux", "Le &déplacer ici depuis Linux") }, 0, 480, 24);
             int row = y;
             Say(L.T("It then starts with Windows, and no Linux window has to stay open. Registers, accounts, settings, files and certificate are copied and compared. The address stays the same.", "Il démarre alors avec Windows, sans fenêtre Linux à garder ouverte. Registres, comptes, paramètres, fichiers et certificat sont copiés et comparés. L’adresse reste la même."), 20, true, false);
             y += 6;
             ComboBox which = Put(new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, AccessibleName = "Linux" }, 20, 220, 26);
             which.Items.AddRange(linuxes);
-            int at = Array.IndexOf(linuxes, o.Linux);
+            int at = Array.IndexOf(linuxes, o.Linux != "" ? o.Linux : linuxInUse);
             if (at < 0) at = Math.Max(0, Array.FindIndex(linuxes, delegate(string s) { return s.StartsWith("Ubuntu"); }));
             which.SelectedIndex = at;
             y += 8;
@@ -363,6 +381,8 @@ namespace CypherRisk
             h(null, null);
             onNext = delegate
             {
+                // The mistake to avoid: an empty installation beside the one with the data.
+                if (fresh.Checked && linuxInUse != null && MessageBox.Show(this, L.T("Begin without your data?\n\nYour registers and accounts are in " + linuxInUse + ". The new installation will be empty.", "Commencer sans vos données ?\n\nVos registres et vos comptes sont dans " + linuxInUse + ". La nouvelle installation sera vide."), Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
                 o.Linux = move.Checked ? (string)which.SelectedItem : "";
                 if (move.Checked) { o.Mode = null; o.Port = 0; o.Import = ""; Where(); } else Use();
             };
@@ -489,15 +509,24 @@ namespace CypherRisk
                 c == 0 ? L.T("Version " + now.Version + ". What do you want to do?", "Version " + now.Version + ". Que voulez-vous faire ?") : L.T("From version " + now.Version + " to version " + Engine.Version + ".", "De la version " + now.Version + " à la version " + Engine.Version + "."),
                 L.T("Next >", "Suivant >"), null);
             bool again = returned && movedFrom != null; // CYPHER-Risk is used in Linux at the moment
+            // An empty installation was made by mistake: the move is then what is wanted.
+            bool bring = movedFrom == null && linuxInUse != null && c <= 0;
+            bool empty = bring && Program.Screens == null && Health.Unused(Known.Port, Known.Secure);
             RadioButton l = null;
             Action linux = delegate
             {
+                if (bring)
+                {
+                    y += 12;
+                    l = Put(new RadioButton { Checked = empty, Font = new Font(Font, FontStyle.Bold), Text = L.T("Move my data here from " + linuxInUse + (empty ? " (recommended)" : ""), "Déplacer mes données ici depuis " + linuxInUse + (empty ? " (conseillé)" : "")) }, 0, 480, 24);
+                    Say(empty ? L.T("CYPHER-Risk is still empty here. Everything comes from " + linuxInUse + ", with its address.", "CYPHER-Risk est encore vide ici. Tout vient de " + linuxInUse + ", avec son adresse.") : L.T("It replaces the data of CYPHER-Risk on Windows, which is set aside, not deleted.", "Elles remplacent les données de CYPHER-Risk sous Windows, qui sont mises de côté, pas supprimées."), 20, true, false);
+                }
                 if (movedFrom == null) return;
                 y += 12;
                 l = Put(new RadioButton { Checked = again, Font = new Font(Font, FontStyle.Bold), Text = again ? L.T("Move from " + movedFrom + " a&gain", "Déplacer de &nouveau depuis " + movedFrom) : L.T("&Go back to " + movedFrom, "Re&venir à " + movedFrom) }, 0, 480, 24);
                 Say(again ? L.T("You went back to " + movedFrom + ". Its present data is copied here; the data kept here is set aside.", "Vous êtes revenu à " + movedFrom + ". Ses données actuelles sont copiées ici ; celles d’ici sont mises de côté.") : L.T("CYPHER-Risk runs there again with the data it had before the move. What you changed since then stays here.", "CYPHER-Risk y fonctionne de nouveau avec ses données d’avant le déplacement. Ce que vous avez changé depuis reste ici."), 20, true, false);
             };
-            RadioButton a = Put(new RadioButton { Checked = !again, Enabled = !again, Font = new Font(Font, FontStyle.Bold), Text = c == 0 ? L.T("&Repair", "&Réparer") : L.T("&Update (recommended)", "&Mettre à jour (conseillé)") }, 0, 480, 24);
+            RadioButton a = Put(new RadioButton { Checked = !again && !empty, Enabled = !again, Font = new Font(Font, FontStyle.Bold), Text = c == 0 ? L.T("&Repair", "&Réparer") : L.T("&Update (recommended)", "&Mettre à jour (conseillé)") }, 0, 480, 24);
             Say(c == 0 ? L.T("Puts the program files, the service and the shortcuts back in order.", "Remet en ordre les fichiers du programme, le service et les raccourcis.") : L.T("Your data, accounts, settings and certificate stay. A backup is made first; if the new version does not start, the present one comes back by itself.", "Vos données, comptes, paramètres et certificat restent. Une sauvegarde est faite avant ; si la nouvelle version ne démarre pas, l’actuelle revient d’elle-même."), 20, true, false);
             y += 12;
             RadioButton b = Put(new RadioButton { Enabled = !again, Font = new Font(Font, FontStyle.Bold), Text = L.T("&Change who uses it, the port or the certificate", "&Changer l’usage, le port ou le certificat") }, 0, 480, 24);
@@ -512,7 +541,7 @@ namespace CypherRisk
                 if (l != null && l.Checked)
                 {
                     o.Desktop = File.Exists(Path.Combine(Places.Desktop, "CYPHER-Risk.lnk"));
-                    if (again) { o.Linux = movedFrom; Work(); } else { o.Action = "back"; Return(); }
+                    if (bring) { o.Linux = linuxInUse; o.Mode = null; Work(); } else if (again) { o.Linux = movedFrom; Work(); } else { o.Action = "back"; Return(); }
                     return;
                 }
                 if (r.Checked) { o.Action = "uninstall"; Remove(); return; }
@@ -681,9 +710,10 @@ namespace CypherRisk
             Welcome(); save("welcome");
             Licence(); save("licence");
             linuxes = new[] { "Ubuntu", "Debian" };
-            o.Linux = "Ubuntu";
+            linuxInUse = "Ubuntu";
             Source(); save("source");
-            o.Linux = "";
+            linuxInUse = null;
+            Source(); save("source-none");
             Use(); save("use");
             o.Mode = "shared"; o.Name = "risk.example.com"; o.Port = 443; o.Https = "pfx"; o.Pfx = @"C:\certs\risk.pfx";
             Use(); save("use-shared");
@@ -699,6 +729,8 @@ namespace CypherRisk
             now = new Earlier { Version = "0.1.0", Dir = o.Dir };
             Maintain(); save("update");
             now.Version = Engine.Version;
+            linuxInUse = "Ubuntu";
+            Maintain(); save("maintain-bring");
             movedFrom = "Ubuntu";
             Maintain(); save("maintain");
             o.Action = "back"; Return(); save("return"); o.Action = "install";

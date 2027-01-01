@@ -119,11 +119,14 @@ namespace CypherRisk
             ServicePointManager.Expect100Continue = false;
         }
         /// <summary>The version that answers on this port of this computer, or null.</summary>
-        public static string Version(int port, bool secure)
+        public static string Version(int port, bool secure) { return Ask(port, secure, "/api/health", "\"name\":\"(?:CYPHER-Risk|G-Risk)\",\"version\":\"([^\"]+)\""); }
+        /// <summary>It answers, and nobody has an account in it yet.</summary>
+        public static bool Unused(int port, bool secure) { return Ask(port, secure, "/api/auth/status", "\"setupRequired\":(true)") != null; }
+        static string Ask(int port, bool secure, string path, string answer)
         {
             try
             {
-                HttpWebRequest r = (HttpWebRequest)WebRequest.Create((secure ? "https" : "http") + "://127.0.0.1:" + port + "/api/health");
+                HttpWebRequest r = (HttpWebRequest)WebRequest.Create((secure ? "https" : "http") + "://127.0.0.1:" + port + path);
                 r.Timeout = r.ReadWriteTimeout = 3000;
                 r.Proxy = null;
                 r.KeepAlive = false;
@@ -132,7 +135,7 @@ namespace CypherRisk
                 using (WebResponse a = r.GetResponse())
                 using (StreamReader s = new StreamReader(a.GetResponseStream(), Encoding.UTF8))
                 {
-                    Match m = Regex.Match(s.ReadToEnd(), "\"name\":\"(?:CYPHER-Risk|G-Risk)\",\"version\":\"([^\"]+)\"");
+                    Match m = Regex.Match(s.ReadToEnd(), answer);
                     return m.Success ? m.Groups[1].Value : null;
                 }
             }
