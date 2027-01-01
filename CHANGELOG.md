@@ -2,11 +2,11 @@
 
 Versions follow [semantic versioning](https://semver.org). Before 1.0, a new minor version (0.2, 0.3…) may change how things work; the notes say so.
 
-## Next version (not released yet)
+## 0.3.0 (not released yet)
 
 - **GRC Hub:** connect CYPHER-Risk to CYPHER GRC-Hub, choose the registers it may receive and send a finished version. The GRC Hub shows the risks, 14 visuals and the reports of that version, and can sign people in. Nothing is sent before someone asks. [How it works](https://github.com/nnatyb/g-risk/blob/main/docs/grc-hub.md).
 
-## 0.2.0 (not released yet)
+## 0.2.0 (2027-01-01)
 
 - **New name: G-Risk is now CYPHER-Risk.** An existing installation keeps its data, accounts, settings, access tokens and backups. If you send events to a log server, download its rules again. [What to do](https://github.com/nnatyb/g-risk/blob/main/docs/DEPLOYMENT.md#upgrading).
 - **New look:** the CYPHER logo, the name CYPHER-Risk, then the organization that uses it, in the menu and on the sign-in page. The organization's own logo now appears next to its name, and stays on its reports.

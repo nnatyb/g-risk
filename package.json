@@ -1,6 +1,6 @@
 {
   "name": "cypher-risk",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Open-source, local-first risk management platform: choose a methodology (FAIR, EBIOS RM, ISO 27005, OCTAVE, MEHARI, ...) or compose your own.",
   "license": "GPL-3.0-or-later",
   "type": "module",
@@ -13,6 +13,6 @@
     "setup": "node scripts/setup.mjs",
     "check": "node scripts/setup.mjs --check",
     "validate": "node scripts/validate.mjs",
-    "test": "node --test \"test/*.test.js\""
+    "test": "node --test --test-timeout=300000 \"test/*.test.js\""
   }
 }
