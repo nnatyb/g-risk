@@ -782,11 +782,15 @@ namespace CypherRisk
             using (RegistryKey k = Machine.CreateSubKey(@"SYSTEM\CurrentControlSet\Services\EventLog\Application\CYPHER-Risk"))
                 k.SetValue("EventMessageFile", Path.Combine(RuntimeEnvironment.GetRuntimeDirectory(), "EventLogMessages.dll"));
         }
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern int GetLongPathName(string path, StringBuilder full, int size);
+        static string Full(string path) { StringBuilder b = new StringBuilder(1024); int n = GetLongPathName(path, b, b.Capacity); return n > 0 && n < b.Capacity ? b.ToString() : path; }
+        /// <summary>Also when one is written with short names, such as C:\PROGRA~1.</summary>
+        static bool SameFile(string a, string b) { return Full(a).Equals(Full(b), StringComparison.OrdinalIgnoreCase); }
         /// <summary>The setup stays with the program, for "Modify" and "Uninstall" in Installed apps.</summary>
         void CopySelf()
         {
             string me = Assembly.GetExecutingAssembly().Location, to = Path.Combine(o.Dir, "setup.exe");
-            if (me.Equals(to, StringComparison.OrdinalIgnoreCase)) return;
+            if (SameFile(me, to)) return;
             string prev = to + ".old";
             Delete(prev);
             if (File.Exists(to)) Move(to, prev);
@@ -848,7 +852,7 @@ namespace CypherRisk
         void RemoveSelf(string f)
         {
             if (!File.Exists(f)) return;
-            if (!f.Equals(Assembly.GetExecutingAssembly().Location, StringComparison.OrdinalIgnoreCase)) { Delete(f); return; }
+            if (!SameFile(f, Assembly.GetExecutingAssembly().Location)) { Delete(f); return; }
             // A running program cannot be deleted, but it can be moved: Windows deletes it at the next start.
             string temp = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Temp");
 #if TESTHOOKS
