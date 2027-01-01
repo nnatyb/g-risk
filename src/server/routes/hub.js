@@ -20,6 +20,14 @@ const REFUSED = {
 };
 const fileSafe = (s) => String(s).replace(/[^\w.-]+/g, '_').slice(0, 80);
 
+/** What the address of CYPHER-Risk is worth in the GRC Hub: 'ready', 'local' (this computer only), 'http' or 'refused' by its rules. */
+export function addressState(base) {
+  const u = URL.canParse(base) ? new URL(base) : null;
+  if (!u || u.pathname !== '/' || u.search || u.hash || u.username || u.hostname === '[::1]') return 'refused';
+  if (['localhost', '127.0.0.1'].includes(u.hostname)) return 'local';
+  return u.protocol === 'https:' ? 'ready' : 'http';
+}
+
 export function hubRoutes(router, ctx) {
   const { store, hub, events } = ctx;
   const A = { auth: 'admin' };
@@ -49,8 +57,7 @@ export function hubRoutes(router, ctx) {
         paused: x.paused, error: said(x.error, lang), lastOk: x.lastOk, waiting: hub.deliveries().filter((d) => d.state === 'waiting').length, startUrl: hub.startPath() ? base + hub.startPath() : null,
       } : null,
       baseUrl: base,
-      localOnly: /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])([:/]|$)/i.test(base),
-      https: base.startsWith('https://'),
+      addressState: addressState(base),
       providers: store.listProviders().filter((p) => p.enabled && p.id !== 'grc-hub' && ['oidc', 'saml'].includes(p.type)).map((p) => ({ id: p.id, name: p.name })),
       registers: store.listRegisters().map((r) => ({ id: r.id, name: r.name, ...status(r.id, lang) })),
     };
