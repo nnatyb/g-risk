@@ -23,6 +23,9 @@ const measure = () => {
   if (h > 10 && h !== height) tell({ type: 'cypher-connect:height', height: (height = h) });
 };
 new ResizeObserver(measure).observe(host);
+// A browser may not render a frame that its page still hides, and then the observer stays silent. The Hub shows the
+// frame only once it knows the height, so the height is also measured directly after each change.
+document.fonts?.ready.then(measure);
 
 async function call(path, headers) {
   const q = new URLSearchParams({ lang });
@@ -35,6 +38,7 @@ async function call(path, headers) {
 function fail(e) {
   console.error(e);
   mount(host, html`<p class="note warn">${e.message}</p>`);
+  measure();
   if (e.code) tell({ type: 'cypher-connect:error', code: e.code });
 }
 
@@ -80,7 +84,10 @@ function drawReport(r) {
   outside(host, r.start);
   if (r.html) {
     const f = $('iframe', host);
-    f.addEventListener('load', () => (f.style.height = `${f.contentDocument.documentElement.scrollHeight + 4}px`));
+    f.addEventListener('load', () => {
+      f.style.height = `${f.contentDocument.documentElement.scrollHeight + 4}px`;
+      measure();
+    });
     f.srcdoc = r.html;
   }
   for (const b of host.querySelectorAll('[data-file]')) {
@@ -112,6 +119,7 @@ try {
   const r = await (await call(`${report ?? ''}${name}`, { 'x-cypher-pass': pass })).json();
   if (report) drawReport(r);
   else drawVisual(r);
+  measure();
 } catch (e) {
   fail(e);
 }

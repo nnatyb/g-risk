@@ -261,11 +261,11 @@ payload = base64url(JSON)
 pass    = payload + "." + base64url(HMAC-SHA256(viewKey, payload))
 ```
 
-JSON fields: `v` (1), `cid` (connection id), `sub` (Hub user id), `reg` (`"all"` or a list of register ids), `iat` and `exp` (Unix seconds). `exp` is at most 5 minutes after `iat`. Risk refuses an expired pass, a wrong signature, or a register not shared over that connection. To refresh a visual, load the frame again with a new pass.
+JSON fields: `v` (1), `cid` (connection id), `sub` (Hub user id), `reg` (`"all"` or a list of register ids), `iat` and `exp` (Unix seconds). `exp` is at most 5 minutes after `iat`. Risk refuses an expired pass, a wrong signature, or a register not shared over that connection. When `reg` is a list and the address has no `register`, the visual covers only the registers in the list. To refresh a visual, load the frame again with a new pass.
 
 **Messages from the frame**, sent to `window.parent` with `postMessage`, for `hub.origin` only. Check `event.origin` and `event.source`:
 
-- `{ "type": "cypher-connect:height", "height": 320 }`: set the frame's height.
+- `{ "type": "cypher-connect:height", "height": 320 }`: set the frame's height. The page may keep the frame hidden until this message. A long report can measure tens of thousands of pixels.
 - `{ "type": "cypher-connect:error", "code": "pass_expired" | "pass_invalid" | "not_shared" | "nothing_sent" }`. After `pass_expired`, load the frame again with a new pass. Do not do that for the others.
 
 If no message arrives within 10 seconds, show "CYPHER-Risk cannot be reached" in place of the frame.
