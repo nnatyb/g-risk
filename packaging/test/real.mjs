@@ -49,10 +49,13 @@ try {
   await same(version);
   step('rights: other people can read neither the data nor the settings');
   if (win) {
-    const acl = spawnSync('icacls', [`${HOME}\\data`, `${HOME}\\cypher-risk.env`], { encoding: 'utf8' }).stdout;
-    console.log(acl);
-    assert.match(acl, /NT SERVICE\\CYPHER-Risk/);
-    assert.doesNotMatch(acl, /BUILTIN\\Users|Everyone|Authenticated Users/);
+    for (const f of ['data', 'cypher-risk.env']) { // icacls takes one path at a time
+      const r = spawnSync('icacls', [path.join(HOME, f)], { encoding: 'utf8' });
+      console.log(`${r.stdout}${r.stderr}`);
+      assert.equal(r.status, 0);
+      assert.match(r.stdout, /NT SERVICE\\CYPHER-Risk/);
+      assert.doesNotMatch(r.stdout, /BUILTIN\\Users|Everyone|Authenticated Users/);
+    }
     assert.match(spawnSync('sc', ['qc', 'CYPHER-Risk'], { encoding: 'utf8' }).stdout, /NT SERVICE\\CYPHER-Risk/);
     assert.equal(sh('reg', 'query', 'HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\CYPHER-Risk', '/reg:64'), 0);
   } else assert.equal(fs.statSync(mac ? `${HOME}/data` : HOME).mode & 0o007, 0);
