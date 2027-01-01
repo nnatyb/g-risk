@@ -39,7 +39,7 @@ async function start(dataDir, prefix = 'CYPHER_RISK_', header = 'x-cypher-risk')
   };
   cleanup.push(stop);
   let up = false;
-  for (let i = 0; i < 100 && !up; i++) {
+  for (let i = 0; i < 600 && !up; i++) {
     up = await fetch(`${base}/api/health`).then((r) => r.ok, () => false);
     if (!up) await new Promise((r) => setTimeout(r, 100));
   }

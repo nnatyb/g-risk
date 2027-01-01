@@ -121,7 +121,7 @@ export function weakPanel(data, { editable = false, showAll = false, decisions =
     const btn = (act, label, extra = '') => html`<button type="button" class="btn btn-sm ${extra}" data-wk-act="${act}" data-asset="${asset.id}" data-key="${it.key}">${label}</button>`;
     return html`<div class="wk-row ${it.status === 'new' ? 'is-new' : ''} ${hidden ? 'hidden wk-done' : ''}">
       <div class="wk-main">${sevTag(isVuln ? it.severity : w.severity)} ${isVuln ? kevTag(it) : ''} ${title}
-        <div class="small muted">${sub}${isVuln && it.fix ? ` · ${t('Fix')}: ${it.fix.slice(0, 140)}` : ''}</div></div>
+        <div class="small muted">${sub}${isVuln && it.fix ? ` · ${t('Fix')}: ${it.fix.slice(0, 140)}` : ''}</div>${it.note ? html`<div class="small">${it.note}</div>` : ''}</div>
       <div class="wk-side">${standing(it)}
         <button type="button" class="link small" data-wk-show="${it.key}" data-asset="${asset.id}">${t('Details')}</button>
         ${editable

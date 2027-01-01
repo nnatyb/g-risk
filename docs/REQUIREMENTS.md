@@ -43,7 +43,7 @@ Connections are made only when an administrator enables one of these features:
 
 | Feature | Destination | When | What is sent |
 |---|---|---|---|
-| AI assistant | The endpoint the administrator configures (e.g. `http://localhost:11434/v1` for Ollama, `https://api.anthropic.com`) | Only when someone clicks an AI action, asks the assistant or starts an agent | See "AI" below. |
+| AI assistant | The one or two endpoints the administrator configures (e.g. `http://localhost:11434/v1` for Ollama, `https://api.anthropic.com`) | Only when someone clicks an AI action, asks the assistant or starts an agent | See "AI" below. |
 | LDAP / Active Directory sign-in | The directory URL configured (e.g. `ldaps://dc01.corp.local:636`) | At each directory sign-in, and on *Test* | Service-account bind, user search, then a bind with the user's password to verify it. |
 | OpenID Connect sign-in | The issuer configured (e.g. `https://adfs.corp.local/adfs`, `https://login.microsoftonline.com/<tenant>/v2.0`) | At each SSO sign-in | Discovery document and signing keys (cached 1 hour), then the authorization code exchange. The user's browser is redirected to the provider to sign in. |
 | Asset platform (CMDB, ITSM) | The platform configured (e.g. `https://glpi.corp.local`); for Jira Assets, also `https://api.atlassian.com` | On the schedule chosen, and on *Synchronize now* or *Test* | The account or token, and requests that read. Nothing is written to the platform; some open a session or a search with a POST request. |
@@ -93,6 +93,9 @@ Only when someone clicks an AI action, asks the assistant or starts an agent, an
 | The assistant and its agents, on a register | The question; the register's name, description, scope and figures; its methodology; the titles, levels, decisions and dates of its risks; the person's own due items in it. The assistant can then read any risk of that register in full. |
 | The same, on a risk | The question; the risk's fields, ratings, treatment and actions; the register's name and scope. The assistant can then read the other risks of that register. |
 | The same, on a supplier | The question; the supplier's name, tier, contracts, findings, incidents and subcontractors, and the titles of the linked risks and assets. |
+| Interview agent | The same as on a register, and your answers. |
+| Vulnerability triage, or a question about vulnerabilities | The same as on a register or a risk, and for each asset concerned: its reference, name, value, product and version; the vulnerabilities found on it, the risks linked to it and the decisions taken. |
+| Incident learner | The same as on a register or a supplier, and what you write about the incident. |
 | The same, on any other page | The question and, if the answer needs it, the list of what is due for the person asking. |
 | Test connection | A fixed sentence. |
 

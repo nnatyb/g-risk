@@ -43,7 +43,7 @@ Des connexions ne sont établies que lorsqu'un administrateur active l'une de ce
 
 | Fonctionnalité | Destination | Quand | Ce qui est envoyé |
 |---|---|---|---|
-| Assistant IA | Le point de terminaison configuré par l'administrateur (par ex. `http://localhost:11434/v1` pour Ollama, `https://api.anthropic.com`) | Uniquement lorsqu'une personne clique sur une action IA, interroge l'assistant ou lance un agent | Voir « IA » ci-dessous. |
+| Assistant IA | Le ou les deux points de terminaison configurés par l'administrateur (par ex. `http://localhost:11434/v1` pour Ollama, `https://api.anthropic.com`) | Uniquement lorsqu'une personne clique sur une action IA, interroge l'assistant ou lance un agent | Voir « IA » ci-dessous. |
 | Connexion LDAP / Active Directory | L'URL d'annuaire configurée (par ex. `ldaps://dc01.corp.local:636`) | À chaque connexion via l'annuaire, et lors d'un clic sur *Tester* | Liaison (bind) avec le compte de service, recherche de l'utilisateur, puis liaison avec le mot de passe de l'utilisateur pour le vérifier. |
 | Connexion OpenID Connect | L'émetteur configuré (par ex. `https://adfs.corp.local/adfs`, `https://login.microsoftonline.com/<tenant>/v2.0`) | À chaque connexion SSO | Document de découverte et clés de signature (mis en cache 1 heure), puis échange du code d'autorisation. Le navigateur de l'utilisateur est redirigé vers le fournisseur d'identité pour se connecter. |
 | Plateforme d'actifs (CMDB, ITSM) | La plateforme configurée (par ex. `https://glpi.corp.local`) ; pour Jira Assets, aussi `https://api.atlassian.com` | À la fréquence choisie, et lors d'un clic sur *Synchroniser maintenant* ou *Tester* | Le compte ou le jeton, et des requêtes de lecture. Rien n'est écrit sur la plateforme ; certaines ouvrent une session ou une recherche par une requête POST. |
@@ -93,6 +93,9 @@ Uniquement lorsqu'une personne clique sur une action IA, interroge l'assistant o
 | L'assistant et ses agents, sur un registre | La question ; le nom, la description, le périmètre et les chiffres du registre ; sa méthodologie ; les titres, niveaux, décisions et dates de ses risques ; les échéances de la personne dans ce registre. L'assistant peut ensuite lire en entier tout risque de ce registre. |
 | Les mêmes, sur un risque | La question ; les champs, évaluations, traitement et actions du risque ; le nom et le périmètre du registre. L'assistant peut ensuite lire les autres risques de ce registre. |
 | Les mêmes, sur un fournisseur | La question ; le nom, le niveau, les contrats, constats, incidents et sous-traitants du fournisseur, et les titres des risques et actifs liés. |
+| Agent intervieweur | La même chose que sur un registre, et vos réponses. |
+| Tri des vulnérabilités, ou une question sur les vulnérabilités | La même chose que sur un registre ou un risque et, pour chaque actif concerné : sa référence, son nom, sa valeur, son produit et sa version ; les vulnérabilités trouvées, les risques liés et les décisions prises. |
+| Leçons d'un incident | La même chose que sur un registre ou un fournisseur, et ce que vous écrivez sur l'incident. |
 | Les mêmes, sur toute autre page | La question et, si la réponse en a besoin, la liste des échéances de la personne qui demande. |
 | Tester la connexion | Une phrase fixe. |
 

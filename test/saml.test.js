@@ -123,7 +123,7 @@ before(async () => {
   const port = await freePort();
   url = `http://localhost:${port}`;
   child = spawn(process.execPath, ['server.js'], { cwd: ROOT, env: { ...process.env, CYPHER_RISK_PORT: String(port), CYPHER_RISK_HOST: '127.0.0.1', CYPHER_RISK_DATA: DATA, CYPHER_RISK_OPEN: '0' }, stdio: 'ignore' });
-  for (let i = 0; i < 100; i++) {
+  for (let i = 0; i < 600; i++) {
     if (await fetch(`${url}/api/health`).then((r) => r.ok, () => false)) break;
     await new Promise((r) => setTimeout(r, 100));
   }

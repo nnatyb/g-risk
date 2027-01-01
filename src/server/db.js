@@ -788,6 +788,10 @@ export class Store {
   listRiskWeaknesses(riskId) {
     return this.db.prepare('SELECT * FROM risk_weaknesses WHERE risk_id = ?').all(riskId);
   }
+  /** How many vulnerabilities wait for a decision on the open risks of a register, or on one risk. */
+  countNewVulns({ registerId = null, riskId = null }) {
+    return this.db.prepare("SELECT count(DISTINCT w.asset_id || w.key) AS n FROM risk_weaknesses w JOIN risks r ON r.id = w.risk_id WHERE w.status = 'new' AND w.key LIKE 'vuln:%' AND r.status != 'closed' AND (r.register_id = ? OR r.id = ?)").get(registerId, riskId).n;
+  }
   setRiskWeakness({ riskId, assetId, key, status, note }, userId = null) {
     const t = now();
     this.db

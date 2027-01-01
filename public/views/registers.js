@@ -261,7 +261,7 @@ export async function renderRegister(view, [id], query) {
       <div class="card"><div class="card-head"><h2>${t('Register health')}</h2>${i.health !== null ? html`<span class="health ${i.health >= 80 ? 'good' : i.health >= 50 ? 'mid' : 'low'}" title="${t('Share of open risks that are owned, assessed, decided when above appetite, with no overdue action or review')}">${i.health}%</span>` : ''}</div>
         ${i.checks.length
           ? html`<ul class="checks">${i.checks.map((c) => html`<li><span class="tag ${checkLevel[c.level]}">${c.risks.length}</span> <a href="#" data-check="${c.risks.join(',')}" data-label="${c.text}">${c.text}</a></li>`)}</ul>`
-          : html`<p class="muted small">${reg.risks.length ? t('Nothing needs attention right now.') : t('No risks yet.')}</p>`}
+          : html`<p class="muted small">${reg.risks.length ? t('Nothing needs attention right now.') : t('No risks yet.')}</p>${!reg.risks.length && can(role, 'contributor') ? html`<button class="btn btn-sm" data-start-agent="interviewer">✦ ${t('Answer a few questions to start')}</button>` : ''}`}
         ${i.actions.total ? html`<p class="small muted" style="margin-bottom:0">${t('Treatment actions: {done} of {total} done, {late} overdue.', { done: i.actions.done, total: i.actions.total, late: i.actions.late })}</p>` : ''}
       </div>
       <div class="card"><div class="card-head"><h2>${t('Coverage by category')}</h2>${reg.config?.domains?.length ? html`<span class="small muted">${reg.config.domains.map(domainLabel).join(', ')}</span>` : html`<a class="small" href="#/registers/${reg.id}?view=settings">${t('Set your sector')}</a>`}</div>
@@ -371,7 +371,7 @@ export async function renderRegister(view, [id], query) {
             <td>${chip(currentResult(r)?.band)}</td>
             <td><span class="tag ${r.status === 'closed' ? 'green' : r.status === 'open' ? 'amber' : ''}">${statusLabel(r.status)}</span></td>
             <td class="small nowrap ${r.review_date && r.review_date < today && r.status !== 'closed' ? 'tag red' : ''}">${t.date(r.review_date)}</td></tr>`)
-        : html`<tr><td colspan="${reg.assetRegister ? 10 : 9}" class="empty">${reg.risks.length ? t('No risks match these filters.') : t('No risks yet. Add the first one, or let the AI assistant suggest some.')}</td></tr>`);
+        : html`<tr><td colspan="${reg.assetRegister ? 10 : 9}" class="empty">${reg.risks.length ? t('No risks match these filters.') : t('No risks yet. Add the first one, or let the AI assistant suggest some.')}${!reg.risks.length && can(role, 'contributor') ? html`<p><button class="btn btn-sm" data-start-agent="interviewer">✦ ${t('Answer a few questions instead')}</button></p>` : ''}</td></tr>`);
     };
     draw();
     on(host, 'click', '[data-mode]', async (e, b) => {

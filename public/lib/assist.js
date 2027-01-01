@@ -19,6 +19,31 @@ let talk = []; // { role: 'user'|'assistant', text, label?, proposals?, note?, f
 let busy = null; // { steps: [], stopped } while an answer is on its way
 let draft = '';
 let allChecks = false;
+let asking = null; // { id, text } while an agent waits for the text it starts from
+let chosen = ''; // the AI the person chose when two are connected; empty for the one that answers by default
+let interview = null; // { id, path, title } while an agent asks its questions: they stay about the page it began on
+
+// An interview is kept until the browser tab closes, so that reloading the page does not lose the answers.
+const KEPT = 'cypher-risk:interview';
+function keep() {
+  try {
+    if (interview) sessionStorage.setItem(KEPT, JSON.stringify({ user: state.user.id, interview, talk: talk.slice(interview.from) }));
+    else sessionStorage.removeItem(KEPT);
+  } catch {
+    // Storage is full or blocked: the interview goes on, and is only lost by a reload.
+  }
+}
+function restore() {
+  try {
+    const was = JSON.parse(sessionStorage.getItem(KEPT) ?? 'null');
+    if (was?.user === state.user?.id && agentById(was.interview?.id) && Array.isArray(was.talk)) {
+      interview = { ...was.interview, from: 0 };
+      talk = was.talk;
+    } else sessionStorage.removeItem(KEPT);
+  } catch {
+    sessionStorage.removeItem(KEPT);
+  }
+}
 
 const LEVEL_ICON = { alert: '!', warn: '!', todo: '→', tip: 'i' };
 
@@ -42,7 +67,7 @@ export function startAssist(options) {
   document.addEventListener('click', (e) => {
     if (e.target.closest('#assist-btn')) toggle();
     const ask = e.target.closest('[data-start-agent]');
-    if (ask && !host.contains(ask)) start(ask.dataset.startAgent);
+    if (ask && !host.contains(ask)) start(ask.dataset.startAgent, ask.dataset.input);
   });
   document.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'j') {
@@ -50,6 +75,7 @@ export function startAssist(options) {
       toggle();
     }
   });
+  restore();
   listen();
   draw();
   drawButton();
@@ -79,7 +105,10 @@ export async function pageChanged() {
   }
   const mine = ++seq;
   const now = parseHash().path;
-  if (now !== path) allChecks = false;
+  if (now !== path) {
+    allChecks = false;
+    asking = null;
+  }
   path = now;
   // A page that cannot be read here (not found, not shared) still leaves the conversation.
   const next = await api.get(`/api/assist?path=${encodeURIComponent(now)}`).catch(() => api.get('/api/assist').catch(() => null));
@@ -89,10 +118,16 @@ export async function pageChanged() {
 }
 
 // ---------- drawing ----------
+const aiNow = () => info.ai.choices.find((x) => x.id === chosen) ?? info.ai.choices[0];
+const aiName = (x) => {
+  const name = (y) => (y.local ? t('Local AI') : y.provider === 'anthropic' ? 'Claude' : y.host);
+  return info.ai.choices.filter((y) => name(y) === name(x)).length > 1 ? x.model : name(x);
+};
+
 function placeText() {
-  const { ai } = info;
+  const ai = aiNow();
   if (ai.local) return t('Answered by {model} on {host}: it stays on your network.', { model: ai.model, host: ai.host });
-  return t('Questions and the page go to {host} ({model}), outside your network.', { model: ai.model, host: ai.host });
+  return t('This conversation and the page go to {host} ({model}), outside your network.', { model: ai.model, host: ai.host });
 }
 
 function draw() {
@@ -120,12 +155,19 @@ function drawPage() {
   const what = { home: t('Your work today'), register: t('Register'), risk: t('Risk'), supplier: t('Supplier'), other: t('This page') }[info.page.kind];
   mount(el, html`
     <div class="as-where"><span class="small muted">${what}</span>${info.page.title ? html`<b>${info.page.title}</b>` : ''}</div>
-    ${agents.length ? html`<section class="as-sec"><h3>${t('Agents for this page')}</h3><div class="as-agents">${agents.map((a) => html`<button type="button" class="as-agent" data-agent="${a.id}" ${busy || !info.ai.on ? 'disabled' : ''}><span class="as-ico">${icon(a.icon)}</span><span><b>${t(a.name)}</b><span class="small">${t(a.about)}</span></span></button>`)}</div></section>` : ''}
+    ${agents.length ? html`<section class="as-sec"><h3>${t('Agents for this page')}</h3><div class="as-agents">${agents.map((a) => html`<button type="button" class="as-agent" data-agent="${a.id}" ${busy || !info.ai.on ? 'disabled' : ''}><span class="as-ico">${icon(a.icon)}</span><span><b>${t(a.name)}</b><span class="small">${t(a.about)}</span></span></button>`)}</div>${asking ? askView() : ''}</section>` : ''}
     ${info.page.kind === 'other' ? '' : html`<section class="as-sec"><h3>${t('Checks')} <span class="small muted">${t('built in, without AI')}</span></h3>
       ${shown.length
         ? html`<ul class="as-checks">${shown.map((c) => html`<li class="adv-${c.level}"><span class="adv-ico" aria-hidden="true">${LEVEL_ICON[c.level]}</span><div>${c.href ? html`<a href="${c.href}">${c.text}</a>` : c.text}${c.note ? html`<div class="small muted">${c.note}</div>` : ''}</div></li>`)}</ul>
           ${info.checks.length > 4 ? html`<button type="button" class="link small accent" data-more>${allChecks ? t('Show fewer') : t('Show all ({n})', { n: info.checks.length })}</button>` : ''}`
         : html`<p class="small muted">✓ ${t('Nothing to point out here.')}</p>`}</section>`}`);
+}
+
+// The text an agent starts from, such as what happened in an incident.
+function askView() {
+  const a = agentById(asking.id);
+  return html`<form class="as-ask" id="as-ask"><label><b>${t(a.ask.label)}</b><span class="small muted">${t(a.ask.hint)}</span><textarea name="text" rows="6" maxlength="8000" required>${asking.text}</textarea></label>
+    <div class="as-acts"><button class="btn btn-sm primary">${t('Start')}</button><button type="button" class="btn btn-sm" data-ask-cancel>${t('Cancel')}</button></div></form>`;
 }
 
 // Answers hold paragraphs, "-" lists and **bold**. Everything is escaped first.
@@ -156,16 +198,19 @@ function rich(text) {
   return raw(out);
 }
 
-const APPLY = { risks: () => t('Add the selected risks'), actions: () => t('Add the selected actions'), text: () => t('Use the selected texts'), summary: () => t('Use this summary') };
+const APPLY = { risks: () => t('Add the selected risks'), actions: () => t('Add the selected actions'), text: () => t('Use the selected texts'), summary: () => t('Use this summary'), scope: () => t('Use the selected texts'), ratings: () => t('Use these ratings'), weaknesses: () => t('Save the selected decisions'), findings: () => t('Add the selected findings') };
 
 function proposalView(p, m, i) {
   if (p.done) return html`<div class="as-done">✓ ${p.done}${p.href ? html` <a href="${p.href}">${t('Open')}</a>` : ''}</div>`;
   const line = (x) => {
     if (p.kind === 'risks') return html`<b>${x.title}</b><span class="small">${x.why}</span>`;
     if (p.kind === 'actions') return html`<b>${x.action.title}</b><span class="small">${x.why}</span><span class="small muted">${[x.type, x.action.due ? t('Due {date}', { date: t.date(x.action.due) }) : ''].filter(Boolean).join(' · ')}</span>`;
+    if (p.kind === 'findings') return html`<b>${x.text}</b><span class="small">${x.why}</span><span class="small muted">${t('Severity')}: ${x.severityLabel}</span>`;
+    if (p.kind === 'ratings') return html`<b>${x.label}: ${x.before} → ${x.after}</b>${x.changes.map((c) => html`<span class="small">${c.label}: ${c.before} → <b>${c.after}</b></span>`)}<span class="small">${x.why}</span>`;
+    if (p.kind === 'weaknesses') return html`<span><span class="tag ${x.action ? 'blue' : ''}">${x.action ? t('Treat') : t('Not applicable')}</span> <b>${x.id}</b></span><span class="small">${x.asset}${x.title ? ` · ${x.title}` : ''}</span><span class="small">${x.why}</span><span class="small muted">${[x.signs.join(', '), x.risks.map((r) => r.ref).join(', ')].join(' · ')}</span>`;
     return html`<b>${x.label}</b>${x.before ? html`<del class="small">${x.before}</del>` : ''}<ins class="small">${x.after}</ins>`;
   };
-  return html`<div class="as-prop" data-m="${m}" data-p="${i}">${p.ref ? html`<div class="small muted">${t('For {ref}', { ref: p.ref })}</div>` : ''}
+  return html`<div class="as-prop" data-m="${m}" data-p="${i}">${p.ref ? html`<div class="small muted">${t('For {ref}', { ref: p.title ? `${p.ref} ${p.title}` : p.ref })}</div>` : ''}
     ${p.items.map((x, k) => html`<label class="as-pick"><input type="checkbox" data-k="${k}" checked><span>${line(x)}</span></label>`)}
     <div class="as-acts"><button type="button" class="btn btn-sm primary" data-apply>${APPLY[p.kind]()}</button><button type="button" class="btn btn-sm" data-drop>${t('Dismiss')}</button></div></div>`;
 }
@@ -186,6 +231,9 @@ function drawTalk() {
   }
 }
 
+const answersSoFar = () => talk.slice(interview.from).filter((m) => m.role === 'user' && !m.label).length;
+const questionForm = (label, hint) => html`<form id="as-form"><textarea id="as-q" rows="2" maxlength="4000" aria-label="${label}" placeholder="${hint}">${draft}</textarea><button class="as-send" aria-label="${t('Send')}" title="${t('Send')}" ${busy ? 'disabled' : ''}>${icon('send')}</button></form>`;
+
 function drawFoot() {
   const el = $('#as-foot', host);
   if (!info) return mount(el, '');
@@ -193,9 +241,18 @@ function drawFoot() {
     return mount(el, html`<div class="as-off"><b>${t('AI is not connected')}</b><p class="small">${t('The checks above work without it. To ask questions and start agents, connect an AI of your choice; it can run on your own computer.')}</p>
       ${state.me.isAdmin ? html`<a class="btn btn-sm primary" href="#/admin/ai">${t('Connect an AI')}</a>` : html`<p class="small muted">${t('Ask your administrator.')}</p>`}</div>`);
   }
+  const which = info.ai.choices.length > 1
+    ? html`<div class="as-which" role="group" aria-label="${t('Which AI answers')}"><span class="small muted">${t('Ask')}</span>${info.ai.choices.map((x) => html`<button type="button" data-ai="${x.id}" aria-pressed="${x === aiNow()}" ${busy ? 'disabled' : ''} title="${x.model} · ${x.host}">${aiName(x)}</button>`)}</div>`
+    : '';
+  if (interview) {
+    return mount(el, html`${which}<div class="as-talks"><span class="small"><b>${t(agentById(interview.id).name)}</b> ${interview.title}</span>
+        ${answersSoFar() ? html`<button type="button" class="link small accent" data-finish ${busy ? 'disabled' : ''}>${t('Prepare the result now')}</button>` : ''}<button type="button" class="link small" data-end>${t('End the interview')}</button></div>
+      ${questionForm(t('Your answer'), t('Answer in your own words. “I don’t know” is fine.'))}
+      <p class="as-place ${aiNow().local ? '' : 'out'}">${placeText()}</p>`);
+  }
   const hint = { home: t('e.g. What should I do first this week?'), register: t('e.g. What does this register miss?'), risk: t('e.g. Explain this risk to a manager'), supplier: t('e.g. What should I ask this supplier?'), other: t('e.g. How do I share a register?') }[info.page.kind];
-  mount(el, html`<form id="as-form"><textarea id="as-q" rows="2" maxlength="4000" aria-label="${t('Your question')}" placeholder="${hint}">${draft}</textarea><button class="as-send" aria-label="${t('Send')}" title="${t('Send')}" ${busy ? 'disabled' : ''}>${icon('send')}</button></form>
-    <p class="as-place ${info.ai.local ? '' : 'out'}">${placeText()} <button type="button" class="link accent" data-preview>${t('See what is sent')}</button></p>`);
+  mount(el, html`${which}${questionForm(t('Your question'), hint)}
+    <p class="as-place ${aiNow().local ? '' : 'out'}">${placeText()} <button type="button" class="link accent" data-preview>${t('See what is sent')}</button></p>`);
 }
 
 // ---------- asking ----------
@@ -204,6 +261,10 @@ function listen() {
   on(host, 'click', '[data-new]', () => {
     if (busy) stop();
     talk = [];
+    interview = null;
+    asking = null;
+    chosen = '';
+    keep();
     draft = '';
     if ($('#as-q')) $('#as-q').value = '';
     draw();
@@ -213,6 +274,35 @@ function listen() {
     drawPage();
   });
   on(host, 'click', '[data-agent]', (e, b) => start(b.dataset.agent));
+  on(host, 'click', '[data-ask-cancel]', () => {
+    asking = null;
+    drawPage();
+  });
+  on(host, 'input', '#as-ask textarea', (e, el) => {
+    asking.text = el.value;
+  });
+  on(host, 'submit', '#as-ask', (e) => {
+    e.preventDefault();
+    const { id } = asking;
+    const text = asking.text.trim();
+    if (!text || busy) return;
+    asking = null;
+    const a = agentById(id);
+    send({ agent: id, input: text }, { role: 'user', text: `${t(a.name)}: ${text}` });
+  });
+  on(host, 'click', '[data-finish]', () => answer(t('Prepare the result now with what you know.')));
+  on(host, 'click', '[data-end]', () => {
+    if (busy) stop();
+    interview = null;
+    keep();
+    draw();
+  });
+  on(host, 'click', '[data-ai]', (e, b) => {
+    chosen = b.dataset.ai;
+    draft = $('#as-q').value;
+    drawFoot();
+    $(`[data-ai="${chosen}"]`, host)?.focus({ preventScroll: true });
+  });
   on(host, 'click', '[data-stop]', stop);
   on(host, 'click', '[data-preview]', preview);
   on(host, 'click', '[data-drop]', (e, b) => {
@@ -230,7 +320,7 @@ function listen() {
   on(host, 'submit', '#as-form', ask);
 }
 
-async function start(id) {
+async function start(id, text = '') {
   const a = agentById(id);
   if (!a || busy) return;
   if (!panel.open) {
@@ -238,6 +328,16 @@ async function start(id) {
     await pageChanged();
   }
   if (!info?.ai.on) return;
+  if (!info.agents.includes(id)) return toast(t('This agent cannot be used on this page'), 'error');
+  if (interview) return toast(t('Finish or end the interview first.'), 'error');
+  if (a.ask) {
+    asking = { id, text };
+    drawPage();
+    $('#as-body', host).scrollTop = 0;
+    return $('#as-ask textarea', host).focus();
+  }
+  asking = null;
+  interview = a.talks ? { id, path: parseHash().path, title: info.page.title, from: talk.length } : null;
   send({ agent: id }, { role: 'user', text: t(a.name), label: t(a.name), icon: a.icon });
 }
 
@@ -246,22 +346,26 @@ function ask() {
   if (!text || busy) return;
   $('#as-q').value = '';
   draft = '';
-  send({}, { role: 'user', text });
+  answer(text);
 }
+const answer = (text) => !busy && send(interview ? { agent: interview.id } : {}, { role: 'user', text });
 
-const spoken = () => talk.filter((m) => !m.failed && m.text).slice(-12).map(({ role, text }) => ({ role, text }));
+const spoken = () => talk.slice(interview?.from ?? 0).filter((m) => !m.failed && m.text && !(interview && m.label)).slice(interview ? -40 : -12).map(({ role, text }) => ({ role, text }));
 
 async function send(what, message) {
   const mine = { steps: [], stopped: false };
   talk.push(message);
   busy = mine;
+  keep();
   drawPage();
   drawFoot();
   drawTalk();
   let answer;
+  const talks = interview;
+  const by = info.ai.choices.length > 1 ? aiName(aiNow()) : '';
   try {
-    const r = await api.post('/api/assist', { path: parseHash().path, ...what, messages: what.agent ? [] : spoken() });
-    const notes = [];
+    const r = await api.post('/api/assist', { path: talks?.path ?? parseHash().path, ai: aiNow().id, ...what, messages: what.agent && !talks ? [] : spoken() });
+    const notes = by ? [t('Answered by {name}.', { name: by })] : [];
     if (r.cut) notes.push(t('The answer was cut because it was too long.'));
     if (!r.tools && what.agent) notes.push(t('This model cannot look things up or prepare proposals. A larger one can.'));
     answer = { role: 'assistant', text: r.text, proposals: r.proposals, note: notes.join(' ') };
@@ -271,9 +375,13 @@ async function send(what, message) {
   if (busy !== mine) return; // stopped, or a new conversation
   busy = null;
   talk.push(answer);
+  // The result is there: what the person writes next is an ordinary question.
+  if (talks && answer.proposals?.length) interview = null;
+  keep();
   drawPage();
   drawFoot();
   drawTalk();
+  if (interview) $('#as-q')?.focus({ preventScroll: true });
 }
 
 function stop() {
@@ -288,7 +396,7 @@ function stop() {
 async function preview() {
   const q = $('#as-q').value.trim();
   try {
-    const r = await api.post('/api/assist/preview', { path: parseHash().path, messages: [...spoken(), { role: 'user', text: q || t('(your question)') }] });
+    const r = await api.post('/api/assist/preview', { path: parseHash().path, ai: aiNow().id, messages: [...spoken(), { role: 'user', text: q || t('(your question)') }] });
     await modal({ title: t('What is sent'), wide: true, body: html`<p>${t('This is the request for a question on this page. The assistant can then ask for more with the tools listed in it; names of people and comments are never included, unless someone wrote them in a text. Administrators find every request in the log.')}</p><div class="field-label">${r.url}</div><pre class="code small">${JSON.stringify(r.body, null, 2)}</pre>`, actions: [{ label: t('Close'), kind: 'primary', value: () => null }] });
   } catch (e) {
     toast(e.message, 'error');
@@ -308,12 +416,26 @@ async function apply(button) {
       let n = 0;
       // One by one: what was added is no longer offered if the next one fails.
       for (const x of picked) {
-        await api.post(`/api/registers/${p.registerId}/risks`, { title: x.title, data: x.data, meta: x.meta, owner_id: state.user.id });
+        await api.post(`/api/registers/${p.registerId}/risks`, { title: x.title, data: x.data, meta: x.meta, asset_ids: x.asset_ids, owner_id: state.user.id });
         p.items = p.items.filter((y) => y !== x);
         n++;
       }
       p.done = t.n(n, '{n} risk added', '{n} risks added');
       p.href = `#/registers/${p.registerId}?view=risks`;
+    } else if (p.kind === 'findings') {
+      let n = 0;
+      for (const x of picked) {
+        await api.post(`/api/suppliers/${p.supplierId}/findings`, { text: x.text, severity: x.severity, note: x.why });
+        p.items = p.items.filter((y) => y !== x);
+        n++;
+      }
+      p.done = t.n(n, '{n} finding added', '{n} findings added');
+    } else if (p.kind === 'scope') {
+      await api.put(`/api/registers/${p.registerId}`, Object.fromEntries(picked.map((x) => [x.field, x.after])));
+      p.done = t('The texts are updated');
+    } else if (p.kind === 'weaknesses') {
+      await decide(picked);
+      p.done = t.n(picked.length, '{n} decision saved', '{n} decisions saved');
     } else if (p.kind === 'summary') {
       await api.put(`/api/registers/${p.registerId}`, { summary: picked[0].after });
       p.done = t('The summary is in the report');
@@ -324,6 +446,13 @@ async function apply(button) {
       if (p.kind === 'actions') {
         body.treatment = { ...risk.treatment, actions: [...(risk.treatment?.actions ?? []), ...picked.map((x) => x.action)] };
         p.done = t.n(picked.length, '{n} action added', '{n} actions added');
+      } else if (p.kind === 'ratings') {
+        const [x] = picked;
+        const next = { ...risk[x.on] };
+        for (const c of x.changes) next[c.factor] = c.area ? { ...next[c.factor], [c.area]: c.value } : c.value;
+        body[x.on] = next;
+        body.reason = x.why;
+        p.done = t('The ratings are updated');
       } else {
         body.data = { ...risk.data };
         for (const x of picked) {
@@ -343,5 +472,18 @@ async function apply(button) {
   } catch (e) {
     toast(e.message, 'error');
     drawTalk();
+  }
+}
+
+/** Notes each decision on the risks it concerns, then adds the actions. Doing it twice changes nothing more. */
+async function decide(items) {
+  const byRisk = new Map();
+  for (const x of items) for (const r of x.risks) (byRisk.get(r.id) ?? byRisk.set(r.id, []).get(r.id)).push(x);
+  for (const [id, list] of byRisk) {
+    await api.put(`/api/risks/${id}/weaknesses`, { items: list.map((x) => ({ asset_id: x.asset_id, key: x.key, status: x.status, note: x.why })) });
+    const risk = await api.get(`/api/risks/${id}`);
+    const have = risk.treatment?.actions ?? [];
+    const add = list.filter((x) => x.action && x.risks[0].id === id && !have.some((a) => a.title === x.action.title)).map((x) => x.action);
+    if (add.length) await api.put(`/api/risks/${id}`, { version: risk.version, treatment: { ...risk.treatment, actions: [...have, ...add] } });
   }
 }

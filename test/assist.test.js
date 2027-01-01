@@ -4,7 +4,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startApp } from './helpers/app.js';
 import { startAi } from './helpers/ai.js';
-import { aiPlace } from '../src/server/ai.js';
+import { aiPlace, connectedAis } from '../src/server/ai.js';
 import { pageOf } from '../src/core/agents.js';
 
 let app;
@@ -35,7 +35,7 @@ test('without AI the panel still shows the checks, and a question is refused', a
   const r = (await app.admin('GET', `/api/assist?path=${registerPath()}`)).data;
   assert.equal(r.ai.on, false);
   assert.ok(r.checks.length > 0);
-  assert.deepEqual(r.agents, ['scout', 'watch', 'writer']);
+  assert.deepEqual(r.agents, ['interviewer', 'scout', 'triage', 'learner', 'watch', 'writer']);
   const asked = await app.admin('POST', '/api/assist', { path: registerPath(), messages: [{ role: 'user', text: 'Hello' }] });
   assert.equal(asked.status, 502);
   assert.match(asked.data.error, /AI is disabled/);
@@ -191,4 +191,158 @@ test('the preview shows the request without sending it', async () => {
   assert.match(r.body.messages.at(-1).content, /Why\?$/);
   assert.equal(ai.got.length, 0);
   assert.equal((await app.admin('POST', '/api/assist', { path: '/', messages: [] })).status, 400);
+});
+
+test('an interview asks one question at a time, then prepares the scope and the risks', async () => {
+  const empty = (await app.admin('POST', '/api/registers', { name: 'Bakery', methodologyId: 'iso-31000' })).data.id;
+  const path = `/registers/${empty}`;
+  ai.play(say('What do you sell?'));
+  const first = (await app.admin('POST', '/api/assist', { path, agent: 'interviewer', messages: [] })).data;
+  assert.deepEqual([first.text, first.proposals], ['What do you sell?', []]);
+  assert.match(ai.got[0].body.messages.at(-1).content, /Start the interview/);
+
+  const messages = [{ role: 'assistant', text: 'What do you sell?' }, { role: 'user', text: 'Bread, to shops' }];
+  ai.play(call('propose_scope', { scope: 'The bakery and its deliveries', description: '' }), call('propose_risks', { risks: [{ title: 'The oven fails', why: 'One oven' }] }), say('Done.'));
+  const { proposals } = (await app.admin('POST', '/api/assist', { path, agent: 'interviewer', messages })).data;
+  // The page comes first, and the question stays before its answer.
+  const sent = ai.got[0].body.messages.slice(1);
+  assert.deepEqual(sent.map((m) => m.role), ['user', 'assistant', 'user']);
+  assert.match(sent[0].content, /^<page>/);
+  assert.match(sent[2].content, /^Bread, to shops\n\n<interview answers="1"/);
+  assert.deepEqual(proposals.map((p) => p.kind), ['scope', 'risks']);
+  assert.deepEqual(proposals[0].items.map((x) => [x.field, x.after]), [['scope', 'The bakery and its deliveries']]);
+
+  // A contributor may add risks, not change the scope.
+  const cora = await app.person('cora');
+  await app.admin('PUT', `/api/registers/${empty}/members`, { type: 'user', id: cora.id, role: 'contributor' });
+  ai.play(say('ok'));
+  await cora('POST', '/api/assist', { path, agent: 'interviewer', messages });
+  const names = ai.got[0].body.tools.map((x) => x.function.name);
+  assert.ok(names.includes('propose_risks') && !names.includes('propose_scope'));
+});
+
+test('an incident leads to other ratings, actions and findings, with the rights of the person', async () => {
+  const path = registerPath();
+  assert.equal((await app.admin('POST', '/api/assist', { path, agent: 'learner' })).status, 400);
+  const risk = (await app.admin('GET', `/api/risks/${risks[0].id}`)).data;
+  const on = risk.residual_result?.complete ? 'residual' : 'inherent';
+  let wanted;
+  ai.play(call('read_ratings', { ref: risk.ref }), (b) => {
+    const { factors, ...r } = JSON.parse(b.messages.at(-1).content);
+    const f = factors.find((x) => !x.areas);
+    wanted = { factor: f.id, value: f.levels.find((l) => l.value !== r[on].ratings[f.id]).value };
+    return { calls: [{ name: 'propose_ratings', args: { ref: risk.ref, changes: [{ factor: f.id, value: 99 }], why: 'x' } }, { name: 'propose_ratings', args: { ref: risk.ref, changes: [wanted], why: 'It happened twice' } }, { name: 'propose_actions', args: { ref: risk.ref, actions: [{ title: 'Test the backup', why: 'It was empty' }] } }, { name: 'propose_actions', args: { ref: risks[1].ref, actions: [{ title: 'Call the host', why: 'Late' }] } }] };
+  }, say('Done.'));
+  const { proposals } = (await app.admin('POST', '/api/assist', { path, agent: 'learner', input: 'The site stopped for 6 hours' })).data;
+  assert.match(ai.got[0].body.messages.at(-1).content, /<incident>\nThe site stopped for 6 hours/);
+  assert.deepEqual(proposals.map((p) => [p.kind, p.ref]), [['ratings', risk.ref], ['actions', risk.ref], ['actions', risks[1].ref]]);
+  const [item] = proposals[0].items;
+  assert.deepEqual([item.on, item.changes.length, item.changes[0].value], [on, 1, wanted.value]);
+  assert.ok(item.before && item.after);
+  assert.deepEqual((await app.admin('GET', `/api/risks/${risk.id}`)).data[on], risk[on], 'nothing is saved');
+
+  // A contributor gets no proposal on a risk of someone else.
+  const dan = await app.person('dan');
+  await app.admin('PUT', `/api/registers/${reg}/members`, { type: 'user', id: dan.id, role: 'contributor' });
+  ai.play(call('propose_actions', { ref: risk.ref, actions: [{ title: 'Do', why: 'x' }] }), say('ok'));
+  assert.deepEqual((await dan('POST', '/api/assist', { path, agent: 'learner', input: 'Fire' })).data.proposals, []);
+  assert.match(ai.got[1].body.messages.at(-1).content, /may not change/);
+
+  const s = (await app.admin('POST', '/api/suppliers', { name: 'Host Ltd' })).data;
+  ai.play(call('propose_findings', { findings: [{ text: 'Restore tests every month', severity: 'high', why: 'The backup was empty' }, { text: 'Restore tests every month', severity: 'low', why: 'again' }] }), say('ok'));
+  const found = (await app.admin('POST', '/api/assist', { path: `/suppliers/${s.id}`, agent: 'learner', input: 'Backup lost' })).data.proposals;
+  assert.deepEqual(found[0].items.map((x) => [x.text, x.severity]), [['Restore tests every month', 'high']]);
+  const names = ai.got[0].body.tools.map((x) => x.function.name);
+  assert.ok(!names.includes('propose_ratings') && !names.includes('read_ratings'), 'by default the risks of other pages stay closed');
+});
+
+test('vulnerabilities come sorted, and a decision is prepared only where a risk can carry it', async () => {
+  const assets = (await app.admin('POST', '/api/asset-registers', { name: 'IT' })).data;
+  const make = async (name, tech, high) => (await app.admin('POST', `/api/asset-registers/${assets.id}/assets`, { name, type: 'server', tech, valuation: { confidentiality: high ? 4 : 1 } })).data;
+  const web = await make('Web', { vendor: 'acme', product: 'portal', version: '1.0' }, true);
+  const lab = await make('Lab', { vendor: 'acme', product: 'tool', version: '2.0' }, false);
+  const r1 = (await app.admin('POST', '/api/registers', { name: 'Ops', methodologyId: 'iso-31000', assetRegisterId: assets.id })).data;
+  await app.admin('PUT', `/api/registers/${r1.id}`, { assetRegisterId: assets.id });
+  const risk = (await app.admin('POST', `/api/registers/${r1.id}/risks`, { title: 'The portal is attacked', asset_ids: [web.id] })).data;
+  const csv = 'cve,vendor,product,severity,cvss,title\nCVE-2026-1,acme,portal,high,8,Portal flaw\nCVE-2026-2,acme,portal,critical,9.9,Portal hole\nCVE-2026-3,acme,tool,high,8,Tool flaw\n';
+  const imported = await app.admin('POST', '/api/vulns/import', { name: 'feed.csv', content: Buffer.from(csv).toString('base64') });
+  assert.equal(imported.status, 200, JSON.stringify(imported.data));
+  const path = `/registers/${r1.id}`;
+  assert.ok((await app.admin('GET', `/api/assist?path=${path}`)).data.checks.some((c) => c.text.startsWith('2 new vulnerabilities')));
+
+  ai.play(call('list_vulnerabilities', {}), call('propose_decisions', { decisions: [
+    { id: 'CVE-2026-2', asset: web.ref, decision: 'treat', why: 'Exposed' },
+    { id: 'CVE-2026-1', asset: web.ref, decision: 'not_applicable', why: 'Module not installed' },
+    { id: 'CVE-2026-3', asset: lab.ref, decision: 'treat', why: 'No risk' },
+    { id: 'CVE-2026-9', asset: web.ref, decision: 'treat', why: 'Invented' },
+  ] }), call('propose_risks', { risks: [{ title: 'The lab tool is attacked', why: 'No risk covers it', assets: [lab.ref, 'A-999'] }] }), say('ok'));
+  const { proposals } = (await app.admin('POST', '/api/assist', { path, agent: 'triage' })).data;
+  assert.deepEqual(toolAnswer(1).vulnerabilities.map((v) => v.id), ['CVE-2026-2', 'CVE-2026-1', 'CVE-2026-3']);
+  assert.equal(toolAnswer(2).prepared, 2);
+  assert.match(toolAnswer(2).refused.join(), /no risk is linked.*not in the list/);
+  const [first, second] = proposals[0].items;
+  assert.deepEqual([first.status, first.risks[0].ref, Boolean(first.action), second.status, second.action], ['confirmed', risk.ref, true, 'dismissed', null]);
+  assert.deepEqual(proposals[1].items[0].asset_ids, [lab.id]);
+
+  // A risk that is not rated yet is listed too.
+  ai.play(call('list_risks', {}), say('ok'));
+  await app.admin('POST', '/api/assist', { path, agent: 'scout' });
+  assert.deepEqual(toolAnswer(1).risks.map((r) => r.ref), [risk.ref]);
+
+  // What the panel sends when the person applies it.
+  const items = proposals[0].items.map((x) => ({ asset_id: x.asset_id, key: x.key, status: x.status, note: x.why }));
+  assert.equal((await app.admin('PUT', `/api/risks/${risk.id}/weaknesses`, { items })).status, 200);
+  ai.play(call('list_vulnerabilities', {}), say('ok'));
+  await app.admin('POST', '/api/assist', { path: `${path}/risks/${risk.id}`, agent: 'triage' });
+  assert.equal(toolAnswer(1).total, 0);
+
+  // Someone who cannot open the asset register hears only about the assets the risks mention.
+  const eve = await app.person('eve');
+  await app.admin('PUT', `/api/registers/${r1.id}/members`, { type: 'user', id: eve.id, role: 'contributor' });
+  ai.play(call('list_vulnerabilities', { all: true }), say('ok'));
+  await eve('POST', '/api/assist', { path, agent: 'triage' });
+  assert.deepEqual(new Set(toolAnswer(1).vulnerabilities.map((v) => v.asset)), new Set([web.ref]));
+});
+
+test('two AIs: the local one answers unless the person chooses the other, and keys stay apart', async () => {
+  const outside = { provider: 'anthropic', baseUrl: 'https://api.anthropic.com', model: 'c' };
+  const local = { provider: 'openai-compatible', baseUrl: 'http://localhost:1/v1', model: 'l' };
+  assert.deepEqual(connectedAis({ ...outside, second: local }).map((x) => x.id), ['second', 'main']);
+  assert.deepEqual(connectedAis({ ...local, second: outside }).map((x) => x.id), ['main', 'second']);
+  assert.deepEqual(connectedAis({ provider: 'none', second: outside }), [], 'disabled turns both off');
+
+  const claude = await startAi([say('From the second')]);
+  try {
+    const second = { provider: 'anthropic', baseUrl: claude.url, model: 'big', apiKey: 'k-2' };
+    await settings({ apiKey: 'k-main', second });
+    const shown = (await app.admin('GET', '/api/settings/ai')).data.settings;
+    assert.deepEqual([shown.hasApiKey, shown.second.hasApiKey, shown.second.model], [true, true, 'big']);
+    assert.ok(!/k-main|k-2/.test(JSON.stringify(shown)), 'keys are never shown');
+    const page = (await app.admin('GET', `/api/assist?path=${registerPath()}`)).data;
+    assert.deepEqual(page.ai.choices.map((x) => x.id), ['main', 'second']);
+
+    const question = { path: registerPath(), messages: [{ role: 'user', text: 'Hi' }] };
+    ai.play(say('From the first'));
+    assert.equal((await app.admin('POST', '/api/assist', question)).data.text, 'From the first');
+    assert.equal(claude.got.length, 0);
+    assert.equal((await app.admin('POST', '/api/assist', { ...question, ai: 'second' })).data.text, 'From the second');
+    assert.deepEqual([claude.got[0].headers['x-api-key'], ai.got[0].headers.authorization], ['k-2', 'Bearer k-main']);
+    assert.equal((await app.admin('POST', '/api/ai/run', { purpose: 'testConnection', ai: 'second' })).data.result, 'From the second');
+
+    // The first one fails: the question does not go to the other.
+    const before = claude.got.length;
+    ai.play(() => ({ status: 500, raw: 'down' }));
+    assert.equal((await app.admin('POST', '/api/assist', question)).status, 502);
+    assert.equal(claude.got.length, before);
+
+    // Saved again without its key it keeps it, at another address it loses it, and "none" removes it.
+    await settings({ second: { ...second, apiKey: '', model: 'bigger' } });
+    assert.equal((await app.admin('GET', '/api/settings/ai')).data.settings.second.hasApiKey, true);
+    const moved = (await settings({ second: { ...second, apiKey: '', baseUrl: 'http://127.0.0.1:9' } })).data;
+    assert.deepEqual([moved.second.hasApiKey, moved.keyRemoved], [false, true]);
+    await settings({ second: { provider: 'none' } });
+    assert.equal((await app.admin('POST', '/api/assist', { ...question, ai: 'second' })).status, 400);
+  } finally {
+    await claude.stop();
+  }
 });
