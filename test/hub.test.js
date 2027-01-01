@@ -180,6 +180,13 @@ test('reports come from the version sent, with their Word and Excel files', asyn
   const soa = await embed('report/applicability');
   assert.equal(soa.data.frameworks[0].groups[0].items[0].id, 'A.5.1');
   assert.ok(soa.data.frameworks[0].groups[0].items[0].name);
+
+  // Both say which application made them, unless Administration → Branding turns it off.
+  assert.ok(r.data.html.includes('Produit avec CYPHER-Risk'));
+  assert.equal(soa.data.made, 'Produced with CYPHER-Risk');
+  const branding = (await api('GET', '/api/settings/branding')).data;
+  await api('PUT', '/api/settings/branding', { ...branding, showPoweredBy: false });
+  assert.equal((await embed('report/applicability').finally(() => api('PUT', '/api/settings/branding', branding))).data.made, null);
 });
 
 test('a Hub that stops: the deliveries wait, survive, and arrive in order', async () => {

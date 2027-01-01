@@ -9,6 +9,7 @@ import { DEFAULT_COMPARISON } from '../../core/money.js';
 import { inLanguage } from '../services.js';
 import { publicRun } from '../assetsync.js';
 import { produce } from '../documents.js';
+import { DEFAULT_BRANDING, madeWith, sanitizeBranding } from '../report.js';
 import { cleanHubUrl, readKey, REPORTS, VISUALS } from '../hub.js';
 
 const REFUSED = {
@@ -217,6 +218,7 @@ export function hubRoutes(router, ctx) {
       const t = makeT(lang);
       out.frameworks = complianceData(r.versions[0], lang).map((f) => ({ id: f.id, name: f.name, counts: f.counts, score: f.score, groups: f.groups.map((g) => ({ name: g.name, items: g.items.map((i) => ({ id: i.id, name: i.title, applicable: i.applicable, state: i.state, why: i.why || (i.applicable ? '' : t('No reason given')) })) })) }));
       out.files = out.frameworks.length ? ['xlsx'] : [];
+      out.made = madeWith(sanitizeBranding(store.getSetting('branding', DEFAULT_BRANDING)), t)?.text ?? null; // the other report carries its own
     } else {
       const doc = await produce(ctx.documentJob(reg, v, { format: 'html', lang, assets: false }), ctx.libraries.knowledge);
       out.html = String(doc.body);

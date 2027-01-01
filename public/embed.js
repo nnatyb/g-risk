@@ -80,7 +80,7 @@ function drawReport(r) {
   const label = { docx: t('Download for Word (.docx)'), xlsx: t('Download for Excel (.xlsx)') };
   mount(host, html`<div class="emb-tools"><b>${r.registerName} · ${r.version.name} (${t.date(r.version.at)})</b>${r.files.map((f) => html`<button class="btn btn-sm" data-file="${f}">${label[f]}</button>`)}<a class="btn btn-sm" href="#/registers/${r.register}">${t('Open in CYPHER-Risk')} ↗</a></div>
     <p class="note warn hidden" id="problem"></p>
-    ${r.html ? html`<iframe class="emb-doc" sandbox="allow-same-origin" title="${t('Risk report')}"></iframe>` : soa(r.frameworks)}`);
+    ${r.html ? html`<iframe class="emb-doc" sandbox="allow-same-origin" title="${t('Risk report')}"></iframe>` : soa(r.frameworks, r.made)}`);
   outside(host, r.start);
   if (r.html) {
     const f = $('iframe', host);
@@ -110,9 +110,9 @@ function drawReport(r) {
     });
   }
 }
-const soa = (frameworks) =>
+const soa = (frameworks, made) =>
   frameworks.length
-    ? html`<div class="emb-table">${frameworks.map((f) => html`<h2>${t('Statement of Applicability — {framework}', { framework: f.name })}</h2>${f.groups.map((g) => html`<h3>${g.name}</h3><div class="x-scroll"><table class="data"><thead><tr><th>${t('Item')}</th><th>${t('Applies')}</th><th>${t('State')}</th><th>${t('Justification')}</th></tr></thead><tbody>${g.items.map((i) => html`<tr><td><b>${i.id}</b> ${i.name}</td><td>${i.applicable ? t('Yes') : t('No')}</td><td class="nowrap">${t(COMPLIANCE_STATES[i.state].label)}</td><td class="small">${i.why}</td></tr>`)}</tbody></table></div>`)}`)}</div>`
+    ? html`<div class="emb-table">${frameworks.map((f) => html`<h2>${t('Statement of Applicability — {framework}', { framework: f.name })}</h2>${f.groups.map((g) => html`<h3>${g.name}</h3><div class="x-scroll"><table class="data"><thead><tr><th>${t('Item')}</th><th>${t('Applies')}</th><th>${t('State')}</th><th>${t('Justification')}</th></tr></thead><tbody>${g.items.map((i) => html`<tr><td><b>${i.id}</b> ${i.name}</td><td>${i.applicable ? t('Yes') : t('No')}</td><td class="nowrap">${t(COMPLIANCE_STATES[i.state].label)}</td><td class="small">${i.why}</td></tr>`)}</tbody></table></div>`)}`)}</div>${made ? html`<p class="emb-made"><img src="/brand/mark.png" alt="" width="14" height="14">${made}</p>` : ''}`
     : html`<p class="muted">${t('No register follows a framework yet. Choose one in the Compliance tab of a register.')}</p>`;
 
 try {
