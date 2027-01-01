@@ -4,7 +4,7 @@
 // deleting the data of CYPHER-Risk. It refuses to run elsewhere.
 //   packages: dist/installers (this version), build/next (a later one), build/broken (a later one that cannot start)
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -56,6 +56,34 @@ try {
     assert.match(spawnSync('sc', ['qc', 'CYPHER-Risk'], { encoding: 'utf8' }).stdout, /NT SERVICE\\CYPHER-Risk/);
     assert.equal(sh('reg', 'query', 'HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\CYPHER-Risk', '/reg:64'), 0);
   } else assert.equal(fs.statSync(mac ? `${HOME}/data` : HOME).mode & 0o007, 0);
+  step('the process is ended by force: it comes back by itself');
+  const listening = () => (win ? spawnSync('powershell', ['-NoProfile', '-Command', '(Get-NetTCPConnection -State Listen -LocalPort 4380).OwningProcess'], { encoding: 'utf8' }) : mac ? spawnSync('lsof', ['-nP', '-tiTCP:4380', '-sTCP:LISTEN'], { encoding: 'utf8' }) : spawnSync('systemctl', ['show', '-P', 'MainPID', 'cypher-risk'], { encoding: 'utf8' })).stdout.trim().split(/\s+/)[0];
+  const before = listening();
+  assert.match(before, /^[1-9]\d*$/);
+  process.kill(Number(before), 'SIGKILL');
+  for (let i = 0; i < 60; i++) {
+    await new Promise((r) => { setTimeout(r, 1000); });
+    if (listening() !== before && (await fetch(`${U}/api/health`).catch(() => null))?.ok) break;
+  }
+  assert.notEqual(listening(), before);
+  await same(version);
+  if (mac) {
+    step('the applications, as the person who uses this Mac');
+    const person = process.env.SUDO_USER ?? 'root';
+    for (const a of ['CYPHER-Risk', 'CYPHER-Risk Settings']) {
+      assert.equal(sh('codesign', '--verify', '--strict', `/Applications/${a}.app`), 0);
+      assert.match(spawnSync('lipo', ['-archs', `/Applications/${a}.app/Contents/MacOS/CYPHER-Risk`], { encoding: 'utf8' }).stdout, /(?=.*x86_64)(?=.*arm64)/);
+    }
+    assert.match(spawnSync('lipo', ['-archs', `${PROGRAM}/bin/node`], { encoding: 'utf8' }).stdout, /(?=.*x86_64)(?=.*arm64)/);
+    assert.equal(sh('sudo', '-u', person, '/Applications/CYPHER-Risk.app/Contents/MacOS/CYPHER-Risk'), 0);
+    // Its first window waits for an answer: if it ends at once, it is wrong.
+    const w = spawn('sudo', ['-u', person, '/Applications/CYPHER-Risk Settings.app/Contents/MacOS/CYPHER-Risk'], { stdio: 'inherit' });
+    await new Promise((r) => { setTimeout(r, 8000); });
+    const open = spawnSync('pgrep', ['-x', 'osascript']).status === 0;
+    spawnSync('pkill', ['-x', 'osascript']);
+    w.kill();
+    assert.ok(open, 'the settings window is open');
+  }
   step('update');
   assert.equal(install('build/next'), 0);
   await same('90.0.0');
@@ -74,6 +102,7 @@ try {
   const remove = (...more) => (win ? sh(path.join(PROGRAM, 'setup.exe'), '/uninstall', '/silent', ...more) : mac ? sh('/usr/local/bin/cypher-risk', 'uninstall') : sh('apt-get', more.length ? 'purge' : 'remove', '-y', 'cypher-risk'));
   assert.equal(remove(), 0);
   assert.ok(!fs.existsSync(path.join(PROGRAM, 'app')));
+  if (mac) assert.deepEqual(fs.readdirSync('/Applications').filter((f) => f.startsWith('CYPHER-Risk')), []);
   await assert.rejects(fetch(U));
   step('install again: the data is there');
   assert.equal(install('build/next'), 0);

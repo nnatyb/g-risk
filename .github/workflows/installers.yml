@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   workflow_call: # from release.yml
   pull_request:
-    paths: ['packaging/**', 'scripts/manage.mjs', 'scripts/setup.mjs', 'src/server/startup.js', '.github/workflows/installers.yml']
+    paths: ['packaging/**', 'scripts/manage.mjs', 'scripts/setup.mjs', 'src/server/*.js', '.github/workflows/installers.yml']
 
 permissions:
   contents: read
@@ -73,14 +73,9 @@ jobs:
       - uses: actions/upload-artifact@v7
         with: { name: 'linux-${{ matrix.arch }}', path: dist/installers/, retention-days: 14 }
 
-  mac:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { os: macos-latest, arch: arm64 }
-          - { os: macos-15-intel, arch: x64 }
-    runs-on: ${{ matrix.os }}
+  # One package for every Mac: made once, then the same file is tried on an Apple chip and on an Intel processor.
+  mac-build:
+    runs-on: macos-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
@@ -88,11 +83,30 @@ jobs:
         with: { node-version: 26 }
       - name: Build
         run: |
-          node packaging/build.mjs mac --arch ${{ matrix.arch }}
-          node packaging/build.mjs mac-portable --arch ${{ matrix.arch }}
-          CYPHER_RISK_BUILD_VERSION=90.0.0 node packaging/build.mjs mac --arch ${{ matrix.arch }} --out build/next
-          CYPHER_RISK_BUILD_VERSION=91.0.0 CYPHER_RISK_BUILD_BROKEN=1 node packaging/build.mjs mac --arch ${{ matrix.arch }} --out build/broken
+          node packaging/build.mjs mac
+          node packaging/build.mjs mac-portable
+          CYPHER_RISK_BUILD_VERSION=90.0.0 node packaging/build.mjs mac --out build/next
+          CYPHER_RISK_BUILD_VERSION=91.0.0 CYPHER_RISK_BUILD_BROKEN=1 node packaging/build.mjs mac --out build/broken
+      - uses: actions/upload-artifact@v7
+        with: { name: mac-all, path: dist/installers/, retention-days: 14 }
+      - uses: actions/upload-artifact@v7
+        with: { name: for-tests-only, path: build/*/*.pkg, retention-days: 1 }
+
+  mac:
+    needs: mac-build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 26 }
+      - uses: actions/download-artifact@v7
+        with: { name: mac-all, path: dist/installers }
+      - uses: actions/download-artifact@v7
+        with: { name: for-tests-only, path: build }
       - name: Try the .pkg on this computer
         run: sudo env "PATH=$PATH" node packaging/test/real.mjs
-      - uses: actions/upload-artifact@v7
-        with: { name: 'mac-${{ matrix.arch }}', path: dist/installers/, retention-days: 14 }

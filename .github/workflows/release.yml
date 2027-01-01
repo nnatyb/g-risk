@@ -32,7 +32,7 @@ jobs:
         env:
           TAG: ${{ github.ref_name }}
       - uses: actions/download-artifact@v7
-        with: { path: dist/installers, merge-multiple: true }
+        with: { path: dist/installers, merge-multiple: true, pattern: '{windows,linux,mac}-*' }
       - name: One list of checksums for every file
         run: |
           rm dist/installers/SHA256SUMS.txt

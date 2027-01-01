@@ -59,6 +59,7 @@ retire_manual() { say "The earlier folder $MANUAL was not changed. Delete it onc
 on_screen() { :; } # the package tools show what the scripts print
 run_as_account() { exec su -s /bin/sh "$ACCOUNT" -c "CYPHER_RISK_HOME='$HOME_DIR' exec '$NODE' '--env-file-if-exists=$HOME_DIR/cypher-risk.env' '$PROGRAM/app/server.js'"; }
 uninstall() { say 'Remove it with the tool of this system: sudo apt remove cypher-risk, or: sudo dnf remove cypher-risk' 'Désinstallez-le avec l’outil du système : sudo apt remove cypher-risk, ou : sudo dnf remove cypher-risk'; return 1; }
+settings_window() { usage; }
 open_url() { xdg-open "$1" >/dev/null 2>&1 || printf '%s\n' "$1"; }
 show_message() {
   printf '\n  %s\n\n' "$1" >&2

@@ -6,7 +6,7 @@ The packages are written by the scripts in this folder, with Node.js only and no
 |---|---|---|
 | `node packaging/build.mjs windows` | `-setup.exe`, x64 and arm64 | Windows (C# compiler of the .NET Framework, included) |
 | `node packaging/build.mjs linux` | `.deb`, `.rpm`, `.tar.gz`, x64 and arm64 | any system |
-| `node packaging/build.mjs mac` | `.pkg`, Apple silicon and Intel | a Mac (`pkgbuild`, `productbuild`) |
+| `node packaging/build.mjs mac` | `.pkg`, one for Apple silicon and Intel | a Mac with Apple's command line tools (`xcode-select --install`) |
 | `node packaging/build.mjs mac-portable` | `.tar.gz` for Mac | any system |
 
 Files go to `dist/installers`, with `SHA256SUMS.txt`. The first build downloads Node.js from nodejs.org to `build/downloads` and checks it against the SHA-256 values in `runtime.json`. To take a newer Node.js, change the version and the values there, from the `SHASUMS256.txt` of that version.

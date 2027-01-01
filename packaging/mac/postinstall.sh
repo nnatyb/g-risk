@@ -8,5 +8,5 @@ cp "$PROGRAM/com.cypher-risk.server.plist" "$PLIST"
 chown root:wheel "$PLIST"; chmod 644 "$PLIST"
 touch "$LOG_DIR/service.log"
 after_files || exit 1
-if [ -z "${COMMAND_LINE_INSTALL:-}" ] && [ -n "$(person)" ]; then as_person open "$APP" || :; fi
+if on_a_screen; then as_person open "$APP" || :; fi
 exit 0

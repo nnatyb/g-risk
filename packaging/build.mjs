@@ -3,7 +3,7 @@
 //
 //   node packaging/build.mjs windows [--arch x64,arm64]   Setup program (.exe). Needs Windows: it uses the C# compiler every Windows has.
 //   node packaging/build.mjs linux   [--arch x64,arm64]   .deb, .rpm and .tar.gz. Works on every system.
-//   node packaging/build.mjs mac     [--arch arm64,x64]   .pkg. Needs a Mac, for Apple's pkgbuild and productbuild.
+//   node packaging/build.mjs mac                          .pkg, one for every Mac. Needs a Mac with Apple's command line tools.
 //   node packaging/build.mjs mac-portable                 .tar.gz for Mac. Works on every system.
 //
 //   --downloads FOLDER   where the Node.js files are, or are downloaded to (default: build/downloads). Each is checked

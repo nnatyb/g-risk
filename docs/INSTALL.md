@@ -12,8 +12,7 @@ Take it from the [latest release](https://github.com/nnatyb/g-risk/releases/late
 |---|---|
 | Windows 10, 11, or Server 2019 and later | `CYPHER-Risk-…-windows-x64-setup.exe` |
 | Windows 11 on an Arm processor | `CYPHER-Risk-…-windows-arm64-setup.exe` |
-| Mac with an Apple chip (M1 and later), macOS 13.5 or later | `CYPHER-Risk-…-mac-apple-silicon.pkg` |
-| Mac with an Intel processor, macOS 13.5 or later | `CYPHER-Risk-…-mac-intel.pkg` |
+| Any Mac, Apple chip or Intel, macOS 13.5 or later | `CYPHER-Risk-…-mac.pkg` |
 | Ubuntu 20.04, Debian 10 and later | `cypher-risk_…_amd64.deb` (Arm: `_arm64.deb`) |
 | Fedora, Red Hat, Rocky, AlmaLinux 8 and later | `cypher-risk-…x86_64.rpm` (Arm: `.aarch64.rpm`) |
 | Another Linux, or no administrator rights | `cypher-risk-…-linux-x64.tar.gz` |
@@ -47,6 +46,8 @@ The address stays the same, for example `https://localhost:4380`, with the same 
 2. Follow the pages and enter your Mac password when asked.
 3. CYPHER-Risk opens in your browser. Create the administrator account. Later, open **CYPHER-Risk** in Applications.
 
+It starts with the Mac, before anyone signs in. **CYPHER-Risk Settings**, also in Applications, restarts it, shares it, makes a support file or removes it.
+
 ## Linux
 
 ```sh
@@ -62,7 +63,8 @@ The package adds the service `cypher-risk`, which runs under its own account. Tw
 ## Share it with colleagues
 
 - **Windows:** Start menu, *CYPHER-Risk settings and repair*, **Change**.
-- **Mac and Linux:** `sudo cypher-risk setup`
+- **Mac:** *CYPHER-Risk Settings* in Applications, **Change who uses it**. It asks its questions in Terminal.
+- **Linux:** `sudo cypher-risk setup`
 
 Choose *shared*, the name people will type, and the certificate. The first page then asks for a one-time code, shown at the end of the setup. On Mac and Linux, open the port in the firewall yourself if there is one. [DEPLOYMENT.md](DEPLOYMENT.md#5-https) explains certificates and directories.
 
@@ -104,7 +106,7 @@ Windows: Start menu, *CYPHER-Risk settings and repair*, **Repair**. Mac: open th
 | Windows | *Settings → Apps → Installed apps → CYPHER-Risk → Uninstall* | Tick the box on that page |
 | Debian, Ubuntu | `sudo apt remove cypher-risk` | `sudo apt purge cypher-risk` |
 | Fedora, Red Hat | `sudo dnf remove cypher-risk` | First `sudo cypher-risk delete-data` |
-| Mac | `sudo cypher-risk uninstall` | First `sudo cypher-risk delete-data` |
+| Mac | *CYPHER-Risk Settings* in Applications → **Remove CYPHER-Risk** | First, in Terminal: `sudo cypher-risk delete-data` |
 
 ## Where things are
 
@@ -120,7 +122,7 @@ If the Windows setup stops before it can write there, its log is `%TEMP%\CYPHER-
 
 ## If something goes wrong
 
-Every message says what happened, whether your data is safe and what to do, with a code. To ask for help, **make a support file**: Start menu on Windows, `cypher-risk support` elsewhere. It contains versions, settings and messages, but no password, key, name or risk. Read it before you send it.
+Every message says what happened, whether your data is safe and what to do, with a code. To ask for help, **make a support file**: Start menu on Windows, *CYPHER-Risk Settings* on a Mac, `cypher-risk support` on Linux. It contains versions, settings and messages, but no password, key, name or risk. Read it before you send it.
 
 | Code | Meaning | What to do |
 |---|---|---|
@@ -200,4 +202,16 @@ The exit code is 0, or the number of the error in the table above (507 for CR-50
 
 **Linux:** `apt install` and `dnf install` ask nothing. Set `CYPHER_RISK_INSTALL_PORT` for another port, then `sudo cypher-risk setup --mode shared --name risk.corp.local --https selfsigned --port 443 --yes`. If CYPHER-Risk did not start, `apt` and `dpkg` return an error; `rpm` and `dnf` only show a warning, so check with `cypher-risk status`.
 
-**Mac:** `sudo installer -pkg FILE.pkg -target /`
+**Mac:** `sudo installer -pkg FILE.pkg -target /` asks nothing, opens no window, and returns an error if CYPHER-Risk did not start.
+
+To install it on many Macs, add the same `.pkg` to your management tool (Jamf, Intune, Kandji…):
+
+| | |
+|---|---|
+| Is it installed, and which version? | Receipt `com.cypher-risk.pkg` |
+| Update | Send the newer `.pkg`: data, accounts and settings stay |
+| Shared use, as a script after the installation | `/usr/local/bin/cypher-risk setup --mode shared --name risk.corp.local --https selfsigned --port 443 --yes` |
+| Remove, as a script | `/usr/local/bin/cypher-risk uninstall` |
+| Allow it under *Login Items* (managed background items) | Label `com.cypher-risk.server` |
+
+Many of these tools only accept a signed package. [How to sign it](../packaging/README.md#signing).

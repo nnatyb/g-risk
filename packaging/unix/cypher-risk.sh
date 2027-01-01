@@ -52,6 +52,7 @@ case $CMD in
       exit 1
     fi
     open_url "$URL" ;;
+  settings) settings_window ;;
   status) manage status ;;
   problem) manage problem ;;
   support) manage support ${1:+--out "$1"} ;;

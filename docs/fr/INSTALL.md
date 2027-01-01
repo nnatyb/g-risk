@@ -12,8 +12,7 @@ Prenez-le dans la [dernière version](https://github.com/nnatyb/g-risk/releases/
 |---|---|
 | Windows 10, 11, ou Server 2019 et ultérieur | `CYPHER-Risk-…-windows-x64-setup.exe` |
 | Windows 11 avec un processeur Arm | `CYPHER-Risk-…-windows-arm64-setup.exe` |
-| Mac avec une puce Apple (M1 et suivantes), macOS 13.5 ou ultérieur | `CYPHER-Risk-…-mac-apple-silicon.pkg` |
-| Mac avec un processeur Intel, macOS 13.5 ou ultérieur | `CYPHER-Risk-…-mac-intel.pkg` |
+| Tout Mac, puce Apple ou Intel, macOS 13.5 ou ultérieur | `CYPHER-Risk-…-mac.pkg` |
 | Ubuntu 20.04, Debian 10 et ultérieurs | `cypher-risk_…_amd64.deb` (Arm : `_arm64.deb`) |
 | Fedora, Red Hat, Rocky, AlmaLinux 8 et ultérieurs | `cypher-risk-…x86_64.rpm` (Arm : `.aarch64.rpm`) |
 | Un autre Linux, ou sans droits d’administrateur | `cypher-risk-…-linux-x64.tar.gz` |
@@ -47,6 +46,8 @@ L’adresse ne change pas, par exemple `https://localhost:4380`, ni les comptes 
 2. Suivez les pages et saisissez le mot de passe de votre Mac quand il est demandé.
 3. CYPHER-Risk s’ouvre dans votre navigateur. Créez le compte administrateur. Ensuite, ouvrez **CYPHER-Risk** dans Applications.
 
+Il démarre avec le Mac, avant toute ouverture de session. **CYPHER-Risk Settings**, aussi dans Applications, permet de le redémarrer, de le partager, de créer un fichier d’assistance ou de le désinstaller.
+
 ## Linux
 
 ```sh
@@ -62,7 +63,8 @@ Le paquet ajoute le service `cypher-risk`, qui fonctionne sous son propre compte
 ## Le partager avec vos collègues
 
 - **Windows :** menu Démarrer, *Réglages et réparation de CYPHER-Risk*, **Changer**.
-- **Mac et Linux :** `sudo cypher-risk setup`
+- **Mac :** *CYPHER-Risk Settings* dans Applications, **Changer l’usage**. Les questions sont posées dans Terminal.
+- **Linux :** `sudo cypher-risk setup`
 
 Choisissez l’usage *partagé*, le nom que chacun saisira et le certificat. La première page demande ensuite un code à usage unique, affiché à la fin. Sur Mac et Linux, ouvrez vous-même le port dans le pare-feu s’il y en a un. [DEPLOYMENT.md](DEPLOYMENT.md#5-https) explique les certificats et les annuaires.
 
@@ -104,7 +106,7 @@ Windows : menu Démarrer, *Réglages et réparation de CYPHER-Risk*, **Réparer*
 | Windows | *Paramètres → Applications → Applications installées → CYPHER-Risk → Désinstaller* | Cochez la case de cette page |
 | Debian, Ubuntu | `sudo apt remove cypher-risk` | `sudo apt purge cypher-risk` |
 | Fedora, Red Hat | `sudo dnf remove cypher-risk` | D’abord `sudo cypher-risk delete-data` |
-| Mac | `sudo cypher-risk uninstall` | D’abord `sudo cypher-risk delete-data` |
+| Mac | *CYPHER-Risk Settings* dans Applications → **Désinstaller CYPHER-Risk** | D’abord, dans Terminal : `sudo cypher-risk delete-data` |
 
 ## Où se trouvent les choses
 
@@ -120,7 +122,7 @@ Si le programme Windows s’arrête avant de pouvoir y écrire, son journal est 
 
 ## En cas de problème
 
-Chaque message dit ce qui s’est passé, si vos données sont intactes et quoi faire, avec un code. Pour demander de l’aide, **créez un fichier d’assistance** : menu Démarrer sous Windows, `cypher-risk support` ailleurs. Il contient les versions, les paramètres et les messages, mais ni mot de passe, ni clé, ni nom, ni risque. Relisez-le avant de l’envoyer.
+Chaque message dit ce qui s’est passé, si vos données sont intactes et quoi faire, avec un code. Pour demander de l’aide, **créez un fichier d’assistance** : menu Démarrer sous Windows, *CYPHER-Risk Settings* sur un Mac, `cypher-risk support` sous Linux. Il contient les versions, les paramètres et les messages, mais ni mot de passe, ni clé, ni nom, ni risque. Relisez-le avant de l’envoyer.
 
 | Code | Signification | Que faire |
 |---|---|---|
@@ -200,4 +202,16 @@ Le code de sortie est 0, ou le numéro de l’erreur du tableau ci-dessus (507 p
 
 **Linux :** `apt install` et `dnf install` ne posent pas de question. Définissez `CYPHER_RISK_INSTALL_PORT` pour un autre port, puis `sudo cypher-risk setup --mode shared --name risk.corp.local --https selfsigned --port 443 --yes`. Si CYPHER-Risk n’a pas démarré, `apt` et `dpkg` renvoient une erreur ; `rpm` et `dnf` n’affichent qu’un avertissement : vérifiez avec `cypher-risk status`.
 
-**Mac :** `sudo installer -pkg FICHIER.pkg -target /`
+**Mac :** `sudo installer -pkg FICHIER.pkg -target /` ne pose pas de question, n’ouvre aucune fenêtre et renvoie une erreur si CYPHER-Risk n’a pas démarré.
+
+Pour l’installer sur de nombreux Mac, ajoutez le même `.pkg` à votre outil de gestion (Jamf, Intune, Kandji…) :
+
+| | |
+|---|---|
+| Est-il installé, et en quelle version ? | Reçu `com.cypher-risk.pkg` |
+| Mettre à jour | Envoyez le `.pkg` plus récent : données, comptes et paramètres restent |
+| Usage partagé, par un script après l’installation | `/usr/local/bin/cypher-risk setup --mode shared --name risk.corp.local --https selfsigned --port 443 --yes` |
+| Désinstaller, par un script | `/usr/local/bin/cypher-risk uninstall` |
+| L’autoriser dans *Ouverture* (éléments en arrière-plan gérés) | Étiquette `com.cypher-risk.server` |
+
+Beaucoup de ces outils n’acceptent qu’un paquet signé. [Comment le signer](../../packaging/README.md#signing).
